@@ -1,0 +1,55 @@
+// 一键验证脚本：L1 静态 / L2 单元 / L3 网关 / L4 DSH 加载
+// 用法：node test/verify.mjs        （单元与网关）
+//      node test/verify.mjs --full  （额外检查 dsh dump-config，需安装 dsh）
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const full = process.argv.includes('--full');
+let pass = 0, fail = 0;
+const ok = (m) => { console.log('  ✓ ' + m); pass++; };
+const no = (m) => { console.log('  ✗ ' + m); fail++; };
+
+console.log('=== DSH DeepSeek Web V4 · 验证报告 ===\n');
+
+console.log('[L1] 静态检查');
+// manifest
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+pkg.name === 'dsh-deepseek-web-v4' ? ok('package.json 名称正确') : no('package.json 名称');
+pkg.license === 'GPL-3.0-only' ? ok('许可证 GPL-3.0-only') : no('许可证');
+// cordis patch 含全部模型
+const patch = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
+for (const id of ['deepseek-auto', 'deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-v4-flash-search', 'deepseek-v4-pro-search', 'deepseek-v4-flash-vision-exp', 'deepseek-chat', 'deepseek-reasoner']) {
+  patch.includes('id: ' + id) ? ok('cordis.patch.yml 含模型 ' + id) : no('缺少模型 ' + id);
+}
+// 所有 JS 语法
+for (const f of ['lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/config.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
+  const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
+  r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
+}
+
+console.log('\n[L2+L3] 单元测试 + 协议/网关集成');
+const t = spawnSync(process.execPath, ['--test', path.join(ROOT, 'test', 'auto-router.test.mjs'), path.join(ROOT, 'test', 'protocol.test.mjs'), path.join(ROOT, 'test', 'gateway.test.mjs')], { encoding: 'utf8', timeout: 60000 });
+const m = t.stdout.match(/# pass (\d+)/);
+const f2 = t.stdout.match(/# fail (\d+)/);
+const passes = m ? Number(m[1]) : 0;
+const fails = f2 ? Number(f2[1]) : 0;
+pass += passes; fail += fails;
+console.log(t.stdout.split('\n').filter((l) => l.startsWith('# tests') || l.startsWith('# pass') || l.startsWith('# fail')).map((l) => '  ' + l).join('\n'));
+
+if (full) {
+  console.log('\n[L4] DSH 加载检查');
+  const dsh = spawnSync('dsh', ['--profile', 'web', '--dump-config'], { encoding: 'utf8', env: { ...process.env, DSH_HOME: process.env.DSH_VERIFY_HOME || '/tmp/dsh-verify-home' }, timeout: 60000 });
+  if (dsh.status !== 0) {
+    no('dsh dump-config 执行失败：' + String(dsh.stderr || '').slice(0, 160));
+  } else {
+    dsh.stdout.includes('deepseek-web-v4') ? ok('插件本体已注册') : no('插件本体未注册');
+    dsh.stdout.includes('id: deepseek-auto') ? ok('自动路由模型已进入 provider') : no('自动路由模型缺失');
+    dsh.stdout.includes('id: deepseek-v4-pro') ? ok('V4-Pro 已进入 provider') : no('V4-Pro 缺失');
+  }
+}
+
+console.log('\n=== 结果：' + pass + ' 通过 / ' + fail + ' 失败 ===');
+process.exit(fail ? 1 : 0);

@@ -513,7 +513,7 @@ export class DeepSeekHttp {
    * 一次完整对话：选号 → PoW → 建会话（可选）→ SSE 流式读取
    * @returns {Promise<{sessionId: string, accountId: string}>}
    */
-  async chat({ prompt, thinking = false, sessionId = null, parentId = null, onDelta, idleMs = 180000, preferAccount = null, typedChars = 0 }) {
+  async chat({ prompt, thinking = false, search = false, refFileIds = null, sessionId = null, parentId = null, onDelta, idleMs = 180000, preferAccount = null, typedChars = 0 }) {
     const cfg = loadConfig();
     // 挑战冷却期内直接说清楚，不再去撞站点（撞一次只会让挑战更久）
     if (this._challengeUntil && Date.now() < this._challengeUntil) {
@@ -543,7 +543,7 @@ export class DeepSeekHttp {
       try {
         await this.pace(account.id, typedChars);
         const out = await this._runChat(account.id, () =>
-          this._chatOnce({ token, cookie: getCookie(account.id), prompt, thinking, sessionId, parentId, onDelta, idleMs, accountId: account.id }),
+          this._chatOnce({ token, cookie: getCookie(account.id), prompt, thinking, search, refFileIds, sessionId, parentId, onDelta, idleMs, accountId: account.id }),
         );
         markUsed(account.id);
         this._consecutive += 1;
@@ -767,7 +767,7 @@ export class DeepSeekHttp {
   }
 
   /** native 传输：请求由 curl_cffi（Chrome 级 TLS/H2）发出，PoW 仍用官方 wasm 本地算 */
-  async _chatOnceNative({ token, cookie = '', prompt, thinking, sessionId, parentId, onDelta, idleMs, accountId = '' }) {
+  async _chatOnceNative({ token, cookie = '', prompt, thinking, search = false, refFileIds = null, sessionId, parentId, onDelta, idleMs, accountId = '' }) {
     const targetPath = '/api/v0/chat/completion';
     const fp = accountId ? getFingerprint(accountId) : {};
     const pow = await this.powHeader(token, targetPath, cookie, fp, 'native');
@@ -777,9 +777,9 @@ export class DeepSeekHttp {
       parent_message_id: parentId || null,
       model_type: 'default',
       prompt,
-      ref_file_ids: [],
+      ref_file_ids: Array.isArray(refFileIds) ? refFileIds : [],
       thinking_enabled: !!thinking,
-      search_enabled: false,
+      search_enabled: !!search,
       action: null,
       preempt: false,
     });
@@ -803,7 +803,7 @@ export class DeepSeekHttp {
   }
 
   /** 浏览器传输：请求由真实页面发出（TLS 指纹 = 浏览器），PoW 在页面里解 */
-  async _chatOnceBrowser({ token, cookie = '', prompt, thinking, sessionId, parentId, onDelta, idleMs, accountId = '' }) {
+  async _chatOnceBrowser({ token, cookie = '', prompt, thinking, search = false, refFileIds = null, sessionId, parentId, onDelta, idleMs, accountId = '' }) {
     const targetPath = '/api/v0/chat/completion';
     const fp = accountId ? getFingerprint(accountId) : {};
     try {
@@ -835,9 +835,9 @@ export class DeepSeekHttp {
       parent_message_id: parentId || null,
       model_type: 'default',
       prompt,
-      ref_file_ids: [],
+      ref_file_ids: Array.isArray(refFileIds) ? refFileIds : [],
       thinking_enabled: !!thinking,
-      search_enabled: false,
+      search_enabled: !!search,
       action: null,
       preempt: false,
     });
@@ -875,7 +875,7 @@ export class DeepSeekHttp {
   }
 
   /** Node 直连（旧实现，高级选项；仍保留全部逻辑，可随时切回） */
-  async _chatOnceNode({ token, cookie = '', prompt, thinking, sessionId, parentId, onDelta, idleMs, accountId = '' }) {
+  async _chatOnceNode({ token, cookie = '', prompt, thinking, search = false, refFileIds = null, sessionId, parentId, onDelta, idleMs, accountId = '' }) {
     const targetPath = '/api/v0/chat/completion';
     // 登录页采集到的真实浏览器指纹头：有就带上，让请求和真人页面发出的长得一样
     const fp = accountId ? getFingerprint(accountId) : {};
@@ -900,9 +900,9 @@ export class DeepSeekHttp {
           parent_message_id: parentId || null,
           model_type: 'default',
           prompt,
-          ref_file_ids: [],
+          ref_file_ids: Array.isArray(refFileIds) ? refFileIds : [],
           thinking_enabled: !!thinking,
-          search_enabled: false,
+          search_enabled: !!search,
           action: null,
           preempt: false,
         }),

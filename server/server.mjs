@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { DeepSeekHttp } from './engine-http.mjs';
+import { handleAnthropic } from './anthropic-bridge.mjs';
+import { extractImageUrls, prepareImages } from './vision-adapter.mjs';
+import { routeModel } from './auto-router.mjs';
 import { createStreamParser } from './stream-parser.mjs';
 import { createJsonTextStreamer } from './json-stream.mjs';
 import { loadConfig, STATE_DIR } from './config.mjs';
@@ -52,12 +55,26 @@ const log = (...a) => {
 
 const browser = new DeepSeekHttp(log);
 
-// 模型：网页版只有「深度思考」这个开关，对应 chat / reasoner
+// 模型：网页版底层只有两个开关（thinking_enabled / search_enabled）。
+// V4 模型族是对这两个开关的语义化封装：
+//   v4-flash            → 极速档，thinking 关，search 关
+//   v4-pro              → 专家档，thinking 开，search 关（对应 Expert，1M 上下文）
+//   v4-*-search         → 对应档位 + 联网搜索
+//   v4-flash-vision-exp → 视觉档，thinking 关，支持图片输入
+//   deepseek-chat / deepseek-reasoner → 旧别名，分别映射到 flash / pro
 const MODELS = [
-  { id: 'deepseek-chat', name: 'DeepSeek-V3(web)', thinking: false },
-  { id: 'deepseek-reasoner', name: 'DeepSeek-R1(web)', thinking: true },
+  { id: 'deepseek-auto',               name: 'DeepSeek 自动路由(推荐)',            thinking: false, search: false, vision: false, auto: true },
+  { id: 'deepseek-v4-flash',           name: 'DeepSeek V4-Flash(网页·极速)',       thinking: false, search: false, vision: false },
+  { id: 'deepseek-v4-pro',             name: 'DeepSeek V4-Pro(网页·专家)',        thinking: true,  search: false, vision: false },
+  { id: 'deepseek-v4-flash-search',    name: 'DeepSeek V4-Flash(网页·联网)',      thinking: false, search: true,  vision: false },
+  { id: 'deepseek-v4-pro-search',      name: 'DeepSeek V4-Pro(网页·联网+专家)',   thinking: true,  search: true,  vision: false },
+  { id: 'deepseek-v4-flash-vision-exp',name: 'DeepSeek V4-Flash(网页·视觉)',      thinking: false, search: false, vision: true  },
+  { id: 'deepseek-chat',               name: 'DeepSeek V4-Flash(别名·快速)',      thinking: false, search: false, vision: false },
+  { id: 'deepseek-reasoner',           name: 'DeepSeek V4-Pro(别名·深度思考)',    thinking: true,  search: false, vision: false },
 ];
 const modelFor = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
+// 对外可见的默认模型 id（/v1/models 与 fallback）
+const DEFAULT_MODEL_ID = 'deepseek-auto';
 
 // ---------------------------------------------------------------- translation
 
@@ -662,11 +679,23 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/v1/models') {
       return json(res, 200, {
         object: 'list',
-        data: MODELS.map((m) => ({ id: m.id, object: 'model', created: 1700000000, owned_by: 'deepseek-web' })),
+        data: MODELS.map((m) => ({
+          id: m.id,
+          object: 'model',
+          created: 1700000000,
+          owned_by: 'deepseek-web-v4',
+          name: m.name,
+          // 让客户端能识别能力：思考 / 联网 / 视觉
+          metadata: { thinking: m.thinking, search: m.search, vision: m.vision },
+        })),
       });
     }
     if (req.method === 'POST' && (url.pathname === '/v1/chat/completions' || url.pathname === '/chat/completions')) {
       return await handleChat(req, res);
+    }
+    // Anthropic Messages 兼容层：Claude Code 等客户端可直接把 Base URL 指到 /v1
+    if (req.method === 'POST' && (url.pathname === '/v1/messages' || url.pathname === '/messages')) {
+      return await handleAnthropic(req, res, { port: PORT, log });
     }
     json(res, 404, { error: { message: 'not found', type: 'invalid_request_error' } });
   } catch (e) {
@@ -678,13 +707,44 @@ const server = http.createServer(async (req, res) => {
 
 async function handleChat(req, res) {
   const body = await readJson(req);
-  const rawModel = String(body.model || 'deepseek-chat');
-  // 支持 `deepseek-chat@账号标签` 指定账号；不写则由账号池轮询
-  const [modelId, accountLabel] = rawModel.split('@');
-  const model = modelFor(modelId);
-  const stream = body.stream !== false;
   const messages = body.messages || [];
   const tools = body.tools || [];
+  const rawModel = String(body.model || DEFAULT_MODEL_ID);
+  // 支持 `deepseek-v4-flash@账号标签` 指定账号；不写则由账号池轮询
+  const [requestedModelId, accountLabel] = rawModel.split('@');
+
+  // ---- 智能自动路由：按内容选 flash / pro / 联网 / 视觉 ----
+  // 图片 → 视觉（强制）；deepseek-auto / 默认模型 → 按内容分级；显式模型 → 尊重。
+  const cfg = loadConfig();
+  let modelId = requestedModelId;
+  let routeInfo = null;
+  if (cfg.autoRouter !== false) {
+    const decision = routeModel({
+      requestedModel: requestedModelId,
+      defaultModelId: DEFAULT_MODEL_ID,
+      messages,
+      tools,
+      config: { autoRouter: cfg.autoRouter, smartUpgrade: cfg.smartUpgrade },
+    });
+    modelId = decision.model;
+    routeInfo = decision;
+    if (decision.rule !== 'explicit') {
+      log('[route] requested=' + requestedModelId + ' → ' + modelId + ' rule=' + decision.rule +
+        ' search=' + Boolean(decision.detail?.needSearch) + ' complex=' + Boolean(decision.detail?.complex));
+    }
+  }
+  const model = modelFor(modelId);
+  // 联网搜索：模型自带 search 语义，客户端也可用 search_enabled 覆盖
+  const searchEnabled = model.search || body.search_enabled === true;
+  // 多模态：提取 user 消息里的图片并上传到网页版，拿 file_id 供对话引用。
+  // 图片请求强制走视觉模型（路由已完成）；上传失败则降级为纯文本，不阻断对话。
+  const imageUrls = extractImageUrls(messages);
+  let refFileIds = null;
+  if (imageUrls.length && model.vision) {
+    try { refFileIds = await prepareImages(browser, imageUrls, { accountId: accountLabel || '', log }); }
+    catch (e) { log('[vision] prepareImages 失败，降级纯文本：' + String(e.message || e)); }
+  }
+  const stream = body.stream !== false;
   // 工具 schema 表：参数校验与 DSML 解析都要用，提前建好
   const toolSchemas = new Map();
   for (const t of tools) {
@@ -793,6 +853,9 @@ async function handleChat(req, res) {
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
+        // 自动路由可观测：客户端/面板能看到实际生效的模型与命中的规则
+        'X-DSV4-Routed-Model': modelId,
+        'X-DSV4-Route-Rule': routeInfo ? routeInfo.rule : 'explicit',
       });
       headersSent = true;
     }
@@ -1063,6 +1126,8 @@ async function handleChat(req, res) {
             return Math.min(400, String(prompt || '').length);
           })(),
           thinking: model.thinking,
+          search: searchEnabled,
+          refFileIds,
           sessionId: useSession,
           parentId: useParent,
           // 网页会话属于某个账号，续聊时必须回到同一个账号，否则上游会报 invalid chat session id

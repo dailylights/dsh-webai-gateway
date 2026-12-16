@@ -19,6 +19,10 @@ export const CONFIG_VERSION = 2;
 export const DEFAULTS = {
   configVersion: CONFIG_VERSION,
   autoStart: true, // 首次调用时自动拉起引擎
+  // 智能自动路由：按请求内容自动选 flash / pro / 联网 / 视觉模型。
+  // deepseek-auto 为自动路由入口；图片请求强制走视觉模型。
+  autoRouter: true,
+  smartUpgrade: false, // 显式选 flash 时是否按复杂度升级到 pro（默认尊重显式选择）
   // 下载浏览器内核时的并发分片数：0 = 自动（先测单流，慢才并发）；1 = 单流；2~16 = 强制
   engineThreads: 0,
   idleStopMs: 10 * 60 * 1000, // 空闲多久关停引擎
@@ -81,11 +85,11 @@ export const DEFAULTS = {
   defaultAccount: null, // 不指定时按账号池轮询
   port: Number(process.env.DEEPSEEK_BRIDGE_PORT || 18081),
   // 设置页卡片显示顺序（由设置页最下方的「页面设置」修改）
-  sectionOrder: ['usage', 'ledger', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'],
+  sectionOrder: ['usage', 'ledger', 'models', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'],
 };
 
 // 可排序的卡片 key（顺序即默认顺序）
-export const SECTION_KEYS = ['usage', 'ledger', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'];
+export const SECTION_KEYS = ['usage', 'ledger', 'models', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'];
 
 export function ensureStateDir() {
   fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
@@ -188,6 +192,8 @@ export function saveConfig(patch) {
   clean.maxConcurrency = Math.max(1, Math.min(16, Number(clean.maxConcurrency) || DEFAULTS.maxConcurrency));
   clean.perAccountConcurrency = 1;
   clean.autoStart = clean.autoStart !== false;
+  clean.autoRouter = clean.autoRouter !== false;
+  clean.smartUpgrade = clean.smartUpgrade === true;
   clean.showToolNarration = clean.showToolNarration === true;
   clean.autoRelogin = clean.autoRelogin !== false;
   clean.autoSwitch = clean.autoSwitch === true;
