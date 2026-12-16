@@ -1,96 +1,102 @@
-# dsh-deepseek-web
+# dsh-deepseek-web-v4
 
-[![GitHub stars](https://img.shields.io/github/stars/irerc/dsh-deepseek-web?style=social)](https://github.com/irerc/dsh-deepseek-web/stargazers)
-[![Release](https://img.shields.io/github/v/release/irerc/dsh-deepseek-web)](https://github.com/irerc/dsh-deepseek-web/releases/latest)
+把 `chat.deepseek.com` 网页版反代成 OpenAI / Anthropic 兼容接口的 **DeepSeek Harness（DSH）插件**。无需 API Key、无需浏览器常驻，随 DSH 引擎自动启动，完整支持 V4-Flash / V4-Pro、联网、视觉，带多账号管理与智能自动路由，并内置可视化管理面板。
 
-把 **chat.deepseek.com 网页版** 接成 OpenAI 兼容接口的 DeepSeek Harness 插件：不需要 API key，不需要浏览器常驻。
+> ⚠️ 本项目以网页版登录态承载自动化请求，处于服务条款边缘地带，可能触发限流/禁言/封号。**仅供个人学习与本地便利使用，请用自己的小号验证，不要绑定主账号，不要暴露到公网。** 长期稳定调用请走官方 API（`api.deepseek.com`）。
 
-## 能做什么
+---
+
+## 能力
 
 | 能力 | 说明 |
 |---|---|
-| OpenAI 兼容 | `/v1/chat/completions`，支持流式；模型列表自动生成 |
-| 无浏览器直连 | Node 直连网页接口，PoW 在本地算，Android / 容器里也能跑 |
-| 多账号池 | 轮换 + 429 冷却 + 401 自动切换；禁言 / 封号 / 失效账号自动避让 |
-| 登录与续期 | 系统浏览器登录页回填 token，或用保存的密码自动重登；账号级设备身份隔离 |
-| 自带设置界面 | DSH 设置 →「DeepSeek 网页版」：账号 / 登录 / 用量 / 运行 四页 |
-| 即装即用 | 包内自带 `cordis.patch.yml`，安装后 DSH 自动注册 provider 与本地网关 |
+| **V4 模型族** | `deepseek-v4-flash`（极速）、`deepseek-v4-pro`（专家，1M 上下文）、`-search`（联网变体）、`deepseek-v4-flash-vision-exp`（视觉）；保留 `deepseek-chat/reasoner` 旧别名 |
+| **智能自动路由** | `deepseek-auto` 按内容自动选模型：含图 → 视觉；时效问题 → 联网；复杂推理 → Pro；其它 → Flash。显式选择的模型默认被尊重 |
+| **双协议** | OpenAI `/v1/chat/completions` 与 Anthropic `/v1/messages`（含完整 SSE 事件流）；Claude 模型名自动映射到 V4 |
+| **多账号管理** | 账号池轮换、429 冷却退避、401 密码自动重登、禁言/封号自动避让、账号分组、设备指纹隔离、密度/作息风控 |
+| **工具调用** | function calling + DSML 标记 + 6 种自然格式兜底解析（移植自 ds-free-api，GPL-3.0） |
+| **多模态图片** | 图片上传到网页版拿 `file_id`，视觉模型自动路由 |
+| **随引擎启动** | 选中模型/首次请求自动拉起网关（autoStart），空闲自动休眠（idleStopMs） |
+| **管理面板** | DSH 设置 →「DeepSeek 网页版 V4」：账号 / 登录 / 用量 / **模型** / 运行 五个页签 |
+| **防风控** | 三档传输层（真实浏览器 → curl_cffi JA4 对齐 → Node）、设备身份统一、人类节律、窗口限速、提示词压缩 |
+| **可验证** | `node test/verify.mjs --full`：静态+单元+协议+网关+DSH 加载，46 项检查 |
+
+---
 
 ## 安装
 
-任选一条，粘到 DSH「插件 → 安装插件」：
+在 DSH 里打开「插件 → 安装插件」，粘贴：
 
 ```text
-# ① npm（最省事）
-dsh plugin add @irerc/dsh-deepseek-web
-
-# ② 仓库（中国大陆推荐走 gh-proxy 镜像）
-git+https://gh-proxy.com/https://github.com/irerc/dsh-deepseek-web.git
-
-# ③ 发行版压缩包（镜像）
-https://gh-proxy.com/https://github.com/irerc/dsh-deepseek-web/releases/latest/download/dsh-deepseek-web.tgz
+file:/绝对路径/dsh-deepseek-web-v4
 ```
 
-镜像打不开就把 `https://gh-proxy.com/` 去掉直连 GitHub。
+或命令行：
 
-安装后**重启 DSH**，模型列表会多出两个：
+```bash
+dsh plugin --profile web add file:/绝对路径/dsh-deepseek-web-v4
+```
 
-| 模型 | 用途 |
+安装后**重启 DSH**，模型列表会多出 `DeepSeek 自动路由(推荐)`、`DeepSeek V4-Flash`、`DeepSeek V4-Pro` 等 8 个模型。
+
+首次使用：设置 →「DeepSeek 网页版 V4」→「登录」→ 登录（打开浏览器），token 自动回填。
+
+---
+
+## 模型路由规则
+
+选择 `deepseek-auto` 时：
+
+| 请求特征 | 路由到 |
 |---|---|
-| `DeepSeek-V4(网页版·快速)` | 日常对话 |
-| `DeepSeek-V4(网页版·深度思考)` | 需要推理的长任务 |
+| 携带图片 | `deepseek-v4-flash-vision-exp` |
+| 含"今天/最新/股价/天气/today/news"等时效词 | `deepseek-v4-flash-search`（复杂时 `-pro-search`） |
+| 含"证明/深入分析/一步步/架构设计"等推理词，或超长上下文、≥20 个工具 | `deepseek-v4-pro` |
+| 其它 | `deepseek-v4-flash` |
 
-## 第一次用
+显式选择具体模型时默认尊重（智能升级 `smartUpgrade` 可在「运行」页开启）。
 
-1. 设置 →「DeepSeek 网页版」→「登录」页 → 点 **登录（打开浏览器）**（浏览器打不开就展开「更多登录方式」用内嵌窗口 / 粘贴 token / 邮箱密码）；
-2. 登录成功后 token 自动回填，账号出现在「账号」页；
-3. 回对话页选 `DeepSeek-V4(网页版·快速)` 开始用。
+网关在响应头 `X-DSV4-Routed-Model` / `X-DSV4-Route-Rule` 中返回实际生效的模型与规则，便于观测。
 
-本地网关默认 `127.0.0.1:18081`，只监听回环，不对外暴露。
+---
 
-## 运行环境自动选择
+## 客户端接入
 
-启动时探测平台和已有内核，自动挑一个：
+OpenAI 兼容客户端（Cursor / Cline / OpenAI SDK）：
 
-| 平台 | 优先用 | 都没有时 |
-|---|---|---|
-| Windows | WebView2（系统自带）→ Edge → Chrome | 推荐下载 win64 内核 |
-| Android | App 内 WebView（系统 Chromium） | 说明为什么容器内 Chromium 不可用 |
-| macOS | 系统 Chrome | 推荐下载 mac-arm64 / mac-x64 |
-| Linux | 系统 Chrome/Chromium | 推荐下载 linux64 / linux-arm64 |
+```python
+from openai import OpenAI
+c = OpenAI(base_url="http://127.0.0.1:18081/v1", api_key="any")
+print(c.chat.completions.create(
+    model="deepseek-auto",
+    messages=[{"role": "user", "content": "今天北京天气如何？"}],
+).choices[0].message.content)
+```
 
-设置页「运行环境与内核选择」能看到检测结果和「重新检测」按钮，推荐下载时直接给两个源。
+Anthropic 客户端（Claude Code 等）：
 
-## 浏览器内核（可选）
+```bash
+export ANTHROPIC_BASE_URL=http://127.0.0.1:18081/v1
+export ANTHROPIC_API_KEY=any
+# 模型填 deepseek-v4-pro 或任意 claude-* （自动映射）
+```
 
-默认不用浏览器也能跑（Node / native 两档）。想让请求真的从 Chrome 页面里发出去，在设置 →「运行」→「浏览器内核」点下载，两个源任选：
+模型列表：`curl http://127.0.0.1:18081/v1/models`
 
-| 源 | 适合 | 实测 |
-|---|---|---|
-| 大陆镜像（npmmirror） | 中国大陆 | 8–22 MB/s，约 25 秒 |
-| 国际直连（Google） | 海外 / 已出海 | 取决于线路 |
+> 网关只监听 `127.0.0.1`。**不要**改成 `0.0.0.0` 暴露公网。
 
-约 200MB，解压后 425MB，装在本机 `state/browser/`，不进插件包。下载默认**自适应线程数**（先测单流，慢才并发；可在卡片里强制 1~16）。
+---
 
-各平台能不能内嵌内核、用什么宿主、为什么 Android 上只能走 App WebView，见 [docs/BROWSER-EMBEDDING.md](docs/BROWSER-EMBEDDING.md)。
+## 验证
 
-## 常见问题
+```bash
+node test/verify.mjs --full   # 需先安装 dsh 并 add 到 web profile
+```
 
-| 问题 | 处理 |
-|---|---|
-| 登录失效 | 账号行点「重新登录」；存了密码会尝试自动重登 |
-| 被禁言 / 封号 | 站点侧处置，插件只能避让：换账号或等解封；「更多 → 按新设备重置」换设备身份 |
-| 被当成新设备验证 | 换网络（流量 / 另一条宽带）后重新登录；连续换设备会更容易被要求验证 |
-| 模型列表里没有「DeepSeek 网页版」 | 你自己的 profile 里如果也写了 `llm-pi-ai.config.providers`，用户层会整段覆盖插件的配置：把 `deepseek-web` 那一段一起写进你自己的 `cordis.patch.yml` 即可（片段见 [docs/DETAILS.md](docs/DETAILS.md)） |
-| 想要更像正常 API | 「运行」页把请求模式设成「原始模式」，关掉额外包装 |
-| 想少触发风控 | 使用「保险模式」并放慢发送节奏；提示词别太模板化 |
+覆盖：manifest/许可证/YAML/全模块语法（L1）、路由与协议单测（L2）、Anthropic 网关集成（L3）、DSH dump-config 加载（L4）。L5（真实登录端到端）需你自己在环境里用小号实测。
 
-更多细节（设备身份、请求模式、传输层、排障、风控原理）见 [docs/DETAILS.md](docs/DETAILS.md)；版本历史见 [CHANGELOG.md](CHANGELOG.md)。
+---
 
-## 风险提示
+## 许可证
 
-走的是网页版，受站点自身风控与接口变化影响；插件不保证不被封号，也不对站点侧处置负责。请遵守站点条款。
-
-## 许可
-
-MIT
+**GPL-3.0-only**。因包含移植自 ds-free-api（GPL-3.0）的工具调用解析代码。详见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)。
