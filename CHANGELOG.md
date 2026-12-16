@@ -2,6 +2,18 @@
 
 完整版本历史。装哪个版本看 [Releases](https://github.com/irerc/dsh-deepseek-web/releases)。
 
+### v2.0.0（dsh-deepseek-web-v4）
+**账号级智能路由 + 双开关 + AIMD 自适应防封**（基于 irerc 主干 + keb 能力合并）
+
+- **账号自动路由**（新）：4 策略（idle-first / health-first / least-fail / round-robin），按健康度与空闲时长自动选可用号，冷却/失效/禁言号自动退出、健康号不受拖累，会话归属强亲和。独立开关 `accountRouter`。
+- **内容自动路由**（保留）：`deepseek-auto` 按内容选模型，独立开关 `autoRouter`。两套路由可任意组合。
+- **AIMD 自适应日预算**（新）：命中真风控（限流/禁言/封号）×0.6 回撤，连续成功 30 次 +0.1 回补，有下限保护；PoW/token/网络等技术问题不回撤。
+- **风控信号分类**：`classifyFailure()` 严格区分技术性问题与真风控，避免一次上游算法升级让所有号被自己锁死。
+- **429 长冷却**：默认 5 分钟起步（连续翻倍、封顶 30 分钟），可配置；旧 40s 行为可复原。
+- **管理面板**：「模型·路由」页签新增双开关、策略选择、号池实时健康分与预算水位；新增 `/admin/routing` 状态端点。
+- **验证**：51 项单元测试，`node test/verify.mjs --full` 共 84 项通过（含真实 DSH 加载）。
+- 详见 [防封调研与同类对比](./docs/ANTI-BAN-RESEARCH.md)。
+
 ### v1.0.79
 **修 bundle patch 的写法，让插件市场能过静态预检**
 
