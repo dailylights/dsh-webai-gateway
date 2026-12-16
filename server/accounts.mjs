@@ -207,6 +207,51 @@ export function getToken(id) {
   return account ? account.token : null;
 }
 
+import { selectAccount, DEFAULT_STRATEGY } from './account-router.mjs';
+
+// 轮询游标（round-robin 策略用；idle-first 等策略不使用）
+let rrCursor = 0;
+
+/**
+ * 账号级智能路由：根据配置决定是否启用、用哪种策略选号。
+ *  - 关闭时（accountRouter === false）回退到旧的 pickAccount 轮询行为，保证可回滚。
+ *  - 开启时按 health/idle/least-fail 策略选最优可用号；会话归属作为强亲和约束。
+ * 返回的是账号原始数据对象（含 token 等内部字段），调用方负责不外泄。
+ */
+export function routeAccount({ prefer = null, exclude = new Set(), sessionAccountId = null, log = null } = {}) {
+  let cfg = {};
+  try { cfg = loadConfig(); } catch {}
+  if (cfg.accountRouter === false) {
+    return { account: pickAccount({ prefer, exclude }), reason: 'disabled-legacy-rr', strategy: 'round-robin' };
+  }
+  const accounts = loadAccounts().accounts.map((a) => ({ ...a, ...publicAccount(a) }));
+  const decision = selectAccount({
+    accounts,
+    strategy: cfg.accountRouterStrategy || DEFAULT_STRATEGY,
+    exclude,
+    prefer,
+    sessionAccountId,
+    rrIndex: rrCursor++,
+  });
+  if (decision.account && decision.reason === 'round-robin') {
+    // 把选中的账号 id 找回原始对象（publicAccount 已含 id，可再次 find 拿 token）
+    const raw = docFindById(decision.account.id);
+    if (raw) decision.account = raw;
+  } else if (decision.account && !decision.account.token) {
+    const raw = docFindById(decision.account.id);
+    if (raw) decision.account = raw;
+  }
+  if (log && decision.account) {
+    log(`[account-router] 选号=${decision.account.label || decision.account.id} 策略=${decision.strategy} 命中=${decision.reason} 健康=${decision.health} 候选=${decision.considered}`);
+  }
+  return decision;
+}
+
+/** 从账号库里按 id 找原始账号（含 token），供 routeAccount 还原 */
+function docFindById(id) {
+  return loadAccounts().accounts.find((a) => a.id === id) || null;
+}
+
 /** 选一个可用账号：默认轮询；可指定 label/id；自动跳过冷却、禁用、失效 */
 export function pickAccount({ prefer = null, exclude = new Set() } = {}) {
   const doc = loadAccounts();

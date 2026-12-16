@@ -15,6 +15,8 @@ import { convLabelOf } from './conv-label.mjs';
 import { estimateTokens, computeUsage } from './usage.mjs';
 import { noteCall } from './ledger.mjs';
 import * as accountStore from './accounts.mjs';
+import { healthScore, isAccountUsable, ROUTE_STRATEGIES } from './account-router.mjs';
+import { budgetSnapshot } from './adaptive-budget.mjs';
 
 const USAGE_FILE = path.join(STATE_DIR, 'usage.json');
 function readUsage() {
@@ -663,6 +665,32 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/admin/state') {
       return json(res, 200, await browser.exclusive(() => browser.state()));
+    }
+    // 账号级智能路由状态：策略、每个账号的健康分 / 可用状态 / 自适应预算水位。
+    // 只回摘要，不回 token / cookie / 密码。面板「模型与路由」卡片用它展示号池健康。
+    if (req.method === 'GET' && url.pathname === '/admin/routing') {
+      const cfg = loadConfig();
+      const now = Date.now();
+      const accounts = accountStore.listAccounts().map((a) => ({
+        id: a.id,
+        label: a.label,
+        status: a.status,
+        usable: isAccountUsable({ ...a, mutedUntil: a.mutedUntil }, now),
+        health: healthScore(a, now),
+        failures: a.failures || 0,
+        cooldownUntil: a.cooldownUntil || null,
+        budget: budgetSnapshot(a.id),
+      }));
+      return json(res, 200, {
+        modelRouter: { enabled: cfg.autoRouter !== false, defaultModel: DEFAULT_MODEL_ID },
+        accountRouter: {
+          enabled: cfg.accountRouter !== false,
+          strategy: cfg.accountRouterStrategy || 'idle-first',
+          strategies: ROUTE_STRATEGIES,
+          autoSwitch: cfg.autoSwitch === true,
+        },
+        accounts,
+      });
     }
     if (req.method === 'GET' && url.pathname === '/admin/screenshot') {
       return json(res, 501, { error: { message: 'HTTP 引擎没有浏览器截图', type: 'not_implemented' } });

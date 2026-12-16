@@ -24,14 +24,27 @@ const patch = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
 for (const id of ['deepseek-auto', 'deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-v4-flash-search', 'deepseek-v4-pro-search', 'deepseek-v4-flash-vision-exp', 'deepseek-chat', 'deepseek-reasoner']) {
   patch.includes('id: ' + id) ? ok('cordis.patch.yml 含模型 ' + id) : no('缺少模型 ' + id);
 }
+// 双路由开关与防封配置声明存在
+const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
+for (const key of ['accountRouter:', 'accountRouterStrategy:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:']) {
+  cfgSrc.includes(key) ? ok('config 含 ' + key) : no('config 缺少 ' + key);
+}
+const panelSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
+panelSrc.includes('账号自动路由') && panelSrc.includes('内容自动选模型') ? ok('面板含双路由开关') : no('面板双路由开关缺失');
 // 所有 JS 语法
-for (const f of ['lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/config.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
+for (const f of ['lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
   r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
 }
 
 console.log('\n[L2+L3] 单元测试 + 协议/网关集成');
-const t = spawnSync(process.execPath, ['--test', path.join(ROOT, 'test', 'auto-router.test.mjs'), path.join(ROOT, 'test', 'protocol.test.mjs'), path.join(ROOT, 'test', 'gateway.test.mjs')], { encoding: 'utf8', timeout: 60000 });
+const t = spawnSync(process.execPath, ['--test',
+  path.join(ROOT, 'test', 'auto-router.test.mjs'),
+  path.join(ROOT, 'test', 'protocol.test.mjs'),
+  path.join(ROOT, 'test', 'gateway.test.mjs'),
+  path.join(ROOT, 'test', 'account-router.test.mjs'),
+  path.join(ROOT, 'test', 'adaptive-budget.test.mjs'),
+], { encoding: 'utf8', timeout: 60000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);
 const passes = m ? Number(m[1]) : 0;

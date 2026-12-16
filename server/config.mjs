@@ -23,6 +23,18 @@ export const DEFAULTS = {
   // deepseek-auto 为自动路由入口；图片请求强制走视觉模型。
   autoRouter: true,
   smartUpgrade: false, // 显式选 flash 时是否按复杂度升级到 pro（默认尊重显式选择）
+  // 账号级自动路由：每次请求按健康度 / 空闲度 / 冷却状态自动选可用账号。
+  // idle-first（默认，对标实测：空闲最久优先让号池自然摊薄）/
+  // health-first（健康分最高优先）/ least-fail（失败最少优先）/ round-robin（旧轮询行为）。
+  // 会话归属账号始终优先，保证同一 web 会话不被跨号打散。
+  accountRouter: true,
+  accountRouterStrategy: 'idle-first',
+  // 账号级路由状态回显：在响应头 X-DSW-Account 返回本次实际账号（便于观测，默认开）
+  accountRouterHeader: true,
+  // 风控自适应日预算（AIMD）：命中限流/禁言等真风控信号时按系数回撤，连续成功后缓慢回补。
+  // 上限只是天花板，AIMD 让账号自己收敛到安全水位，降低「日总量高 = 自动化」的判定风险。
+  adaptiveBudget: true,
+  adaptiveBudgetFloor: 60, // 回撤下限（条/24h），不低于此值
   // 下载浏览器内核时的并发分片数：0 = 自动（先测单流，慢才并发）；1 = 单流；2~16 = 强制
   engineThreads: 0,
   idleStopMs: 10 * 60 * 1000, // 空闲多久关停引擎
@@ -67,6 +79,9 @@ export const DEFAULTS = {
   // 参考实现默认「30 分钟最多 20 次」—— 实测被吊销那晚是 22:31→22:53 共 49 次、间隔 8~12 秒。
   rateWindowMs: 30 * 60 * 1000,
   rateMaxInWindow: 20,
+  // 429 限流后的冷却基数（毫秒）：默认 5 分钟（对标实测：40s 太短，冷却完立刻再撞会加长风控）。
+  // 每次连续命中翻倍，封顶 30 分钟。设 40000 可复原旧的 40s 起步行为。
+  rateCooldownBaseMs: 5 * 60 * 1000,
   // 人类节律（默认开）：间隔按「这次要打多少字」加打字时间、按本地作息放大深夜间隔、
   // 小概率插入走神停顿，并对每个账号做 24 小时滑动的每日上限。
   // 风控的主判据本来就是频率/体量/作息这些统计特征 —— 比 TLS 指纹更难洗。
@@ -153,6 +168,7 @@ export function loadConfig() {
   if (process.env.DS_BROWSER_PATH) cfg.browserPath = String(process.env.DS_BROWSER_PATH);
   if (process.env.DS_AUTO_SWITCH === '1') cfg.autoSwitch = true;
   if (process.env.DS_AUTO_SWITCH === '0') cfg.autoSwitch = false;
+    if (process.env.DS_ACCOUNT_ROUTE_STRATEGY) cfg.accountRouterStrategy = String(process.env.DS_ACCOUNT_ROUTE_STRATEGY);
   return cfg;
 }
 
@@ -178,6 +194,7 @@ export function saveConfig(patch) {
   if (clean.sendGapMaxMs < clean.sendGapMs) clean.sendGapMaxMs = clean.sendGapMs;
   clean.rateWindowMs = Math.max(60000, Math.min(12 * 3600 * 1000, Number(clean.rateWindowMs) || DEFAULTS.rateWindowMs));
   clean.rateMaxInWindow = Math.max(0, Math.min(600, Number(clean.rateMaxInWindow) || 0));
+  clean.rateCooldownBaseMs = Math.max(1000, Math.min(30 * 60 * 1000, Number(clean.rateCooldownBaseMs) || 5 * 60 * 1000));
   clean.humanRhythm = clean.humanRhythm !== false;
   clean.dailyMsgs = Math.max(0, Math.min(5000, Number(clean.dailyMsgs) || 0));
   clean.nightQuiet = clean.nightQuiet !== false;
@@ -194,6 +211,13 @@ export function saveConfig(patch) {
   clean.autoStart = clean.autoStart !== false;
   clean.autoRouter = clean.autoRouter !== false;
   clean.smartUpgrade = clean.smartUpgrade === true;
+  clean.accountRouter = clean.accountRouter !== false;
+  clean.accountRouterStrategy = ['idle-first', 'health-first', 'least-fail', 'round-robin'].includes(clean.accountRouterStrategy)
+    ? clean.accountRouterStrategy
+    : 'idle-first';
+  clean.accountRouterHeader = clean.accountRouterHeader !== false;
+  clean.adaptiveBudget = clean.adaptiveBudget !== false;
+  clean.adaptiveBudgetFloor = Math.max(0, Math.min(500, Number(clean.adaptiveBudgetFloor) || 60));
   clean.showToolNarration = clean.showToolNarration === true;
   clean.autoRelogin = clean.autoRelogin !== false;
   clean.autoSwitch = clean.autoSwitch === true;

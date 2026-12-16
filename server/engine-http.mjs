@@ -4,7 +4,8 @@ import { solvePowHeader } from './pow.mjs';
 import { loadConfig } from './config.mjs';
 import { tzOffsetMinutes } from './timezone.mjs';
 import { currentMode, modeLimits, gapFor, rateWindowFor, LONG_RUN_THRESHOLD, HUMAN_BREAK_MS, longRestFor, throttleBackoffMs } from './request-mode.mjs';
-import { pickAccount, markUsed, markCooldown, setCooldown, markAuthExpired, markMuted, listAccounts, getToken, getCookie, getFingerprint, updateAccount } from './accounts.mjs';
+import { pickAccount, routeAccount, markUsed, markCooldown, setCooldown, markAuthExpired, markMuted, listAccounts, getToken, getCookie, getFingerprint, updateAccount } from './accounts.mjs';
+import { noteAdaptiveBudget, effectiveDailyLimit } from './adaptive-budget.mjs';
 import { humanGapPlan, checkDailyBudget, recordHumanSend } from './human-rhythm.mjs';
 import { reloginAccount } from './relogin.mjs';
 import { createStreamParser } from './stream-parser.mjs';
@@ -388,7 +389,9 @@ export class DeepSeekHttp {
     // 人类节律（默认开）：每日上限 + 打字时间 + 作息曲线 + 走神停顿
     const human = cfg0.humanRhythm !== false;
     if (human) {
-      const budget = checkDailyBudget(accountId, cfg0.dailyMsgs);
+      // 自适应预算：命中真风控后上限乘性回撤，连续成功后缓慢回补（AIMD）。
+      const effectiveLimit = effectiveDailyLimit(accountId, cfg0.dailyMsgs);
+      const budget = checkDailyBudget(accountId, effectiveLimit);
       if (!budget.ok) {
         // 不换号、不硬闯：换号恰好是最像「多开小号轮换」的行为
         throw new UpstreamError(
@@ -535,7 +538,10 @@ export class DeepSeekHttp {
 
     // 多留一次机会：token 失效时可能靠「保存的密码自动重登」原地救回来，不需要换账号
     for (let attempt = 0; attempt < Math.max(1, Math.min(4, accountCount)) + 1; attempt++) {
-      const account = pickAccount({ prefer, exclude: tried });
+      // 账号级智能路由：按健康/空闲策略选最优可用号；会话归属作为强亲和。
+      // 关闭时 routeAccount 内部回退到旧轮询，行为与以前完全一致。
+      const routed = routeAccount({ prefer, exclude: tried, sessionAccountId: preferAccount, log: this.log });
+      const account = routed.account;
       if (!account) break;
       tried.add(account.id);
       const token = getToken(account.id);
@@ -546,11 +552,15 @@ export class DeepSeekHttp {
           this._chatOnce({ token, cookie: getCookie(account.id), prompt, thinking, search, refFileIds, sessionId, parentId, onDelta, idleMs, accountId: account.id }),
         );
         markUsed(account.id);
+        // 成功一次：AIMD 加性回补预算水位
+        try { noteAdaptiveBudget(account.id, { ok: true }); } catch {}
         this._consecutive += 1;
         this._lastDoneAt = Date.now();
         lastDoneAt.set(account.id, this._lastDoneAt);
         return { ...out, accountId: account.id };
       } catch (error) {
+        // 失败：只有真·风控信号才回撤预算（技术性问题不回撤，见 account-router.classifyFailure）
+        try { noteAdaptiveBudget(account.id, { ok: false, error }); } catch {}
         lastError = error;
         this.lastError = error;
         // 验证/限流/禁言这类「站点明确说了不行」的，重试只是继续撞墙，直接把原话交给用户

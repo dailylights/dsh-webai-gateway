@@ -98,11 +98,18 @@ export function longRestFor() {
 }
 
 /**
- * 限流退避：基数 40s、每次翻倍、封顶 90s，另加 0~30% 抖动。
- * 同号被限后立刻重试只会再撞一次，所以这里宁可等久一点。
+ * 限流退避：基数可配置（默认 5 分钟，对标 browser-bridge / DeepEtherProxy 实测：
+ * 429 后 15min 静默足以跨过大多数限流窗口；旧值 40s 太短，同号冷却完立刻再撞只会加长风控）。
+ * 每次命中翻倍，封顶 30 分钟，另加 0~30% 抖动。
+ * 旧版本 40s 起步的行为可通过 rateCooldownBaseMs=40000 复原。
  */
 export function throttleBackoffMs(streak) {
-  const base = Math.min(40000 * Math.pow(2, Math.max(0, streak - 1)), 90000);
+  let baseMs = 5 * 60 * 1000;
+  try {
+    const cfg = loadConfig();
+    if (cfg.rateCooldownBaseMs !== undefined) baseMs = Math.max(1000, Number(cfg.rateCooldownBaseMs) || baseMs);
+  } catch {}
+  const base = Math.min(baseMs * Math.pow(2, Math.max(0, streak - 1)), 30 * 60 * 1000);
   return Math.round(base * (1 + Math.random() * 0.3));
 }
 
