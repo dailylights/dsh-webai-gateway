@@ -21,7 +21,7 @@ export const CHANNELS = {
   deepseek: {
     id: 'deepseek',
     name: 'DeepSeek',
-    display: 'DeepSeek 网页版 V4',
+    display: 'DeepSeek 网页版',
     enabledByDefault: true,
     quotaNote: '网页版有每日额度与输入字数限制（2026-11 起）；精确余量上游不提供',
     models: [

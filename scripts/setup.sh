@@ -41,8 +41,8 @@ case "$DSH_V" in
   *) echo "[!] 当前 DSH 版本为 $DSH_V，本插件声明 engines.dsh 为 >=0.3.0-rc.3 <0.4.0；如被拒绝请升级/切换 DSH。" ;;
 esac
 
-if [ -f "$SPEC/package.json" ] && [ "$(basename "$SPEC")" != "dsh-deepseek-web-v4" ]; then
-  echo "[!] --spec 指向的目录名不是 dsh-deepseek-web-v4，DSH 可能按 package.json name 解析；可改用 'dsh plugin add file:<路径>'。"
+if [ -f "$SPEC/package.json" ] && [ "$(basename "$SPEC")" != "dsh-webai-gateway" ]; then
+  echo "[!] --spec 指向的目录名不是 dsh-webai-gateway，DSH 可能按 package.json name 解析；可改用 'dsh plugin add file:<路径>'。"
 fi
 
 echo "[i] 即将执行：dsh plugin --profile $PROFILE add $SPEC"
@@ -58,10 +58,10 @@ cat <<NEXT
 
 [✓] 安装命令已执行完成。下一步：
   1. 完全重启 DSH（Desktop 关掉应用重开；dsh web 重新执行启动命令），或按 Ctrl+R 重载界面。
-  2. 左栏「插件」组应出现「DeepSeek V4」图标；也可在 设置 →「DeepSeek 网页版 V4」打开。
+  2. 左栏「插件」组应出现「AI 网关」图标；也可在 设置 →「网页版 AI 网关」打开。
   3. 面板内先「登录」DeepSeek，再在「模型·路由 → 渠道与额度」添加其它渠道账号。
   4. DSH 里选择 auto（全渠道自动路由）或任意模型开始对话；打开「总览」查看指标与防封水位。
 
   Desktop 注意：Desktop 使用 desktop profile；若装到了 web profile，界面里不会出现本插件。
-  自检：dsh --profile $PROFILE --dump-config | grep -E 'deepseek-web-v4|deepseek-auto'
+  自检：dsh --profile $PROFILE --dump-config | grep -E 'webai-gateway|deepseek-auto'
 NEXT

@@ -64,7 +64,7 @@ export async function handleAnthropic(req, res, { port, log = () => {} } = {}) {
   try {
     upstream = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer dsh-deepseek-web-v4' },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer dsh-webai-gateway' },
       body: JSON.stringify(openaiBody),
       signal: AbortSignal.timeout(330000),
     });

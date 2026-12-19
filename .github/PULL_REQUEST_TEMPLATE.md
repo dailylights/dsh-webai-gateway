@@ -4,7 +4,7 @@
 
 ## 影响面
 
-- [ ] 协议/接口（`/v1/*`、`/admin/*`、`/dsh-deepseek-web/*`）
+- [ ] 协议/接口（`/v1/*`、`/admin/*`、`/dsh-webai-gateway/*`）
 - [ ] 配置项（说明是否已同步 `config.mjs` / `verify.mjs` / `docs/CONFIGURATION.md`）
 - [ ] 面板 UI（设置页 / 侧边栏；移动端 375px 检查）
 - [ ] 防封 / 路由 / 调度（说明对既有账号状态与冷却时钟的兼容性）

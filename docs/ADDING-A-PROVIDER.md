@@ -100,7 +100,7 @@ foo: new FooProvider({ base: cfg.fooBase || undefined, bridgeUrl: cfg.fooBridgeU
 - **防封自动生效**：`routeChat` 已统一调用 `abAcquire/abOnSend/abNoteFailure/abNoteSuccess` 与 `noteAdaptiveBudget`；只要用 `routeChat` 就无需重复接。
 
 ### 步骤 4：DSH 模型注册 `cordis.patch.yml`
-在 `providers.deepseek-web-v4.models` 下加模型（**`input` 必须块序列**，避免 Store 预检 `SUBMISSION_PATCH_AMBIGUOUS`）：
+在 `providers.webai-gateway.models` 下加模型（**`input` 必须块序列**，避免 Store 预检 `SUBMISSION_PATCH_AMBIGUOUS`）：
 ```yaml
           - id: foo/chat
             name: Foo 对话

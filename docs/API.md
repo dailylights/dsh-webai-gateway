@@ -1,6 +1,6 @@
 # HTTP API 参考（API）
 
-面向客户端接入与维护者排障。所有监听均在本机回环：gate `127.0.0.1:18081`（`/v1/*` 代理到引擎、`/dsh-deepseek-web/*` 面板接口），引擎 `127.0.0.1:18082`（直接提供下列数据面与 admin 端点）。
+面向客户端接入与维护者排障。所有监听均在本机回环：gate `127.0.0.1:18081`（`/v1/*` 代理到引擎、`/dsh-webai-gateway/*` 面板接口），引擎 `127.0.0.1:18082`（直接提供下列数据面与 admin 端点）。
 
 - Base URL（OpenAI/Anthropic/Responses 客户端）：`http://127.0.0.1:18081/v1`（或 DSH 设置页展示的地址）
 - 鉴权：本地网关**不校验密钥**；任意 `Authorization: Bearer <任意非空>` 即可（部分客户端要求非空）。不要暴露到公网。
@@ -167,7 +167,7 @@ curl -s http://127.0.0.1:18081/v1/chat/completions \
 
 所有 admin 返回**不含 token/cookie/密码**。
 
-## 6. 面板后端端点（DSH 宿主前缀 `/dsh-deepseek-web`，同源）
+## 6. 面板后端端点（DSH 宿主前缀 `/dsh-webai-gateway`，同源）
 
 面板 `lib/client.js` 全部通过 `api('/xxx')` 请求；JSON `{ok, ...}` 或业务对象，失败 `{ok:false, message}` / HTTP 4xx-5xx。
 
@@ -186,13 +186,13 @@ curl -s http://127.0.0.1:18081/v1/chat/completions \
 
 ```bash
 # 查看路由/号池健康
-curl -s http://127.0.0.1:18081/dsh-deepseek-web/routing | head -c 400
+curl -s http://127.0.0.1:18081/dsh-webai-gateway/routing | head -c 400
 
 # 查看总览摘要
-curl -s http://127.0.0.1:18081/dsh-deepseek-web/overview | head -c 400
+curl -s http://127.0.0.1:18081/dsh-webai-gateway/overview | head -c 400
 
 # 手动触发一次 token 续期检查
-curl -s -X POST http://127.0.0.1:18081/dsh-deepseek-web/refresh-tokens
+curl -s -X POST http://127.0.0.1:18081/dsh-webai-gateway/refresh-tokens
 ```
 
 OpenAI SDK / Cursor / Cline 等把 Base URL 设为 `http://127.0.0.1:18081/v1`，API Key 填任意非空字符串即可。详见 [OVERVIEW.md](OVERVIEW.md) 的路由与客户端接入章节。

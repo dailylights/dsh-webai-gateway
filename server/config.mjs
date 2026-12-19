@@ -7,8 +7,13 @@ import { fileURLToPath } from 'node:url';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 状态目录放在 DSH 用户目录下，而不是插件包内：升级/重装插件包时数据不会跟着被替换掉。
 const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+// v4.2 项目更名：状态目录改为 storages/dsh-webai-gateway。
+// 兼容旧环境变量 DSH_DEEPSEEK_WEB_STATE 与旧目录 storages/dsh-deepseek-web（首次启动自动迁移，不丢账号/配置）。
 export const STATE_DIR =
-  process.env.DSH_DEEPSEEK_WEB_STATE || path.join(DSH_HOME, 'storages', 'dsh-deepseek-web');
+  process.env.DSH_WEBAI_GATEWAY_STATE ||
+  process.env.DSH_DEEPSEEK_WEB_STATE ||
+  path.join(DSH_HOME, 'storages', 'dsh-webai-gateway');
+const PREVIOUS_STATE_DIR = path.join(DSH_HOME, 'storages', 'dsh-deepseek-web');
 // 老版本把状态放在插件包内（<pkg>/state），首次启动时迁移过来，避免升级后「数据全没了」
 const LEGACY_STATE_DIR = path.join(PKG_ROOT, 'state');
 export const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
@@ -151,7 +156,7 @@ export const DEFAULTS = {
   // 定时换号间隔（分钟，0 = 关闭）
   switchIntervalMin: 0,
   defaultAccount: null, // 不指定时按账号池轮询
-  port: Number(process.env.DEEPSEEK_BRIDGE_PORT || 18081),
+  port: Number(process.env.DSH_WEBAI_GATEWAY_PORT || process.env.DEEPSEEK_BRIDGE_PORT || 18081),
   // 设置页卡片显示顺序（由设置页最下方的「页面设置」修改）
   sectionOrder: ['usage', 'ledger', 'models', 'antiban', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'],
 };
@@ -165,19 +170,30 @@ export function ensureStateDir() {
 }
 
 let migrated = false;
-/** 把老版本放在插件包里的 state/ 复制到新的用户目录（只做一次，不覆盖已有数据） */
+/** 把旧状态目录（v4.2 更名前的 storages/dsh-deepseek-web，或更早的包内 state/）迁移到新目录；只做一次，不覆盖已有数据 */
 function migrateLegacyState() {
   if (migrated) return;
   migrated = true;
   try {
-    if (!fs.existsSync(LEGACY_STATE_DIR)) return;
-    const already = fs.readdirSync(STATE_DIR).filter((f) => f !== 'assets');
+    const already = fs.existsSync(STATE_DIR)
+      ? fs.readdirSync(STATE_DIR).filter((f) => f !== 'assets')
+      : [];
     if (already.length > 0) return;
-    for (const name of fs.readdirSync(LEGACY_STATE_DIR)) {
-      if (name === 'assets') continue;
-      const from = path.join(LEGACY_STATE_DIR, name);
-      const to = path.join(STATE_DIR, name);
-      if (!fs.existsSync(to)) fs.copyFileSync(from, to);
+    // 新旧目录相同时（显式使用旧环境变量）无需迁移
+    for (const legacy of [PREVIOUS_STATE_DIR, LEGACY_STATE_DIR]) {
+      if (!legacy || path.resolve(legacy) === path.resolve(STATE_DIR)) continue;
+      if (!fs.existsSync(legacy)) continue;
+      for (const name of fs.readdirSync(legacy)) {
+        if (name === 'assets') continue;
+        const from = path.join(legacy, name);
+        const to = path.join(STATE_DIR, name);
+        if (fs.existsSync(to)) continue;
+        try {
+          if (fs.statSync(from).isDirectory()) fs.cpSync(from, to, { recursive: true });
+          else fs.copyFileSync(from, to);
+        } catch {}
+      }
+      return; // 只从最近一份旧目录迁移
     }
   } catch {}
 }

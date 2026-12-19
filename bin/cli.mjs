@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// dsh-deepseek-web 命令行：登录 / 账号 / 启停 / 自检
+// dsh-webai-gateway 命令行：登录 / 账号 / 启停 / 自检
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -14,7 +14,7 @@ import { fetchGuestChallenge } from '../server/login.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER = path.join(PKG_ROOT, 'server', 'server.mjs');
 const PID_FILE = path.join(STATE_DIR, 'engine.pid');
-const PORT = Number(process.env.DEEPSEEK_BRIDGE_PORT || 18081);
+const PORT = Number(process.env.DSH_WEBAI_GATEWAY_PORT || process.env.DEEPSEEK_BRIDGE_PORT || 18081);
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name, fallback = null) => {
@@ -58,11 +58,11 @@ async function login() {
     return;
   }
   console.log(`登录方式二选一：
-  1) dsh-deepseek-web login --token <userToken> [--label 工作号]
+  1) dsh-webai-gateway login --token <userToken> [--label 工作号]
      在浏览器登录 https://chat.deepseek.com 后，控制台执行：
        JSON.parse(localStorage.userToken).value
      复制结果粘贴到命令里。
-  2) dsh-deepseek-web login --email <邮箱>     # 站点可能要求人机验证`);
+  2) dsh-webai-gateway login --email <邮箱>     # 站点可能要求人机验证`);
 }
 
 function status() {
@@ -84,7 +84,7 @@ async function start() {
   const out = fs.openSync(path.join(STATE_DIR, 'engine.log'), 'a');
   const cfg = loadConfig();
   const child = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, DEEPSEEK_BRIDGE_PORT: String(PORT), DS_SEND_GAP_MS: String(cfg.sendGapMs) },
+    env: { ...process.env, DSH_WEBAI_GATEWAY_PORT: String(PORT), DS_SEND_GAP_MS: String(cfg.sendGapMs) },
     stdio: ['ignore', out, out],
     detached: true,
   });
@@ -136,14 +136,14 @@ if (cmd === 'accounts') {
   } else if (sub === 'remove') {
     console.log(accounts.removeAccount(args[2]) ? '已删除' : '没找到');
   } else {
-    console.log('用法：dsh-deepseek-web accounts [list|remove <id>]');
+    console.log('用法：dsh-webai-gateway accounts [list|remove <id>]');
   }
   process.exit(0);
 }
 if (commands[cmd]) {
   await commands[cmd]();
 } else {
-  console.log(`用法：dsh-deepseek-web <login|accounts|start|stop|status|doctor>
+  console.log(`用法：dsh-webai-gateway <login|accounts|start|stop|status|doctor>
 
   login --token <token> [--label 名称]   粘贴浏览器 userToken 登录
   login --email <邮箱>                    请求邮箱验证码（可能需要人机验证）

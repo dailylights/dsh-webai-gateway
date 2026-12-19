@@ -5,7 +5,7 @@ set -eu
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 OK=0
 
-echo "== dsh-deepseek-web-v4 · 环境检查 =="
+echo "== dsh-webai-gateway · 环境检查 =="
 
 if ! command -v node >/dev/null 2>&1; then
   echo "[✗] 未找到 node。请安装 Node.js >= 22：https://nodejs.org/"
@@ -42,10 +42,10 @@ fi
 for P in desktop web; do
   PJ="$PROFILES_DIR/$P/package.json"
   if [ -f "$PJ" ]; then
-    if node -e 'const p=require(process.argv[1]);const b=p?.dsh?.profile?.bundles||p?.dependencies||{};process.exit((Array.isArray(b)?b.includes("dsh-deepseek-web-v4"):Object.prototype.hasOwnProperty.call(b,"dsh-deepseek-web-v4"))?0:1)' "$PJ" 2>/dev/null; then
-      echo "[✓] profile '$P' 已包含 dsh-deepseek-web-v4"
+    if node -e 'const p=require(process.argv[1]);const b=p?.dsh?.profile?.bundles||p?.dependencies||{};process.exit((Array.isArray(b)?b.includes("dsh-webai-gateway"):Object.prototype.hasOwnProperty.call(b,"dsh-webai-gateway"))?0:1)' "$PJ" 2>/dev/null; then
+      echo "[✓] profile '$P' 已包含 dsh-webai-gateway"
     else
-      echo "[i] profile '$P' 尚未安装 dsh-deepseek-web-v4"
+      echo "[i] profile '$P' 尚未安装 dsh-webai-gateway"
     fi
   else
     echo "[i] profile '$P' 未创建（$PJ 不存在）"

@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 
 // 使用独立临时状态目录，避免污染用户真实账号/配置
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dsv4-v4-'));
-process.env.DSH_DEEPSEEK_WEB_STATE = TMP;
+process.env.DSH_WEBAI_GATEWAY_STATE = TMP;
 
 const ab = await import('../server/anti-ban-engine.mjs');
 const metrics = await import('../server/metrics.mjs');

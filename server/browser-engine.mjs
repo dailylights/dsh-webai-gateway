@@ -155,7 +155,7 @@ function probeRange(url, timeoutMs = 20000) {
     const go = (target) => {
       const req = https.get(
         target,
-        { headers: { 'user-agent': 'dsh-deepseek-web-engine/1.0', range: 'bytes=0-0', accept: '*/*' }, timeout: timeoutMs },
+        { headers: { 'user-agent': 'dsh-webai-gateway-engine/1.0', range: 'bytes=0-0', accept: '*/*' }, timeout: timeoutMs },
         (res) => {
           const code = res.statusCode || 0;
           if (code >= 300 && code < 400 && res.headers.location) {
@@ -185,7 +185,7 @@ function fetchRange(url, fd, start, end, onBytes, { timeoutMs = 120000, retries 
       const go = (target) => {
         const req = https.get(
           target,
-          { headers: { 'user-agent': 'dsh-deepseek-web-engine/1.0', range: `bytes=${start}-${end}`, accept: '*/*' }, timeout: timeoutMs },
+          { headers: { 'user-agent': 'dsh-webai-gateway-engine/1.0', range: `bytes=${start}-${end}`, accept: '*/*' }, timeout: timeoutMs },
           (res) => {
             const code = res.statusCode || 0;
             if (code >= 300 && code < 400 && res.headers.location) {
@@ -240,7 +240,7 @@ function measureSingleSpeed(url, { bytes = 1048576, timeoutMs = 15000 } = {}) {
     };
     const req = https.get(
       url,
-      { headers: { 'user-agent': 'dsh-deepseek-web-engine/1.0', range: 'bytes=0-' + (bytes - 1), accept: '*/*' }, timeout: timeoutMs },
+      { headers: { 'user-agent': 'dsh-webai-gateway-engine/1.0', range: 'bytes=0-' + (bytes - 1), accept: '*/*' }, timeout: timeoutMs },
       (res) => {
         if (res.statusCode !== 206) { res.resume(); return finish(); }
         res.on('data', (chunk) => {
@@ -304,7 +304,7 @@ function download(url, dest, { timeoutMs = 120000 } = {}) {
     const go = (target) => {
       const req = https.get(
         target,
-        { headers: { 'user-agent': 'dsh-deepseek-web-engine/1.0', accept: '*/*' }, timeout: timeoutMs },
+        { headers: { 'user-agent': 'dsh-webai-gateway-engine/1.0', accept: '*/*' }, timeout: timeoutMs },
         (res) => {
           const code = res.statusCode || 0;
           if (code >= 300 && code < 400 && res.headers.location) {

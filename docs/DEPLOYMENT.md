@@ -14,7 +14,7 @@ dsh --version                 # 需要 0.3.x（engines.dsh >=0.3.0-rc.3 <0.4.0�
 
 | 端口 | 用途 |
 |---|---|
-| 18081 | gate（OpenAI/Anthropic/Responses 入口、`/dsh-deepseek-web/*` 面板接口） |
+| 18081 | gate（OpenAI/Anthropic/Responses 入口、`/dsh-webai-gateway/*` 面板接口） |
 | 18082 | 引擎（按需拉起，空闲 10 分钟自动休眠） |
 | 18090 | 登录辅助代理（仅登录流程） |
 
@@ -24,24 +24,24 @@ Desktop 使用 **`desktop` profile**，不是 `web`。
 
 ```bash
 dsh --version
-dsh plugin --profile desktop add dsh-deepseek-web-v4
+dsh plugin --profile desktop add dsh-webai-gateway
 # 完全退出 DSH Desktop 后重新打开
 ```
 
 验证：
 
 ```bash
-dsh --profile desktop --dump-config | grep -E 'deepseek-web-v4|deepseek-auto'
+dsh --profile desktop --dump-config | grep -E 'webai-gateway|deepseek-auto'
 ```
 
-打开方式：左栏「插件」组 → **DeepSeek V4**；或 设置 →「DeepSeek 网页版 V4」。
+打开方式：左栏「插件」组 → **AI 网关**；或 设置 →「网页版 AI 网关」。
 
-> 常见错误：装到了 `web` profile → Desktop 不加载。卸载错误 profile：`dsh plugin --profile web remove dsh-deepseek-web-v4`。
+> 常见错误：装到了 `web` profile → Desktop 不加载。卸载错误 profile：`dsh plugin --profile web remove dsh-webai-gateway`。
 
 ## 2. dsh web（浏览器）
 
 ```bash
-dsh plugin --profile web add dsh-deepseek-web-v4
+dsh plugin --profile web add dsh-webai-gateway
 dsh --profile web
 ```
 
@@ -51,14 +51,31 @@ dsh --profile web
 
 ```bash
 # GitHub（未发布 npm 或想跟 main）
-dsh plugin --profile web add github:<user>/dsh-deepseek-web-v4
+dsh plugin --profile web add github:<user>/dsh-webai-gateway
 
 # 本地目录 / tarball
-dsh plugin --profile web add file:/绝对路径/dsh-deepseek-web-v4
-dsh plugin --profile web add /绝对路径/dsh-deepseek-web-v4-4.1.0.tgz
+dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway
+dsh plugin --profile web add /绝对路径/dsh-webai-gateway-4.2.0.tgz
 ```
 
-校验 tarball：`sha256sum dsh-deepseek-web-v4-4.1.0.tgz` 与 Release 附件 `.sha256` 比对。
+校验 tarball：`sha256sum dsh-webai-gateway-4.2.0.tgz` 与 Release 附件 `.sha256` 比对。
+
+### 从 v4.1 旧包名升级
+
+v4.2 起包名由 `dsh-deepseek-web-v4` 改为 `dsh-webai-gateway`。旧 profile 里记录的是旧包名，**不是原地 npm 升级**，按下面步骤替换：
+
+```bash
+# 1) 先卸载旧包（账号/配置在 $DSH_HOME/storages 下，不受卸载影响）
+dsh plugin --profile <profile> remove dsh-deepseek-web-v4
+# 2) 安装新包
+dsh plugin --profile <profile> add dsh-webai-gateway
+# 3) 重启 DSH（Desktop 重开应用；web 重新执行启动命令）
+dsh --profile <profile> --dump-config | grep -E 'webai-gateway|deepseek-auto'
+```
+
+- 首次启动新包时，状态目录会自动从 `$DSH_HOME/storages/dsh-deepseek-web` 复制到 `$DSH_HOME/storages/dsh-webai-gateway`（新目录已有数据则跳过，不覆盖）。
+- 旧环境变量仍兼容：`DSH_DEEPSEEK_WEB_STATE`、`DEEPSEEK_BRIDGE_PORT`、`DEEPSEEK_ENGINE_PORT`、`DEEPSEEK_BRIDGE_LOG`、`DSH_DEEPSEEK_LOGIN_PORT`（新变量未设置时回退）。
+- 手动写死旧 provider id `deepseek-web-v4` 的自定义 profile 片段需改成 `webai-gateway`（见 [DETAILS.md](DETAILS.md) 的 providers 共存示例）。
 
 ## 4. dsh-go（手机 / 局域网）
 
@@ -66,7 +83,7 @@ dsh plugin --profile web add /绝对路径/dsh-deepseek-web-v4-4.1.0.tgz
 2. 安装 dsh-go 插件（独立维护，负责把 `127.0.0.1` 的 dsh web 暴露到局域网）：
    `dsh plugin --profile web add github:xiazhi88/dshgo -w`
 3. 启动 `dsh web`，打开「设置 → 局域网访问」，获取地址/二维码。
-4. 手机 App 扫码或浏览器打开地址，进入 **DeepSeek V4** 面板。
+4. 手机 App 扫码或浏览器打开地址，进入 **AI 网关** 面板。
 
 **安全边界**：本插件自身仍只监听回环，不因移动端改变监听地址。开启局域网暴露后，同网段设备可访问面板与网关：仅在可信局域网使用，不要开在公共 Wi-Fi，务必启用 dsh-go 的访问密码。详见 [MOBILE.md](MOBILE.md)。
 
@@ -76,7 +93,7 @@ dsh plugin --profile web add /绝对路径/dsh-deepseek-web-v4-4.1.0.tgz
 
 ```bash
 # 在远程主机安装并启动 dsh web（只监听回环）
-dsh plugin --profile web add dsh-deepseek-web-v4
+dsh plugin --profile web add dsh-webai-gateway
 dsh --profile web
 
 # 本地电脑建立隧道
@@ -94,9 +111,9 @@ ssh -N -L 18081:127.0.0.1:18081 -L 18082:127.0.0.1:18082 user@remote-host
 | 安装成功但界面无入口 | profile 不匹配（desktop vs web），或未重启/未重载 | 用正确 profile 重装；完全重启 DSH / Ctrl+R |
 | `engines.dsh` 不满足 / 安装被拒绝 | DSH 版本不在 `>=0.3.0-rc.3 <0.4.0` | 升级 DSH；或使用与当前 DSH 匹配的插件版本 |
 | `dsh: command not found` | 未安装 DSH 或 PATH 不含 | 安装官方 DSH CLI，`which dsh` 确认 |
-| `dump-config` 无 `deepseek-web-v4` | profile 的 `dsh.profile.bundles` 缺本包，或包缺 `cordis.patch.yml` | 重装插件；确认 `npm pack` 产物含 `cordis.patch.yml`（`files` 已声明） |
+| `dump-config` 无 `webai-gateway` | profile 的 `dsh.profile.bundles` 缺本包，或包缺 `cordis.patch.yml` | 重装插件；确认 `npm pack` 产物含 `cordis.patch.yml`（`files` 已声明） |
 | 面板接口 404 | 插件未激活或浏览器缓存旧 bundle | 重启 DSH；硬刷新；检查 `engine.log` |
-| 端口被占用 | 18081/18082 被其它程序占用 | 设置环境变量 `DEEPSEEK_BRIDGE_PORT`（gate）与 `DEEPSEEK_ENGINE_PORT`（引擎）后重启 |
+| 端口被占用 | 18081/18082 被其它程序占用 | 设置环境变量 `DSH_WEBAI_GATEWAY_PORT`（gate）与 `DSH_WEBAI_GATEWAY_ENGINE_PORT`（引擎）后重启 |
 | 浏览器内核下载失败 | 网络/镜像不可达 | 「运行」页切换大陆/国际镜像重试，或配置 `browserPath` 指向已有 Chrome/Edge |
 | 引擎起不来 | 传输层强制 browser 但本机无浏览器 | 把 `transport` 改为 `auto` 或 `native`/`node`；或安装内核 |
 | 登录后仍显示未登录 | token 未回填/会话未刷新 | 「登录」页点检查；重新内嵌登录；查看账号状态是否 `authExpired` |
@@ -110,23 +127,25 @@ ssh -N -L 18081:127.0.0.1:18081 -L 18082:127.0.0.1:18082 user@remote-host
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `DEEPSEEK_BRIDGE_PORT` | 18081 | gate 端口（引擎默认 +1） |
-| `DEEPSEEK_ENGINE_PORT` | 18082 | 引擎端口覆盖 |
-| `DSH_DEEPSEEK_WEB_STATE` | `$DSH_HOME/storages/dsh-deepseek-web` | 状态目录覆盖（测试用） |
-| `DSH_DEEPSEEK_LOGIN_PORT` | 18090 | 登录辅助端口 |
+| `DSH_WEBAI_GATEWAY_PORT` | 18081 | gate 端口（引擎默认 +1） |
+| `DSH_WEBAI_GATEWAY_ENGINE_PORT` | 18082 | 引擎端口覆盖 |
+| `DSH_WEBAI_GATEWAY_STATE` | `$DSH_HOME/storages/dsh-webai-gateway` | 状态目录覆盖（测试用） |
+| `DSH_WEBAI_GATEWAY_LOGIN_PORT` | 18090 | 登录辅助端口（旧 `DSH_DEEPSEEK_LOGIN_PORT` 兼容） |
+| `DSH_WEBAI_GATEWAY_LOG` | `/tmp/webai-gateway.log` | 引擎日志覆盖（旧 `DEEPSEEK_BRIDGE_LOG` 兼容） |
 | `DSW_REFRESH_CHECK_MS` | 60000 | token 续期调度检查间隔 |
+| 旧变量（v4.2 前） | — | `DSH_DEEPSEEK_WEB_STATE` / `DEEPSEEK_BRIDGE_PORT` / `DEEPSEEK_ENGINE_PORT` / `DSH_DEEPSEEK_LOGIN_PORT` 仍作为新变量未设置时的回退 |
 
 ## 8. 卸载与清理
 
 ```bash
-dsh plugin --profile <profile> remove dsh-deepseek-web-v4
+dsh plugin --profile <profile> remove dsh-webai-gateway
 # 彻底清除账号/配置/台账（不可恢复）：
-rm -rf "$DSH_HOME/storages/dsh-deepseek-web"
+rm -rf "$DSH_HOME/storages/dsh-webai-gateway"
 ```
 
 ## 9. 发布流程（维护者）
 
-发版只通过 CI：推送 `v4.1.0` 这类 tag 触发 `.github/workflows/release.yml`：
+发版只通过 CI：推送 `v4.2.0` 这类 tag 触发 `.github/workflows/release.yml`：
 
 1. 校验 tag 与 `package.json` version 一致、tag 指向当前提交、Release 尚不存在；
 2. 跑 `node test/verify.mjs --full`；

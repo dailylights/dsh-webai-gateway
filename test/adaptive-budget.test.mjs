@@ -7,7 +7,7 @@ import path from 'node:path';
 
 // 在 import 之前设置隔离状态目录（config.mjs 在模块加载时读取 DSH_HOME）
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dsw-ab-test-'));
-process.env.DSH_DEEPSEEK_WEB_STATE = TMP;
+process.env.DSH_WEBAI_GATEWAY_STATE = TMP;
 process.env.DSH_HOME = TMP;
 
 const { noteAdaptiveBudget, effectiveDailyLimit, budgetSnapshot, resetBudget } = await import('../server/adaptive-budget.mjs');

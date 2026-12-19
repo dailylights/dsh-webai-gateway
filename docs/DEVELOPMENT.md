@@ -11,7 +11,7 @@
 | 浏览器 | 可选：`auto` 传输层优先真实 Chromium（`browser`），其次 `native`（curl_cffi），最后 `node` |
 
 ```bash
-node test/verify.mjs             # 快速：L1 静态 + L2/L3（当前 119 项测试，无需 DSH）
+node test/verify.mjs             # 快速：L1 静态 + L2/L3（当前 123 项测试，无需 DSH）
 node test/verify.mjs --full      # 全量：额外真实 dsh --dump-config（需先准备 profile，见下）
 node --test test/v4-upgrade.test.mjs          # 单个测试文件
 node --test --test-name-pattern="熔断器" test/v4-upgrade.test.mjs
@@ -32,13 +32,13 @@ DSH_HOME="$DSH_VERIFY_HOME" node test/verify.mjs --full
 
 ```bash
 rm -rf /tmp/dsv4-dev && mkdir -p /tmp/dsv4-dev
-DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev \
-DEEPSEEK_BRIDGE_PORT=19181 \
+DSH_WEBAI_GATEWAY_STATE=/tmp/dsv4-dev \
+DSH_WEBAI_GATEWAY_PORT=19181 \
 node server/server.mjs
 # 日志：/tmp/dsv4-dev/engine.log（同时输出到 stdout）
 ```
 
-> 注意：直接启动的是**引擎**（`server/server.mjs`），它监听 `DEEPSEEK_BRIDGE_PORT`；在 DSH 插件模式下这个变量被 gate 设为 `ENGINE_PORT`（默认 18082），gate 自己监听 18081 并代理 `/v1/*`。
+> 注意：直接启动的是**引擎**（`server/server.mjs`），它监听 `DSH_WEBAI_GATEWAY_PORT`；在 DSH 插件模式下这个变量被 gate 设为 `ENGINE_PORT`（默认 18082），gate 自己监听 18081 并代理 `/v1/*`。
 
 冒烟（无账号也可工作）：
 
@@ -58,7 +58,7 @@ curl -s -i -X POST http://127.0.0.1:19181/v1/chat/completions \
 # 期望 503 + code=STRICT_MODEL + X-DSW-Strict-Model: true + X-DSW-Request-Id
 ```
 
-本地配置放在 `$DSH_DEEPSEEK_WEB_STATE/config.json`（自动与 `DEFAULTS` 合并）。账号/防封状态也在该目录，可随时删目录重置。
+本地配置放在 `$DSH_WEBAI_GATEWAY_STATE/config.json`（自动与 `DEFAULTS` 合并）。账号/防封状态也在该目录，可随时删目录重置。
 
 ## 3. 真实 DSH Web / 面板 UI 调试
 
@@ -66,13 +66,13 @@ curl -s -i -X POST http://127.0.0.1:19181/v1/chat/completions \
 export DSH_HOME=/tmp/dsh-ui-dev
 rm -rf "$DSH_HOME"
 dsh plugin --profile web add "$PWD"
-DEEPSEEK_BRIDGE_PORT=19181 dsh --profile web --no-open --port 38499
+DSH_WEBAI_GATEWAY_PORT=19181 dsh --profile web --no-open --port 38499
 ```
 
 - 启动日志会打印带 token 的 URL：`http://127.0.0.1:38499/?token=...`，浏览器打开一次写入 cookie。
-- 左栏「插件」组 → **DeepSeek V4**；或 设置 →「DeepSeek 网页版 V4」。
+- 左栏「插件」组 → **AI 网关**；或 设置 →「网页版 AI 网关」。
 - 启动图/客户端 bundle 可静态核查：
-  - 首页 HTML 内含 `__DSH_BOOT__`，其中应有 `{"id":"dsh-deepseek-web-v4","url":"plugins/??dsh-deepseek-web-v4/client.js&rev=..."}` 与 `inject` 列表；
+  - 首页 HTML 内含 `__DSH_BOOT__`，其中应有 `{"id":"dsh-webai-gateway","url":"plugins/??dsh-webai-gateway/client.js&rev=..."}` 与 `inject` 列表；
   - 请求该 URL 应返回 200 且内容含 `dsw-v4-panel` / `sidebar.panellist`。
 
 无头 Chromium 自动化（本机已装 Playwright 时可用；参考脚本）：
@@ -83,7 +83,7 @@ const page = await (await browser.newContext({ viewport: { width: 375, height: 8
 await page.goto(tokenUrl, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(4000);
 // 处理首次弹窗（Escape），点击左栏入口（移动端可能需先展开 sidebar）
-await page.evaluate(() => document.querySelector('button[aria-label="DeepSeek V4"]')?.click());
+await page.evaluate(() => document.querySelector('button[aria-label="AI 网关"]')?.click());
 // 断言：文字含「运行总览」「返回会话」，7 个 .dswx-tab；375px 下 scrollWidth === clientWidth；console error 为 0
 ```
 
@@ -91,10 +91,10 @@ await page.evaluate(() => document.querySelector('button[aria-label="DeepSeek V4
 
 | 变量 | 作用 |
 |---|---|
-| `DSH_DEEPSEEK_WEB_STATE` | 状态目录覆盖（强烈建议本地/测试使用临时目录） |
-| `DSH_HOME` | DSH 根目录（默认 `~/.dsh`），状态默认在其 `storages/dsh-deepseek-web` |
-| `DEEPSEEK_BRIDGE_PORT` / `DEEPSEEK_ENGINE_PORT` | gate / 引擎端口（默认 18081 / 18082） |
-| `DSH_DEEPSEEK_LOGIN_PORT` | 登录辅助代理端口（默认 18090） |
+| `DSH_WEBAI_GATEWAY_STATE` | 状态目录覆盖（强烈建议本地/测试使用临时目录） |
+| `DSH_HOME` | DSH 根目录（默认 `~/.dsh`），状态默认在其 `storages/dsh-webai-gateway` |
+| `DSH_WEBAI_GATEWAY_PORT` / `DSH_WEBAI_GATEWAY_ENGINE_PORT` | gate / 引擎端口（默认 18081 / 18082） |
+| `DSH_WEBAI_GATEWAY_LOGIN_PORT` | 登录辅助代理端口（默认 18090；旧 `DSH_DEEPSEEK_LOGIN_PORT` 兼容） |
 | `BRIDGE_STATE_DIR` | `server.mjs` 的 `chat-map.json` 位置覆盖 |
 | `DSW_REFRESH_CHECK_MS` | token 续期调度器检查间隔（默认 60000，最小 5000） |
 | `DSW_DEBUG_STREAM=1` | 日志打印上游流式增量（text/reasoning 预览） |
@@ -118,7 +118,7 @@ await page.evaluate(() => document.querySelector('button[aria-label="DeepSeek V4
 
 ```js
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dsv4-test-'));
-process.env.DSH_DEEPSEEK_WEB_STATE = TMP;
+process.env.DSH_WEBAI_GATEWAY_STATE = TMP;
 const ab = await import('../server/anti-ban-engine.mjs');
 ```
 
@@ -134,11 +134,11 @@ const ab = await import('../server/anti-ban-engine.mjs');
 | Provider 的 `chat` 返回普通 Promise\<asyncIterator\> | 统一契约要求 `async *chat(...)` 直接 `yield` 事件；包装上游生成器用 `yield*`，否则 `for await` 报不可迭代 |
 | 调用外部生成器未 `yield*` | 直接 `yield provider.chat()` 会产出生成器对象而非事件 |
 | DSH Store 预检 `SUBMISSION_PATCH_AMBIGUOUS` | `cordis.patch.yml` 的 `input` 一律块序列（`input:\n  - text`），不要 `input: [text]` 或 `config: {}` |
-| 客户端模块报 `loaded without registering "<包名>"` | `lib/client.js` 的 `__ModuleLoader__.load({id})` 必须等于 `package.json#name`（`dsh-deepseek-web-v4`） |
+| 客户端模块报 `loaded without registering "<包名>"` | `lib/client.js` 的 `__ModuleLoader__.load({id})` 必须等于 `package.json#name`（`dsh-webai-gateway`） |
 | 侧边栏 icon 点击报 `layout.selectPanel` 抛错 | `sidebar.panellist` 的 `id` 与 `main` 的 `key` 必须完全相同（本仓库 `PANEL_ID='dsw-v4-panel'`），且注册不能放在桌面门之后 |
 | 面板标题显示 `panel` 等原始 key | 不用未注册 namespace 的 `t()` 结果直接渲染；按 `translate()` 回退中文字面量（见 `DeepSeekV4Panel`） |
 | 面板在 WebView 报错 `crypto.randomUUID is not a function` | 客户端代码禁止依赖该 API；复制用 `copyText`（clipboard → textarea 降级） |
-| 测试污染真实账号 | 忘记在 import 前设置 `DSH_DEEPSEEK_WEB_STATE` 临时目录 |
+| 测试污染真实账号 | 忘记在 import 前设置 `DSH_WEBAI_GATEWAY_STATE` 临时目录 |
 | `verify.mjs` 静态检查失败 | 新增配置键必须同步 `verify.mjs` 的 config 键数组；新增模型数量变化需改 31 计数与 `sidebar-registration.test.mjs` 的版本/字段断言 |
 | 本地主动熔断被计成上游风控 | `AB_QUOTA` / `HUMAN_DAILY_BUDGET` 是本地拒绝，调用处不要传进 `noteFailure`；技术错误（40301/5xx/网络）也不冷却、不回撤 AIMD |
 | Usage 报出超上下文窗口 | 上游 `accumulated_token_usage` 是会话累计值，不能当 `prompt_tokens`；沿用 `server/usage.mjs#computeUsage` 的估算口径 |

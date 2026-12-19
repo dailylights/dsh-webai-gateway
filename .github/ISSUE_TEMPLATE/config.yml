@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安全漏洞 / 凭据泄露（私下披露）
-    url: https://github.com/dsh-deepseek-web-v4/dsh-deepseek-web-v4/security/advisories/new
+    url: https://github.com/dsh-webai-gateway/dsh-webai-gateway/security/advisories/new
     about: 请勿在公开 Issue 中粘贴 token、cookie 或完整日志；按 SECURITY.md 私下披露。
   - name: 部署与常见错误
-    url: https://github.com/dsh-deepseek-web-v4/dsh-deepseek-web-v4/blob/main/docs/DEPLOYMENT.md
+    url: https://github.com/dsh-webai-gateway/dsh-webai-gateway/blob/main/docs/DEPLOYMENT.md
     about: 安装失败、profile 混淆、端口、移动端访问问题先看部署手册。

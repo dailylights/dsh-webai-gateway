@@ -12,19 +12,19 @@ let pass = 0, fail = 0;
 const ok = (m) => { console.log('  ✓ ' + m); pass++; };
 const no = (m) => { console.log('  ✗ ' + m); fail++; };
 
-console.log('=== DSH DeepSeek Web V4 · 验证报告 ===\n');
+console.log('=== DSH WebAI Gateway · 验证报告 ===\n');
 
 console.log('[L1] 静态检查');
 // manifest
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-pkg.name === 'dsh-deepseek-web-v4' ? ok('package.json 名称正确') : no('package.json 名称');
+pkg.name === 'dsh-webai-gateway' ? ok('package.json 名称正确') : no('package.json 名称');
 pkg.license === 'GPL-3.0-only' ? ok('许可证 GPL-3.0-only') : no('许可证');
 pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch === './cordis.patch.yml' ? ok('dsh.bundle.patch 声明正确') : no('dsh.bundle.patch 缺失或路径错误');
 fs.existsSync(path.join(ROOT, 'cordis.patch.yml')) ? ok('cordis.patch.yml 存在') : no('cordis.patch.yml 不存在');
 {
   const patchText = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
   const ids = [...patchText.matchAll(/^\s*-\s+id:\s*(\S+)\s*$/gm)].map((m) => m[1]);
-  const modelIds = ids.filter((x) => x !== 'deepseek-web-v4' && x !== 'llm-pi-ai' && x !== 'compaction-basic');
+  const modelIds = ids.filter((x) => x !== 'webai-gateway' && x !== 'llm-pi-ai' && x !== 'compaction-basic');
   const uniq = new Set(ids);
   ids.length === uniq.size ? ok('cordis.patch.yml 模型 id 全局唯一') : no('cordis.patch.yml 存在重复 id');
   modelIds.length === 31 ? ok('cordis.patch.yml 注册 31 个模型/别名') : no('cordis.patch.yml 模型数=' + modelIds.length + '（期望 31）');
@@ -74,8 +74,8 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
     : no('engines 声明缺失或范围不符');
   // 客户端模块 id 必须等于包名
   const clientSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
-  clientSrc.includes("id: 'dsh-deepseek-web-v4'") && !/id:\s*'@irerc\/dsh-deepseek-web'/.test(clientSrc)
-    ? ok('客户端模块 id 等于包名 dsh-deepseek-web-v4')
+  clientSrc.includes("id: 'dsh-webai-gateway'") && !/id:\s*'@irerc\/dsh-deepseek-web'/.test(clientSrc)
+    ? ok('客户端模块 id 等于包名 dsh-webai-gateway')
     : no('客户端模块 id 未对齐包名');
   // 侧边栏双注册：sidebar.panellist + main，共用 PANEL_ID
   clientSrc.includes("PANEL_ID = 'dsw-v4-panel'") && clientSrc.includes("inject('sidebar.panellist'") && clientSrc.includes("name: 'main'") &&
@@ -181,6 +181,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'overview.test.mjs'),
   path.join(ROOT, 'test', 'v4-upgrade.test.mjs'),
   path.join(ROOT, 'test', 'sidebar-registration.test.mjs'),
+  path.join(ROOT, 'test', 'rename-migration.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);
@@ -191,11 +192,11 @@ console.log(t.stdout.split('\n').filter((l) => l.startsWith('# tests') || l.star
 
 if (full) {
   console.log('\n[L4] DSH 加载检查');
-  const dsh = spawnSync('dsh', ['--profile', 'web', '--dump-config'], { encoding: 'utf8', env: { ...process.env, DSH_HOME: process.env.DSH_VERIFY_HOME || '/tmp/dsh-verify-home' }, timeout: 60000 });
+  const dsh = spawnSync('dsh', ['--profile', 'web', '--dump-config'], { encoding: 'utf8', env: { ...process.env, DSH_HOME: process.env.DSH_VERIFY_HOME || '/tmp/dsh-verify-home-webai' }, timeout: 60000 });
   if (dsh.status !== 0) {
     no('dsh dump-config 执行失败：' + String(dsh.stderr || '').slice(0, 160));
   } else {
-    dsh.stdout.includes('deepseek-web-v4') ? ok('插件本体已注册') : no('插件本体未注册');
+    dsh.stdout.includes('webai-gateway') ? ok('插件本体已注册') : no('插件本体未注册');
     dsh.stdout.includes('id: deepseek-auto') ? ok('自动路由模型已进入 provider') : no('自动路由模型缺失');
     dsh.stdout.includes('id: deepseek-v4-pro') ? ok('V4-Pro 已进入 provider') : no('V4-Pro 缺失');
   }

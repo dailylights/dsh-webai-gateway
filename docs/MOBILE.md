@@ -19,18 +19,18 @@
 | 流式兼容 | 服务端 `streamHeartbeatMs=15000` 在 delta 间隔过长时写 SSE `: ping` 注释，降低移动网络 NAT/代理超时断流；流式请求出错会明确输出错误事件/文本，不静默挂起 |
 | 剪贴板与文件 | 复制统一走 `copyText`：优先 `navigator.clipboard`，不可用时回退临时 textarea + `execCommand`，仍失败则提示长按手动复制；导入导出使用 textarea/文件选择，不假设 WebView 的 clipboard 权限 |
 | `crypto.randomUUID` | 面板代码不依赖该 API；若连接层需要，由 dsh-go 的 polyfill 兜底，本插件不重复注入 |
-| 侧边栏入口 | 通过官方 `sidebar.panellist` + `main` 双注册；若 dsh-go 的 WebView 支持 slots，手机端同样可见「DeepSeek V4」图标；不支持时仍可从 设置 →「DeepSeek 网页版 V4」进入 |
+| 侧边栏入口 | 通过官方 `sidebar.panellist` + `main` 双注册；若 dsh-go 的 WebView 支持 slots，手机端同样可见「AI 网关」图标；不支持时仍可从 设置 →「网页版 AI 网关」进入 |
 
 ## 3. dsh-go 部署步骤
 
 ```text
 1. 在运行 dsh web 的机器上安装本插件：
-   dsh plugin --profile web add dsh-deepseek-web-v4
+   dsh plugin --profile web add dsh-webai-gateway
 2. 安装 dsh-go 插件（负责局域网暴露）：
    dsh plugin --profile web add github:xiazhi88/dshgo -w
 3. 启动 dsh web，打开「设置 → 局域网访问」，获取地址和二维码。
 4. 手机 App 扫码连接，或手机浏览器打开地址。
-5. 进入「DeepSeek V4」面板（左栏图标或设置页），完成登录与渠道配置。
+5. 进入「AI 网关」面板（左栏图标或设置页），完成登录与渠道配置。
 6. 在手机浏览器测试一次 auto 模型对话与「总览」页加载。
 ```
 

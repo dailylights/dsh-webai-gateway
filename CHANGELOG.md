@@ -1,26 +1,41 @@
 # 更新日志
 
-完整版本历史。装哪个版本看 [Releases](https://github.com/irc/dsh-deepseek-web/releases)。
+完整版本历史。装哪个版本看 [Releases](https://github.com/dsh-webai-gateway/dsh-webai-gateway/releases)。
+
+> 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
+
+### v4.2.0（dsh-webai-gateway）—— 项目更名与兼容迁移
+
+**原 `dsh-deepseek-web-v4` → `dsh-webai-gateway`（WebAI Gateway，显示名「网页版 AI 网关」），功能与防封等级不变。**
+
+- **包与标识**：`package.json#name`、`bin`（CLI 命令 `dsh-webai-gateway`）、`author`、`repository`、客户端 `__ModuleLoader__.load` 模块 id、插件 `name`（`webai-gateway`）、`cordis.patch.yml` 的 insert id 与 `llm-pi-ai` provider id（均由 `deepseek-web-v4` 改为 `webai-gateway`）、模型注册总数仍为 31 个。
+- **地址与状态**：面板接口前缀 `/dsh-deepseek-web/*` → `/dsh-webai-gateway/*`；默认状态目录 `$DSH_HOME/storages/dsh-deepseek-web` → `$DSH_HOME/storages/dsh-webai-gateway`；浏览器本地偏好键改为 `dsh-webai-gateway:*`；日志默认 `/tmp/webai-gateway.log`。
+- **环境变量**：主变量改为 `DSH_WEBAI_GATEWAY_STATE` / `DSH_WEBAI_GATEWAY_PORT` / `DSH_WEBAI_GATEWAY_ENGINE_PORT` / `DSH_WEBAI_GATEWAY_LOG` / `DSH_WEBAI_GATEWAY_LOGIN_PORT`；旧变量 `DSH_DEEPSEEK_WEB_STATE` / `DEEPSEEK_BRIDGE_PORT` / `DEEPSEEK_ENGINE_PORT` / `DEEPSEEK_BRIDGE_LOG` / `DSH_DEEPSEEK_LOGIN_PORT` 保留为回退。
+- **数据迁移**：首次启动若新状态目录为空，会自动从旧目录 `storages/dsh-deepseek-web`（或包内 `state/`）复制全部数据（账号、配置、台账、设备身份、AIMD、防封状态、chat/responses 映射等），不覆盖新目录已有内容；旧目录保留不删除。
+- **显示名与文案**：设置页分区「网页版 AI 网关」；侧边栏左栏图标与整页面板标题「网页版 AI 网关」（侧栏短标签 `AI 网关`，英文 `WebAI Gateway` / `WebAI`）；关于卡片、安装脚本提示、README/文档/截图同步；DeepSeek 渠道显示名改为「DeepSeek 网页版」。
+- **刻意保持不变（兼容）**：对外协议路径与 31 个模型 id、响应头 `X-DSV4-*` 与 `X-DSW-*`、面板 `PANEL_ID`/locale 命名空间与 CSS 类 `dswx-*`、DeepSeek 上游请求体模型名 `deepseek-web`、`/v1` 端口默认值（18081/18082）。
+- **仓库与更新**：`repository`、面板「关于」链接、更新检查与一键安装地址统一指向新仓库占位 `github.com/dsh-webai-gateway/dsh-webai-gateway`（如实际仓库路径不同，改 `package.json`、`lib/index.js#fetchLatestRelease`、`lib/client.js#REPO_URL`）。
+- **测试**：新增 `test/rename-migration.test.mjs`（4 项），覆盖旧状态目录自动迁移、新目录非空不覆盖、旧环境变量回退与 provider/包名静态断言；全量 `node test/verify.mjs --full` **238 通过 / 0 失败**（123 项测试）。
 
 ### 未发布 · 开发者文档与维护体验
 
 - 新增面向后续开发者的文档：`CONTRIBUTING.md`（环境/代码地图/硬约束/常见改动步骤/编码与 PR 规范）、`docs/ARCHITECTURE.md`（进程、模块分层、请求链路、路由/防封状态机、状态文件、DSH 集成）、`docs/DEVELOPMENT.md`（本地引擎/DSH web 调试、环境变量、测试写法、历史踩坑）、`docs/ADDING-A-PROVIDER.md`（Provider 契约与新增渠道/模型 8 步及硬编码同步 grep 清单）、`docs/API.md`（全部协议/admin/面板接口、响应头、错误码）、`docs/CONFIGURATION.md`（全部配置键默认值与生效方式、环境变量）、`docs/README.md`（按角色/权威来源的文档索引）。
 - 新增协作基础设施：`.editorconfig`、`.nvmrc`、`.github/PULL_REQUEST_TEMPLATE.md`、`.github/ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml,config.yml}`。
 - 修复 `package.json` 中指向不存在文件的 `selftest` 脚本；scripts 改为 `test / verify / verify:full / check / prepublishOnly`；`files` 加入 `CONTRIBUTING.md`。
-- `test/verify.mjs` 增加开发者文档存在性、Issue/PR 模板、scripts 有效性、Markdown 本地链接有效性（18 个文档）与 README 开发者入口检查；全量 **234 通过 / 0 失败**。
+- `test/verify.mjs` 增加开发者文档存在性、Issue/PR 模板、scripts 有效性、Markdown 本地链接有效性（18 个文档）与 README 开发者入口检查；当时全量 **234 通过 / 0 失败**（加入 v4.2 更名迁移测试后为 235，`--full` 238）。
 
-### v4.1.0（dsh-deepseek-web-v4）
+### v4.1.0（dsh-webai-gateway）
 **可分发、可部署、可移动、侧边栏常驻（不削弱 v4.0 防封等级）**
 
 - **侧边栏常驻入口**（`lib/client.js`）：官方 slot 双注册 `sidebar.panellist`（左栏「插件」组图标）+ `main`（整页面板），二者共用 `PANEL_ID='dsw-v4-panel'`；整页面板自带标题栏与滚动区，关闭调用 `layout.selectPanel(null)` 返回会话，卸载时仅在当前选中本插件面板时退出；保留设置页 `settings.section` 入口。自有 locale 命名空间 `dswV4`（zh/en），不出现原始 key。
-- **客户端模块 id 修正**：`__ModuleLoader__.load` 的 id 改为包名 `dsh-deepseek-web-v4`（DSH 0.3 `client-modules` 要求）。
+- **客户端模块 id 修正**：`__ModuleLoader__.load` 的 id 改为包名 `dsh-webai-gateway`（DSH 0.3 `client-modules` 要求）。
 - **发布形态**：新增根入口 `index.js`（转发 name/inject/apply）；`package.json` → v4.1.0、`main: index.js`、`files` 含 `index.js/cordis.patch.yml/docs/scripts/assets/test`、`engines.dsh >=0.3.0-rc.3 <0.4.0`、`engines.node >=22`、`dsh.plugin/kind`、`dsh.client.inject` 补齐 locale/ui-slots/ui-sidebar/ui-settings。
 - **移动端响应式面板**：新增 `dswx-tabs / dswx-tab / dswx-stats / dswx-card / dswx-page-*` 类与媒体查询——≤640px 页签横向滚动、卡片单列收窄、指标 2 列、表格可横滚；`pointer:coarse` 下按钮 44px 触控、输入 ≥40px、复选框 22px、输入字号 16px；`copyText` 降级覆盖书签脚本复制，不假设 WebView clipboard；不依赖 `crypto.randomUUID`。
 - **部署与文档**：`README.md` 按小白五问重写（含总览/手机/侧边栏示意图、Desktop 用 `desktop` profile、web/dsh-go 用 `web` profile、三步安装、四步使用、常见错误表）；新增 `SECURITY.md`、`docs/DEPLOYMENT.md`、`docs/MOBILE.md`、`docs/SIDEBAR.md`、`docs/ANTI-BAN.md`；`scripts/setup.sh`、`setup.ps1`、`check-dsh.sh`；`assets/overview.png`、`mobile.png`、`sidebar.png`。
 - **CI/CD**：`.github/workflows/test.yml`（push/PR：单测 + 安装 DSH + 装包 + `verify.mjs --full`）；`release.yml`（tag `v*`：校验 tag=version 且 Release 不存在且指向当前提交 → 全量测试 → `npm pack` + SHA256 → `npm publish --provenance --access public`（`NPM_TOKEN`，`npm-release` environment 串行）→ GitHub Release）。
 - **验证扩展**：`verify.mjs` 新增 dsh.bundle / 31 模型唯一性 / 侧边栏双注册与同名 / 客户端模块 id / files 含 cordis.patch.yml / engines / 移动端 CSS / 文档与脚本存在性等静态检查，全量通过（见交付说明）。
 
-### v4.0.0（dsh-deepseek-web-v4）
+### v4.0.0（dsh-webai-gateway）
 **防封引擎 V2（六类信号 + 熔断三态 + 账号 RPM + 调度预设）+ 协议/可观测性全面升级**
 
 - **六类风控信号与独立动作**（`anti-ban-engine.mjs`）：
@@ -41,7 +56,7 @@
 - **面板**：「防封」页新增熔断器三态统计、设备身份独立性审计、每账号 RPM 与六类信号；「模型·路由」新增调度预设按钮与严格模型开关；协议端点补 Responses。
 - **验证**：新增 `test/v4-upgrade.test.mjs`（13 项）；`node test/verify.mjs --full` **207 项全部通过**（114 项测试）；引擎冒烟验证 strictModel 503/响应头/请求 ID/Responses 路由/总览矩阵协议列。
 
-### v3.2.0（dsh-deepseek-web-v4）
+### v3.2.0（dsh-webai-gateway）
 **实时总览面板 + 请求指标 + 扩展对标（20+ 项目）**
 
 - **请求指标采集**（`server/metrics.mjs`，纯内存、固定上限）：
@@ -52,7 +67,7 @@
 - **总览聚合**（`server/overview.mjs`）：6 渠道就绪度与流量、渠道 × 6 能力矩阵、模型目录（31+ 模型与别名）、
   路由配置与规则命中分布、防封摘要、4 组功能清单、4 项差异化亮点；引擎休眠时由 gate 本地降级生成（`engineOnline=false`）。
 - **新端点**：引擎 `/admin/overview`、`/admin/metrics`、`/admin/metrics/reset`；
-  gate `/dsh-deepseek-web/overview`（优先取引擎实时数据）、`/dsh-deepseek-web/metrics/reset`。
+  gate `/dsh-webai-gateway/overview`（优先取引擎实时数据）、`/dsh-webai-gateway/metrics/reset`。
   聊天/生图入口通过 `res.once('finish')` 自动记账，不侵入业务返回路径。
 - **面板「总览」页签**（默认首页）：核心指标卡、资源占用、渠道流量占比条、能力矩阵表、
   路由规则命中、最近请求流水、模型目录芯片、能力清单、差异化亮点；支持「刷新」「重置统计」。
@@ -60,7 +75,7 @@
 - **对标文档扩展**：`docs/COMPETITIVE-ANALYSIS.md` 重写为三层生态对比（网页版 free-api 系列、New API/One API/LiteLLM/Portkey 等网关中转站、GPT-Load/CLIProxyAPI/sub2api/OmniRoute/AxonHub 等凭据池），新增「面板可观测性对比」章节。
 - **验证**：新增 `test/overview.test.mjs`（5 项：指标聚合、trace 记账、响应头兜底、总览聚合、防封透传）；全量 `node test/verify.mjs --full` 通过。
 
-### v3.1.0（dsh-deepseek-web-v4）
+### v3.1.0（dsh-webai-gateway）
 **高级防封引擎（最高强度）+ 中转站功能补齐**（本轮最重要升级）
 
 - **高级防封引擎**（`server/anti-ban-engine.mjs`，六道防线）：
@@ -75,7 +90,7 @@
 - **面板「防封」页签**：三级配额水位、熔断倒计时、退避倍数、风控信号、指纹自洽审计（含内置请求头基线）、按账号重置防封状态、可调分钟/小时上限。
 - **验证**：96 项单测（新增防封引擎 15 项），`node test/verify.mjs --full` 共 166 项通过；真实引擎 e2e 验证三级配额阻止第 4 次请求、熔断不误锁。
 
-### v3.0.0（dsh-deepseek-web-v4）
+### v3.0.0（dsh-webai-gateway）
 **六渠道统一反代 + 跨渠道智能路由 + 可调节判断模型**（以 v2.0 为核心，融合现有同类项目协议）
 
 - **六渠道**（新）：在原 DeepSeek 之上新增 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火 五个渠道，共 31 个模型（含 `auto` 全渠道自动路由、旧别名），全部注册进 DSH provider。
@@ -90,7 +105,7 @@
 - **验证**：81 项单元测试/协议/端到端测试，`node test/verify.mjs --full` 共 145 项通过；真实引擎 e2e 验证 auto 路由、显式渠道、文生图、bridge 对话全链路。
 - 详见 [功能对比分析](./docs/COMPETITIVE-ANALYSIS.md) 与 [防封调研](./docs/ANTI-BAN-RESEARCH.md)。
 
-### v2.0.0（dsh-deepseek-web-v4）
+### v2.0.0（dsh-webai-gateway）
 **账号级智能路由 + 双开关 + AIMD 自适应防封**（基于 irerc 主干 + keb 能力合并）
 
 - **账号自动路由**（新）：4 策略（idle-first / health-first / least-fail / round-robin），按健康度与空闲时长自动选可用号，冷却/失效/禁言号自动退出、健康号不受拖累，会话归属强亲和。独立开关 `accountRouter`。
@@ -522,10 +537,10 @@ native sidecar 增加 GET 支持（体检/只读接口以前只能 Node 直连�
 
 **主题：功能不减，界面收口 —— 顶部页面切换条 + 账号操作折叠 + 登录方式切换。**
 
-- **页面切换条**：设置页顶部新增吸顶页签（账号 / 登录 / 用量 / 运行），7 张卡按用途分组，一次只渲染显示一页（不在当前页的卡 `display:none`，DOM 状态保留，切回来不用重新拉数据）。当前页写入 `localStorage`（`dsh-deepseek-web:tab`），刷新不跳页；「结果条」「需要重启」提醒在所有页都可见。
+- **页面切换条**：设置页顶部新增吸顶页签（账号 / 登录 / 用量 / 运行），7 张卡按用途分组，一次只渲染显示一页（不在当前页的卡 `display:none`，DOM 状态保留，切回来不用重新拉数据）。当前页写入 `localStorage`（`dsh-webai-gateway:tab`），刷新不跳页；「结果条」「需要重启」提醒在所有页都可见。
 - **账号卡精简**：每个账号默认只露 **检查 / 登录 / 设为当前 / 更多**，其余 12 个操作收进「更多」（按账号独立展开，可同时展开多个）。新增主登录入口：「登录」= 存了密码走内嵌自动填表，没存密码走登录页原地回填 token。
 - **标题栏精简**：默认 **新建分组 / 全部体检 / 更多**；导出备份、导入备份、查重复、多选收进「更多」。
-- **登录方式切换条**（学 `dsh-deepseek-web-login` 的登录方式列表）：内嵌窗口 / 系统浏览器 / 粘贴 token / 邮箱密码，一次只展开一种，选择记在 `localStorage`（`dsh-deepseek-web:loginMethod`）。原来的三条线路、手动 token、批量导入、批量邮箱密码登录**全部保留**。
+- **登录方式切换条**（学 `dsh-deepseek-web-login` 的登录方式列表）：内嵌窗口 / 系统浏览器 / 粘贴 token / 邮箱密码，一次只展开一种，选择记在 `localStorage`（`dsh-webai-gateway:loginMethod`）。原来的三条线路、手动 token、批量导入、批量邮箱密码登录**全部保留**。
 - **测试**：新增 `tabs-ui-test.mjs`（33 项：页签分组与切换、卡片显隐、折叠展开、登录方式切换、localStorage 持久化）；`account-layout-test.mjs` / `sessions-ui-test.mjs` 按新布局更新断言（先展开「更多」再验功能仍在，功能项一条没删）。
 
 > 升级说明：只改 `lib/client.js`（前端）与 `package.json`，刷新设置页即可；若看到旧界面，重启 DSH 一次即可加载新包。
@@ -792,8 +807,8 @@ native sidecar 增加 GET 支持（体检/只读接口以前只能 Node 直连�
 ### v1.0.29
 
 - **检查更新后可以一键安装**：查到新版本时，「维护」卡片会多出一个绿色「安装 vX.Y.Z」按钮。
-  - 从 gh-proxy 镜像下载（失败自动回退 GitHub 直链），解压后只替换 `<DSH_HOME>/profiles/<profile>/node_modules/dsh-deepseek-web` 这一个目录；
-  - 旧目录先备份成 `dsh-deepseek-web.bak-<时间戳>`，替换失败自动回滚，只保留最近一份备份；
+  - 从 gh-proxy 镜像下载（失败自动回退 GitHub 直链），解压后只替换 `<DSH_HOME>/profiles/<profile>/node_modules/dsh-webai-gateway` 这一个目录；
+  - 旧目录先备份成 `dsh-webai-gateway.bak-<时间戳>`，替换失败自动回滚，只保留最近一份备份；
   - 安装前会先停掉引擎子进程；装完提示「重启 DSH 后生效」。
   - 如果当前是 link 安装（开发模式），不会动链接，只把安装包下好并提示路径。
 - 安装包和进度都在「维护」卡片里直接看得到，不用再去 GitHub 手动下载。
@@ -815,7 +830,7 @@ native sidecar 增加 GET 支持（体检/只读接口以前只能 Node 直连�
 ### v1.0.26
 
 - **修复 v1.0.24 的编辑事故**：维护 / 页面设置 / 关于 三张卡片被误删（表现为「之前的数据全都没了」），已恢复。
-- **数据不再随插件升级丢失**：状态目录从「插件包内 `state/`」迁移到「`~/.dsh/storages/dsh-deepseek-web/`」，首次启动自动把老数据复制过去（已有数据不会被覆盖）。
+- **数据不再随插件升级丢失**：状态目录从「插件包内 `state/`」迁移到「`~/.dsh/storages/dsh-webai-gateway/`」，首次启动自动把老数据复制过去（已有数据不会被覆盖）。
 - **浏览器登录能抓到 token 了**：站点新版本把 token 存进 IndexedDB，原来只轮询 `localStorage.userToken` 抓不到；现在直接从网络层取（请求头 `Authorization: Bearer …`，以及登录/MFA 响应里的 `user.token`），新旧存储方式都覆盖。
 - **维护卡片新增「检查更新」**：查 GitHub 最新 release，与当前版本比较，给出下载链接（含 gh-proxy 镜像）。
 - **接口 404 有明确提示**：返回 `HTTP 404：该功能需要重启 DSH 后才会加载`，不再静默无反应。
@@ -827,7 +842,7 @@ native sidecar 增加 GET 支持（体检/只读接口以前只能 Node 直连�
 
 ### v1.0.24
 
-- **新增「邮箱 + 密码登录」**（不再依赖浏览器）：设置 → DeepSeek 网页版 → 添加账号 →「邮箱 + 密码登录」。
+- **新增「邮箱 + 密码登录」**（不再依赖浏览器）：设置 → 网页版 AI 网关 → 添加账号 →「邮箱 + 密码登录」。
   - 邮箱登录在中国大陆网络下**可以直连使用，不需要 VPN**；邮箱 / Google 注册的账号把「登录线路」选成「邮箱（英文页）」即可。
   - 新设备首次登录会被要求邮箱验证码，界面会自动多出发码/填码两栏（支持 MFA 流程）。
   - 登录成功后自动加入账号池，失败会返回服务端原文（如 `PASSWORD_OR_USER_NAME_IS_WRONG`）。
@@ -858,7 +873,7 @@ native sidecar 增加 GET 支持（体检/只读接口以前只能 Node 直连�
 
 ### v1.0.19
 
-- **登录线路支持国内 / 邮箱两种登录页**：设置 → DeepSeek 网页版 → 添加账号 → 「登录线路」三选一。
+- **登录线路支持国内 / 邮箱两种登录页**：设置 → 网页版 AI 网关 → 添加账号 → 「登录线路」三选一。
   - **自动**：跟随浏览器语言（默认）。
   - **国内**：中文登录页，手机号 / 微信 / 邮箱都能登。
   - **邮箱（英文页）**：英文登录页，邮箱或 Google 注册的账号用它；大陆网络同样可用，不需要代理。
@@ -883,7 +898,7 @@ native sidecar 增加 GET 支持（体检/只读接口以前只能 Node 直连�
 
 ### v1.0.14
 
-- **新增开关「显示执行任务过程中的思考输出」**（设置 → DeepSeek 网页版 → 运行设置）：
+- **新增开关「显示执行任务过程中的思考输出」**（设置 → 网页版 AI 网关 → 运行设置）：
   默认关闭。关闭时，调用工具的轮次只显示工具调用本身，不再显示模型先写的那段大号白字说明（「我先看看 XX / 继续排查 YY」）；思考块与最终回答不受影响，打开后恢复原样。
 
 ### v1.0.13

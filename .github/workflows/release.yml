@@ -67,7 +67,7 @@ jobs:
         run: |
           set -eu
           npm pack
-          TGZ="dsh-deepseek-web-v4-$(node -p "require('./package.json').version").tgz"
+          TGZ="dsh-webai-gateway-$(node -p "require('./package.json').version").tgz"
           test -f "$TGZ"
           sha256sum "$TGZ" > "$TGZ.sha256"
           cat "$TGZ.sha256"
@@ -83,7 +83,7 @@ jobs:
         run: |
           set -eu
           TAG="${GITHUB_REF_NAME}"
-          PKG="dsh-deepseek-web-v4-$(node -p "require('./package.json').version").tgz"
+          PKG="dsh-webai-gateway-$(node -p "require('./package.json').version").tgz"
           gh release create "$TAG" "$PKG" "$PKG.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$TAG" \

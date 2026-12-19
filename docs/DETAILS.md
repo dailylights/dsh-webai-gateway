@@ -8,13 +8,13 @@
 2. 取 `localStorage.userToken`：
    - 电脑：F12 → Console → `JSON.parse(localStorage.userToken).value` → 复制结果
    - 手机：地址栏输入 `javascript:prompt('token',JSON.parse(localStorage.userToken).value)`（需手动敲入，粘贴会被浏览器去掉 `javascript:` 前缀）
-3. 打开 DSH 设置 →「DeepSeek 网页版」→ 粘贴 token → 「校验并保存」。
+3. 打开 DSH 设置 →「网页版 AI 网关」→ 粘贴 token → 「校验并保存」。
 
 也可以命令行：
 
 ```bash
-dsh-deepseek-web login --token <userToken> --label 工作号
-dsh-deepseek-web doctor
+dsh-webai-gateway login --token <userToken> --label 工作号
+dsh-webai-gateway doctor
 ```
 
 > 邮箱验证码登录在无浏览器环境下通常被人机验证拦住，设置界面里保留入口但多为兜底用。
@@ -231,7 +231,7 @@ dsh-deepseek-web doctor
 站点风控会拦掉「插件内直接把账号密码 POST 给站点」的登录，但**真实网页里的登录能过**。内嵌窗口就是把真实登录页搬进设置页，省掉切浏览器这一步：
 
 - 原理：本机 18090 端口有一个登录反向代理，把 `chat.deepseek.com` 的登录页镜像成一个本机独立 origin（`127.0.0.1:18090`），设置页用 iframe 显示它；cookie 只写在本机，DSH 页面本身不接触站点 cookie。
-- 成功后：登录页里的注入脚本把 token 回传给插件（`/dsh-deepseek-web/login/token`），同时 `postMessage` 告诉设置页 —— 设置页自动关掉窗口并刷新账号列表。
+- 成功后：登录页里的注入脚本把 token 回传给插件（`/dsh-webai-gateway/login/token`），同时 `postMessage` 告诉设置页 —— 设置页自动关掉窗口并刷新账号列表。
 - **自动填表 / 自动保存账号密码**：登录页的注入脚本会从登录表单和站点自己的登录请求里拿到你输入的邮箱和密码，随 token 一起回传；插件把它**加密存在本机**并挂到这个账号上（「运行设置 → 登录时自动保存账号密码到本机」可关）。下次点这个账号的「内嵌登录」，账号密码会自动填好并提交；只存了完整邮箱的账号，会先自动填好邮箱，密码输一次之后也就保存下来了。
 - 账号行：默认只显示「检查 / 登录 / 设为当前 / 更多」；「更多」里保留「内嵌登录」（自动填好账号密码）、「浏览器登录」（新标签页/系统浏览器，旧方式）、复制账号密码、改密码、排序、导出、删除等全部操作。添加账号卡片顶部先选登录方式（内嵌窗口 / 系统浏览器 / 粘贴 token / 邮箱密码），内嵌窗口白屏或被站点风控挡住时切到「系统浏览器」。
 - 苹果账号：Apple 授权页禁止被任何网页内嵌，所以 **Apple 登录只能走外部窗口**，这条线路标为实验、优先级低。
@@ -241,9 +241,9 @@ dsh-deepseek-web doctor
 
 1. 设置页「运行设置」→ 取消勾选「在设置页里内嵌登录窗口（实验）」→ 立即回到 v1.0.41 的行为（登录页走新标签页/系统浏览器），iframe 不再出现；
 2. 环境变量 `DS_EMBED_LOGIN=0` 启动 DSH，效果同上（配置文件里的开关也会被写成关）；
-3. 代码级回滚：`git revert` 本版本提交，或直接重装 v1.0.41 的压缩包（账号数据在 `~/.dsh/storages/dsh-deepseek-web`，不受影响）。
+3. 代码级回滚：`git revert` 本版本提交，或直接重装 v1.0.41 的压缩包（账号数据在 `~/.dsh/storages/dsh-webai-gateway`，不受影响）。
 
-系统浏览器线路（`POST /dsh-deepseek-web/login/browser` → 宿主 `openOnDevice`）**完整保留**，内嵌开关关不关都能用。
+系统浏览器线路（`POST /dsh-webai-gateway/login/browser` → 宿主 `openOnDevice`）**完整保留**，内嵌开关关不关都能用。
 
 ## 目录
 
@@ -275,7 +275,7 @@ MIT License
 
 ## 与用户层 providers 共存
 
-插件的 `cordis.patch.yml` 往 `llm-pi-ai.config.providers` 里加 `deepseek-web`。如果你自己的 profile 里也写了 `providers:`，后应用的用户层会整段替换掉这一段，结果就是设置页有「DeepSeek 网页版」但模型列表里没有模型。
+插件的 `cordis.patch.yml` 往 `llm-pi-ai.config.providers` 里加 `webai-gateway`。如果你自己的 profile 里也写了 `providers:`，后应用的用户层会整段替换掉这一段，结果就是设置页有「网页版 AI 网关」但模型列表里没有模型。
 
 把下面这段并进你自己的 `cordis.patch.yml` 即可：
 
@@ -283,13 +283,13 @@ MIT License
 - id: llm-pi-ai
   config:
     providers:
-      deepseek-web:
-        displayName: DeepSeek(网页版)
+      webai-gateway:
+        displayName: 网页版 AI 网关（六渠道）
         api: openai-completions
         baseURL: http://127.0.0.1:18081/v1
-        apiKeyEnv: DEEPSEEK_WEB_API_KEY
+        apiKeyEnv: WEBAI_GATEWAY_API_KEY
         headers:
-          authorization: Bearer dsh-deepseek-web
+          authorization: Bearer dsh-webai-gateway
         defaultContextWindow: 131072
         defaultMaxTokens: 16384
         models:

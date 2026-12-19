@@ -9,7 +9,7 @@ DSH Host / Web Client
  ├─ 插件 Host 面：index.js → lib/index.js  (inject: ['webServer'])
  │    ├─ gate HTTP 127.0.0.1:18081（GATE_PORT）
  │    │    ├─ /v1/* ➜ 反向代理到引擎 127.0.0.1:18082
- │    │    └─ /dsh-deepseek-web/* ➜ 面板后端接口（直读共享状态，不拉起引擎）
+ │    │    └─ /dsh-webai-gateway/* ➜ 面板后端接口（直读共享状态，不拉起引擎）
  │    ├─ 通过 ctx.webServer.register 把同一组面板路由挂到 DSH 同源前缀
  │    └─ 生命周期：autoStart → 首次调用/手动点启动 spawn 引擎；空闲 idleStopMs 后 SIGTERM
  │
@@ -25,14 +25,14 @@ DSH Host / Web Client
  │    ├─ 设置页入口：settings.section
  │    └─ 侧边栏入口：sidebar.panellist(id=dsw-v4-panel) + main(key=dsw-v4-panel)
  │
- └─ 状态目录（两进程共享）：$DSH_HOME/storages/dsh-deepseek-web/
-      （可用 DSH_DEEPSEEK_WEB_STATE 覆盖；目录 0700 / 文件 0600）
+ └─ 状态目录（两进程共享）：$DSH_HOME/storages/dsh-webai-gateway/
+      （可用 `DSH_WEBAI_GATEWAY_STATE` 覆盖；目录 0700 / 文件 0600；v4.2 前旧目录 `storages/dsh-deepseek-web` 首次启动自动迁移）
 ```
 
 **关键约束**
 
 - 两进程只通过**状态目录 + 回环 HTTP** 通信，不共享内存。gate 的 `/overview` 会优先请求 `http://127.0.0.1:18082/admin/overview` 取实时指标；引擎不在线时本地用共享状态生成降级总览（`engineOnline:false`）。
-- 端口：`DEEPSEEK_BRIDGE_PORT`（gate，默认 18081）、`DEEPSEEK_ENGINE_PORT`（引擎，默认 gate+1=18082）、`DSH_DEEPSEEK_LOGIN_PORT`（登录代理 18090）。全部 bind `127.0.0.1`。
+- 端口：`DSH_WEBAI_GATEWAY_PORT`（gate，默认 18081）、`DSH_WEBAI_GATEWAY_ENGINE_PORT`（引擎，默认 gate+1=18082）；旧 `DEEPSEEK_BRIDGE_PORT`/`DEEPSEEK_ENGINE_PORT` 仍回退、`DSH_DEEPSEEK_LOGIN_PORT`（登录代理 18090）。全部 bind `127.0.0.1`。
 - 插件包升级不碰状态目录：`server/config.mjs` 启动时把旧版包内 `state/` 一次性迁移到用户目录（幂等）。
 
 ## 2. 模块分层与依赖
@@ -51,7 +51,7 @@ L4 网关协议       multi-gateway.mjs · anthropic-bridge.mjs · responses-bri
                  stream-parser.mjs · json-stream.mjs · vision-adapter.mjs
 L5 引擎入口       server.mjs（路由分派、handleChat、admin、启动调度器）
 Host 面          lib/index.js（gate、面板接口、引擎 spawn、登录/账号操作）
-Client 面        lib/client.js（单文件 React.createElement UI，只走 /dsh-deepseek-web/*）
+Client 面        lib/client.js（单文件 React.createElement UI，只走 /dsh-webai-gateway/*）
 ```
 
 依赖方向自上而下；`accounts.mjs` 依赖 `device.mjs` 与 `anti-ban-engine.mjs`（读 snapshot），`anti-ban-engine.mjs` 只依赖 `config` 与 `metrics`（单向、无环）。`config.mjs` 不依赖任何业务模块。
@@ -104,9 +104,9 @@ Client 面        lib/client.js（单文件 React.createElement UI，只走 /dsh
 ```text
 浏览器面板 (lib/client.js)
    api('/state'|'/overview'|'/routing'|'/channels'|'/antiban'|'/config'|...)
-        │ 同源 /dsh-deepseek-web/*
+        │ 同源 /dsh-webai-gateway/*
         ▼
-lib/index.js  route(prefix /dsh-deepseek-web)
+lib/index.js  route(prefix /dsh-webai-gateway)
    ├─ 直接调用 server/* 模块读写 STATE_DIR（账号/配置/分组/台账/登录/防封快照）
    ├─ /overview：尝试 fetch 引擎 /admin/overview（1.5s 超时），失败则本地 buildOverview(metrics:null)
    └─ /engine/start|stop、/browser/*、/update/* 等生命周期操作
@@ -182,14 +182,14 @@ res finish → metrics.record(...) → 内存固定上限（40 流水 / 200 延�
 
 ## 8. 客户端插件与 DSH 集成
 
-- `lib/client.js` 顶部 `window.__ModuleLoader__.load({ id:'dsh-deepseek-web-v4', factory })`，**id 必须等于包名**（DSH `client-modules` 校验），`package.json#exports['./client']` 指向该文件。
+- `lib/client.js` 顶部 `window.__ModuleLoader__.load({ id:'dsh-webai-gateway', factory })`，**id 必须等于包名**（DSH `client-modules` 校验），`package.json#exports['./client']` 指向该文件。
 - `dsh.client.inject = [locale, ui-slots, ui-sidebar, ui-settings]`，`platform:'web'`；无构建链，仅 `require('react')`。
 - `apply(ctx)` 注册三处：
   - `settings.section`：id `deepseek-web`，order 40；
   - `sidebar.panellist`：id `dsw-v4-panel`，order 45，`DeepSeekV4Icon`；
   - `main`：key `dsw-v4-panel`（必须同名），`DeepSeekV4Panel` 包裹 `DeepSeekWebSection`，关闭调 `ctx.layout.selectPanel(null)`。
 - 自有 locale 命名空间 `dswV4`；未命中时用中文字面量回退，绝不把原始 key 显示给用户。
-- 面板所有数据请求走同源 `/dsh-deepseek-web/*`；`refresh()` 每 4 秒轮询 `/state` 并异步拉取 `/routing /channels /antiban /overview`（单个失败不影响主数据）。
+- 面板所有数据请求走同源 `/dsh-webai-gateway/*`；`refresh()` 每 4 秒轮询 `/state` 并异步拉取 `/routing /channels /antiban /overview`（单个失败不影响主数据）。
 - 移动端：CSS 类 `dswx-tabs/dswx-tab/dswx-stats/dswx-card/dswx-page-*` + `@media (max-width:640px)` 与 `(pointer:coarse)`；不使用 hover-only 操作；`copyText` 降级；不依赖 `crypto.randomUUID`。
 
 ## 9. 扩展点速查

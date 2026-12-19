@@ -1,6 +1,8 @@
-# dsh-deepseek-web-v4
+# dsh-webai-gateway
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
+>
+> **v4.2 项目更名**：原 `dsh-deepseek-web-v4` → `dsh-webai-gateway`，面板显示名改为「网页版 AI 网关」；首次启动会自动把旧状态目录 `~/.dsh/storages/dsh-deepseek-web` 迁移到 `~/.dsh/storages/dsh-webai-gateway`，旧环境变量仍兼容（见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#从-v41-旧包名升级)）。
 
 ![总览页](assets/overview.png)
 
@@ -15,7 +17,7 @@
 - **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
 - **可观测**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵（含协议覆盖）/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝；每个机制都有指标可查。
-- **两个入口**：设置 →「DeepSeek 网页版 V4」；以及左栏「插件」组的 **DeepSeek V4** 常驻图标（整页面板）。
+- **两个入口**：设置 →「网页版 AI 网关」；以及左栏「插件」组的 **AI 网关** 常驻图标（整页面板）。
 
 ## 2. 我需要什么
 
@@ -35,24 +37,24 @@
 
 ```bash
 dsh --version
-dsh plugin --profile desktop add dsh-deepseek-web-v4
-# 重启 DSH → 左栏「插件」组出现 DeepSeek V4（或 设置 → DeepSeek 网页版 V4）
+dsh plugin --profile desktop add dsh-webai-gateway
+# 重启 DSH → 左栏「插件」组出现 AI 网关（或 设置 → 网页版 AI 网关）
 ```
 
-未发布 npm 时可本地路径安装：`dsh plugin --profile desktop add file:/绝对路径/dsh-deepseek-web-v4`
+未发布 npm 时可本地路径安装：`dsh plugin --profile desktop add file:/绝对路径/dsh-webai-gateway`
 
 ### 路径 B · dsh web（浏览器）
 
 ```bash
-dsh plugin --profile web add dsh-deepseek-web-v4
+dsh plugin --profile web add dsh-webai-gateway
 dsh --profile web
 ```
 
 ### 路径 C · 从 GitHub / 本地包安装
 
 ```bash
-dsh plugin --profile web add github:<user>/dsh-deepseek-web-v4       # GitHub 直装
-# 或：dsh plugin --profile web add file:/绝对路径/dsh-deepseek-web-v4.tgz
+dsh plugin --profile web add github:<user>/dsh-webai-gateway       # GitHub 直装
+# 或：dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway.tgz
 ```
 
 ### 一键脚本（只做检查 + 调官方命令，遇错即停）
@@ -67,16 +69,16 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web
 ### 安装后验证
 
 ```bash
-dsh --profile web --dump-config | grep -E 'deepseek-web-v4|deepseek-auto'
+dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 ```
 
-应看到插件 `dsh-deepseek-web-v4` 以及模型 `deepseek-auto` 等 31 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-deepseek-web-v4`。
+应看到插件 `dsh-webai-gateway` 以及模型 `deepseek-auto` 等 31 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-webai-gateway`。
 
 **手机 / dsh-go**：先按路径 B 安装本插件，再由独立插件 dsh-go 负责局域网暴露（本插件不改监听地址）。完整步骤与安全边界见 [docs/MOBILE.md](docs/MOBILE.md)。
 
 ## 4. 怎么用（四步）
 
-1. **打开面板**：左栏「插件」组点击 **DeepSeek V4**（整页面板），或 设置 →「DeepSeek 网页版 V4」。
+1. **打开面板**：左栏「插件」组点击 **AI 网关**（整页面板），或 设置 →「网页版 AI 网关」。
    ![侧边栏入口](assets/sidebar.png)
 2. **登录 DeepSeek**：进入「登录」页签，用内嵌窗口 / 系统浏览器 / 手动 token 任一方式登录，token 自动保存。
 3. **添加其它渠道（可选）**：「模型·路由 → 渠道与额度」选渠道、粘贴 token、添加账号并标注额度上限。
@@ -93,10 +95,10 @@ dsh --profile web --dump-config | grep -E 'deepseek-web-v4|deepseek-auto'
 | 现象 | 原因与处理 |
 |---|---|
 | 装完界面没有本插件 | profile 装错：Desktop 用 `--profile desktop`，web/手机用 `--profile web`；装完要重启 DSH 或 Ctrl+R |
-| `dump-config` 看不到本插件/模型 | 检查 profile 的 `dsh.profile.bundles` 是否含 `dsh-deepseek-web-v4`；检查 `package.json` 是否含 `cordis.patch.yml`（发布包 `files` 已包含） |
+| `dump-config` 看不到本插件/模型 | 检查 profile 的 `dsh.profile.bundles` 是否含 `dsh-webai-gateway`；检查 `package.json` 是否含 `cordis.patch.yml`（发布包 `files` 已包含） |
 | 安装被拒：版本不满足 | 升级/切换 DSH 到 `0.3.x`（`engines.dsh >=0.3.0-rc.3 <0.4.0`）；确认 `dsh --version` |
 | 节点启动失败 | 需要 Node.js >= 22；`node -v` 检查 |
-| 面板空白/接口 404 | 确认已重启 DSH；看「运行 → 日志」与 `$DSH_HOME/storages/dsh-deepseek-web/engine.log` |
+| 面板空白/接口 404 | 确认已重启 DSH；看「运行 → 日志」与 `$DSH_HOME/storages/dsh-webai-gateway/engine.log` |
 | 401/403 登录失效 | 「登录」页重新登录；账号会自动标记 `authExpired` 并尝试保存密码自动重登 |
 | 429/频繁限流 | 防封引擎已自动冷却/换号；查看「防封」页配额水位与熔断状态；可降 `abMaxPerMinute` 或开 `strictModel` |
 | 生图失败 | 是否配置了有生图能力的渠道账号（豆包/元宝/千问/星火）；签名失效改用 bridge 模式 |
@@ -158,9 +160,9 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 119 项单测/协议/网关（234 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 123 项单测/协议/网关（235 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
-npm pack                      # 生成 dsh-deepseek-web-v4-4.1.0.tgz（prepublishOnly 会再跑 verify）
+npm pack                      # 生成 dsh-webai-gateway-4.2.0.tgz（prepublishOnly 会再跑 verify）
 ```
 
 **新开发者阅读顺序**
@@ -172,7 +174,7 @@ npm pack                      # 生成 dsh-deepseek-web-v4-4.1.0.tgz（prepublis
 5. [docs/API.md](docs/API.md) · [docs/CONFIGURATION.md](docs/CONFIGURATION.md)：HTTP API/错误码/响应头 · 全部配置项与环境变量
 6. 完整文档索引：[docs/README.md](docs/README.md)
 
-**改动约束（摘要）**：只监听回环；不伪造/随机化跨层指纹、不内置代理池；不静默降级（`strictModel` 明确 503）；新机制必须可被 metrics/ledger/面板观测；状态只写 `$DSH_HOME/storages/dsh-deepseek-web/`。详见 CONTRIBUTING。
+**改动约束（摘要）**：只监听回环；不伪造/随机化跨层指纹、不内置代理池；不静默降级（`strictModel` 明确 503）；新机制必须可被 metrics/ledger/面板观测；状态只写 `$DSH_HOME/storages/dsh-webai-gateway/`。详见 CONTRIBUTING。
 
 - CI：`.github/workflows/test.yml`（push/PR 全量验证）；`.github/workflows/release.yml`（tag `v*`：校验版本/提交 → 测试 → pack+SHA256 → npm publish --provenance → GitHub Release）。**发版只走 CI，不本地手动 publish。**
 - 问题反馈：Issue 模板（`.github/ISSUE_TEMPLATE/`）与 PR 模板（`.github/PULL_REQUEST_TEMPLATE.md`）；安全问题按 [SECURITY.md](SECURITY.md) 私下披露。

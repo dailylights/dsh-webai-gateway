@@ -1,12 +1,12 @@
 # 配置手册（CONFIGURATION）
 
-所有配置保存在状态目录的 `config.json`（`$DSH_HOME/storages/dsh-deepseek-web/config.json`，可用 `DSH_DEEPSEEK_WEB_STATE` 覆盖目录）。读取逻辑：`server/config.mjs#loadConfig()` 把文件值与 `DEFAULTS` 深合并；`saveConfig(patch)` 原子写入（0600）。引擎与 gate 各自读文件，所以改配置后**下一次读取即生效**（个别缓存项见备注）。
+所有配置保存在状态目录的 `config.json`（`$DSH_HOME/storages/dsh-webai-gateway/config.json`，可用 `DSH_WEBAI_GATEWAY_STATE` 覆盖目录）。读取逻辑：`server/config.mjs#loadConfig()` 把文件值与 `DEFAULTS` 深合并；`saveConfig(patch)` 原子写入（0600）。引擎与 gate 各自读文件，所以改配置后**下一次读取即生效**（个别缓存项见备注）。
 
 修改方式：
 
-- 面板「模型·路由 / 防封 / 运行」页直接改（`POST /dsh-deepseek-web/config`，注意面板是整体合并写）；
+- 面板「模型·路由 / 防封 / 运行」页直接改（`POST /dsh-webai-gateway/config`，注意面板是整体合并写）；
 - 或编辑 `config.json`（改前先备份）；
-- 恢复默认：面板「运行 → 维护 → 重置设置」或 `POST /dsh-deepseek-web/config/reset`。
+- 恢复默认：面板「运行 → 维护 → 重置设置」或 `POST /dsh-webai-gateway/config/reset`。
 
 > 表中「面板」指是否已有 UI 控件；带「重启生效」的项修改后需重启引擎/DSH。
 
@@ -17,7 +17,7 @@
 | `configVersion` | `2` | 配置迁移版本（内部使用，勿手改） |
 | `autoStart` | `true` | 首次调用/选中模型时自动拉起引擎；关闭后需面板手动「启动」 |
 | `idleStopMs` | `600000` | 引擎空闲多久自动退出（毫秒） |
-| `port` | `18081` | gate 端口；引擎默认 `port+1`。**重启生效**，也可用 `DEEPSEEK_BRIDGE_PORT`/`DEEPSEEK_ENGINE_PORT` 覆盖 |
+| `port` | `18081` | gate 端口；引擎默认 `port+1`。**重启生效**，也可用 `DSH_WEBAI_GATEWAY_PORT`/`DSH_WEBAI_GATEWAY_ENGINE_PORT` 覆盖 |
 | `transport` | `'auto'` | 传输层：`auto`（browser→native→node）/`browser`/`native`/`node`。面板「运行」可改 |
 | `browserPath` | `''` | 自定义浏览器可执行文件路径（空=自动探测） |
 | `nativePython` | `''` | native 传输使用的 Python 路径（空=自动找 `python3`） |
@@ -129,11 +129,13 @@
 | 变量 | 默认 | 作用 |
 |---|---|---|
 | `DSH_HOME` | `~/.dsh` | DSH 根目录；状态目录默认在其下 |
-| `DSH_DEEPSEEK_WEB_STATE` | `$DSH_HOME/storages/dsh-deepseek-web` | 状态目录覆盖（测试/多实例） |
-| `DEEPSEEK_BRIDGE_PORT` | `18081` | gate 端口（也是默认的 `port` 初始值） |
-| `DEEPSEEK_ENGINE_PORT` | gate+1 | 引擎端口覆盖 |
-| `DSH_DEEPSEEK_LOGIN_PORT` | `18090` | 登录辅助代理端口 |
+| `DSH_WEBAI_GATEWAY_STATE` | `$DSH_HOME/storages/dsh-webai-gateway` | 状态目录覆盖（测试/多实例） |
+| `DSH_WEBAI_GATEWAY_PORT` | `18081` | gate 端口（也是默认的 `port` 初始值） |
+| `DSH_WEBAI_GATEWAY_ENGINE_PORT` | gate+1 | 引擎端口覆盖 |
+| `DSH_WEBAI_GATEWAY_LOGIN_PORT` | `18090` | 登录辅助代理端口 |
+| `DSH_WEBAI_GATEWAY_LOG` | `/tmp/webai-gateway.log` | 引擎日志路径 |
 | `DSW_REFRESH_CHECK_MS` | `60000` | 续期调度检查间隔 |
+| 旧变量（v4.2 前） | — | `DSH_DEEPSEEK_WEB_STATE` / `DEEPSEEK_BRIDGE_PORT` / `DEEPSEEK_ENGINE_PORT` / `DSH_DEEPSEEK_LOGIN_PORT` / `DEEPSEEK_BRIDGE_LOG` 仍兼容（新变量未设置时生效） |
 | `DSW_CONTEXT_WINDOW` | `131072` | 上下文窗口覆盖（usage 保护） |
 | `DSW_DEBUG_STREAM` / `DSW_DEBUG_RAW` / `DSW_DEBUG_JSON` / `DSW_DUMP_PROMPT` | 空 | 调试日志/落盘（见 DEVELOPMENT.md） |
 | `DSH_TZ` / `TZ` | 系统时区，纯 UTC 回退 `Asia/Shanghai` | 时区（夜间节律、日期键、请求头偏移） |

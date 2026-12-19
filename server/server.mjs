@@ -65,8 +65,8 @@ function addUsage(convKey, prompt, completion, cached, label) {
 }
 
 const HOST = '127.0.0.1';
-const PORT = Number(process.env.DEEPSEEK_BRIDGE_PORT || 18081);
-const LOG_FILE = process.env.DEEPSEEK_BRIDGE_LOG || '/tmp/deepseek-bridge.log';
+const PORT = Number(process.env.DSH_WEBAI_GATEWAY_PORT || process.env.DEEPSEEK_BRIDGE_PORT || 18081);
+const LOG_FILE = process.env.DSH_WEBAI_GATEWAY_LOG || process.env.DEEPSEEK_BRIDGE_LOG || '/tmp/webai-gateway.log';
 
 const log = (...a) => {
   const line = new Date().toISOString() + ' ' + a.join(' ');
@@ -1959,7 +1959,7 @@ function makeJudgeFn(port) {
   return async ({ model, prompt }) => {
     const resp = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-DSW-Judge': '1', Authorization: 'Bearer dsh-deepseek-web-v4' },
+      headers: { 'Content-Type': 'application/json', 'X-DSW-Judge': '1', Authorization: 'Bearer dsh-webai-gateway' },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], stream: false }),
       signal: AbortSignal.timeout(60000),
     });
@@ -2046,7 +2046,7 @@ try {
 }
 
 server.listen(PORT, HOST, () => {
-  log(`deepseek-web-bridge listening on http://${HOST}:${PORT}`);
+  log(`webai-gateway listening on http://${HOST}:${PORT}`);
   // v4.0：token 续期调度器（unref 定时器，受夜间节律约束；仅支持静默续期的渠道会真正刷新）
   try { startRefreshScheduler({ log }); } catch (e) { log('[refresh] 启动调度器失败：' + String(e?.message || e)); }
 });

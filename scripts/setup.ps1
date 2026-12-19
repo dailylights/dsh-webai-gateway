@@ -32,10 +32,10 @@ if ($LASTEXITCODE -ne 0) { Fail 'dsh plugin add 失败' '检查上方错误信�
 
 [OK] 安装命令已执行完成。下一步：
   1. 完全重启 DSH（Desktop 关掉应用重开；dsh web 重新执行启动命令），或按 Ctrl+R 重载界面。
-  2. 左栏「插件」组应出现「DeepSeek V4」图标；也可在 设置 →「DeepSeek 网页版 V4」打开。
+  2. 左栏「插件」组应出现「AI 网关」图标；也可在 设置 →「网页版 AI 网关」打开。
   3. 面板内先「登录」DeepSeek，再在「模型·路由 → 渠道与额度」添加其它渠道账号。
   4. DSH 里选择 auto 或任意模型开始对话；打开「总览」查看指标与防封水位。
 
   Desktop 注意：Desktop 使用 desktop profile；装到 web profile 界面里不会出现本插件。
-  自检：dsh --profile $Profile --dump-config | Select-String 'deepseek-web-v4|deepseek-auto'
+  自检：dsh --profile $Profile --dump-config | Select-String 'webai-gateway|deepseek-auto'
 "@ | Write-Host

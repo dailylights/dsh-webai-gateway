@@ -30,7 +30,7 @@
 ```bash
 node test/verify.mjs                              # 先确认基线全绿（无需安装依赖）
 node -e "import('./server/config.mjs').then(m=>console.log(Object.keys(m.DEFAULTS).length))"
-DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev DEEPSEEK_BRIDGE_PORT=19181 node server/server.mjs &
+DSH_WEBAI_GATEWAY_STATE=/tmp/webai-dev DSH_WEBAI_GATEWAY_PORT=19181 node server/server.mjs &
 curl -s http://127.0.0.1:19181/health
 ```
 

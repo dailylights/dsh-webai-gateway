@@ -28,7 +28,7 @@ await import('../lib/client.js');
 test('客户端模块 id 必须等于包名（DSH 0.3 client-modules 要求）', () => {
   assert.ok(loaded, '应调用 __ModuleLoader__.load');
   assert.equal(loaded.id, pkg.name);
-  assert.equal(loaded.id, 'dsh-deepseek-web-v4');
+  assert.equal(loaded.id, 'dsh-webai-gateway');
   const src = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
   assert.ok(!/id:\s*'@irerc\/dsh-deepseek-web'/.test(src), '不应残留旧包名模块 id');
 });
@@ -70,7 +70,7 @@ test('apply() 通过官方 slot 注册设置行 + 侧边栏入口 + main 面板�
   const byName = (n) => regs.filter((r) => r.meta.name === n);
   const settings = byName('settings.section');
   assert.equal(settings.length, 1);
-  assert.equal(settings[0].meta.id, 'deepseek-web');
+  assert.equal(settings[0].meta.id, 'webai-gateway');
 
   const sidebar = byName('sidebar.panellist');
   const main = byName('main');
@@ -92,7 +92,7 @@ test('apply() 通过官方 slot 注册设置行 + 侧边栏入口 + main 面板�
   // 主面板组件：t('panel') 返回原始 key 时不得把 "panel" 直接显示为标题
   const el = main[0].comp({ t: (k) => k });
   const serialized = JSON.stringify(el);
-  assert.ok(serialized.includes('DeepSeek V4'), '标题应回退为 DeepSeek V4');
+  assert.ok(serialized.includes('网页版 AI 网关'), '标题应回退为 网页版 AI 网关');
   assert.ok(!serialized.includes('"panel"'), '不应把原始 locale key 渲染进标题');
   assert.ok(serialized.includes('返回会话'), '应含关闭返回会话按钮');
 });
@@ -113,8 +113,8 @@ test('apply() 在缺少 layout/sidebar 槽的旧宿主下不会抛错（降级�
   // inject 对未知 slot 仍会调用回调；真实宿主由 inject 等待声明，这里只验证不崩溃
 });
 
-test('package.json v4.1 发布字段完整（files 含 cordis.patch.yml / 客户端注入 / engines）', () => {
-  assert.equal(pkg.version, '4.1.0');
+test('package.json v4.2 发布字段完整（files 含 cordis.patch.yml / 客户端注入 / engines）', () => {
+  assert.equal(pkg.version, '4.2.0');
   assert.equal(pkg.main, 'index.js');
   assert.ok(pkg.files.includes('cordis.patch.yml'));
   assert.ok(pkg.files.includes('index.js'));

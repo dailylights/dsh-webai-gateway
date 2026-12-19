@@ -1,6 +1,6 @@
 # 贡献指南（CONTRIBUTING）
 
-感谢愿意改进 `dsh-deepseek-web-v4`。本文件面向**后续维护者与扩展开发者**：如何在本地跑起来、改什么文件、遵守哪些不变量、如何验证与提交。
+感谢愿意改进 `dsh-webai-gateway`。本文件面向**后续维护者与扩展开发者**：如何在本地跑起来、改什么文件、遵守哪些不变量、如何验证与提交。
 
 > 先读：[架构说明](docs/ARCHITECTURE.md) · [开发与调试](docs/DEVELOPMENT.md) · [新增渠道](docs/ADDING-A-PROVIDER.md) · [API 参考](docs/API.md) · [配置手册](docs/CONFIGURATION.md)
 
@@ -11,7 +11,7 @@
 - 克隆后无需 `npm install` 即可跑测试：
 
 ```bash
-git clone <repo> && cd dsh-deepseek-web-v4
+git clone <repo> && cd dsh-webai-gateway
 node test/verify.mjs          # L1 静态 + L2/L3 单元/协议/网关（快速）
 node test/verify.mjs --full   # 额外 L4：真实 dsh --dump-config（需要 dsh）
 ```
@@ -20,7 +20,7 @@ node test/verify.mjs --full   # 额外 L4：真实 dsh --dump-config（需要 ds
 
 ```bash
 rm -rf /tmp/dsv4-dev && mkdir -p /tmp/dsv4-dev
-DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev DEEPSEEK_BRIDGE_PORT=19181 node server/server.mjs
+DSH_WEBAI_GATEWAY_STATE=/tmp/dsv4-dev DSH_WEBAI_GATEWAY_PORT=19181 node server/server.mjs
 ```
 
 详见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)（含调试环境变量、无头浏览器 UI 验证、常见坑）。
@@ -30,7 +30,7 @@ DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev DEEPSEEK_BRIDGE_PORT=19181 node server/serv
 | 位置 | 职责 | 改动注意 |
 |---|---|---|
 | `index.js` | 包根入口，转发 `name/inject/apply` | 不要在这里放逻辑 |
-| `lib/index.js` | DSH 插件 Host 面：gate、`/dsh-deepseek-web/*` 面板接口、引擎生命周期、登录代理 | 面板数据接口优先放这里（直读共享状态目录，无需拉起引擎） |
+| `lib/index.js` | DSH 插件 Host 面：gate、`/dsh-webai-gateway/*` 面板接口、引擎生命周期、登录代理 | 面板数据接口优先放这里（直读共享状态目录，无需拉起引擎） |
 | `lib/client.js` | Web 面板 UI（单文件 `__ModuleLoader__`，无构建） | 模块 id **必须等于包名**；只用 `React.createElement`；不加新依赖；不依赖 `crypto.randomUUID` |
 | `server/server.mjs` | 引擎 HTTP 入口：路由分派、协议端点、admin | 新增 `/v1/*` 时记得 `metrics.trace(...)` 与响应头 |
 | `server/providers/*` | 渠道适配器 + 注册表 + 管理器 | 新增渠道见 [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md) |
@@ -50,7 +50,7 @@ DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev DEEPSEEK_BRIDGE_PORT=19181 node server/serv
 2. **不伪造指纹**：不随机化 UA/TLS/WebRTC，不内置代理池/住宅代理；只做一致性审计与提示。
 3. **不静默降级**：`strictModel` 语义是明确报错（503 `STRICT_MODEL`），不要改成悄悄换模型。
 4. **每个防封机制可观测**：新增限流/冷却/拒绝逻辑必须进入 `metrics`（`riskSignals` / `circuitStates` / `refresh` / `strictModelRejections` 等）或台账/面板。
-5. **状态目录**：运行时数据只写 `$DSH_HOME/storages/dsh-deepseek-web/`（可用 `DSH_DEEPSEEK_WEB_STATE` 覆盖）；不要写到包目录。
+5. **状态目录**：运行时数据只写 `$DSH_HOME/storages/dsh-webai-gateway/`（可用 `DSH_WEBAI_GATEWAY_STATE` 覆盖，旧 `DSH_DEEPSEEK_WEB_STATE` 仍兼容）；不要写到包目录。
 6. **安全**：日志/指标/响应头绝不输出 token、cookie、密码、请求正文。
 7. **许可**：项目沿用 GPL-3.0-only（继承上游 GPL 代码）；不要引入不兼容许可的代码。
 
@@ -67,7 +67,7 @@ DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev DEEPSEEK_BRIDGE_PORT=19181 node server/serv
 - 数据面 `/v1/*`：写在 `server/server.mjs`；若走对话/生图，入口 `metrics.trace(req, res, 'chat'|'image')`，处理器里通过 `res._metric` 补 `channel/model/rule/engine/tokens/account`。
 - 协议桥（如 Responses/Anthropic）：独立模块 `server/*-bridge.mjs`，内部回环 `POST http://127.0.0.1:${PORT}/v1/chat/completions`，参考 `responses-bridge.mjs`、`anthropic-bridge.mjs`，并写 mock upstream 测试。
 - 引擎 admin：`/admin/*` 直接读写/汇总，不暴露凭据。
-- 面板接口：`lib/index.js` 的 `ROUTE`（`/dsh-deepseek-web`）前缀下加 `sub === '/xxx'`，返回 `send(req,res,200,obj)`；面板在 `lib/client.js` 用 `api('/xxx')` 调用。
+- 面板接口：`lib/index.js` 的 `ROUTE`（`/dsh-webai-gateway`）前缀下加 `sub === '/xxx'`，返回 `send(req,res,200,obj)`；面板在 `lib/client.js` 用 `api('/xxx')` 调用。
 
 ### 4.3 新增模型 / 渠道
 - 加模型：`server/providers/registry.mjs` 的 `CHANNELS` 增加条目（`id/name/caps/ctx`）→ `cordis.patch.yml` 同步（块序列 `input:`）→ 若面板有模型矩阵文案可补 → `test/verify.mjs` 中模型计数断言（当前 31）与清单同步 → 跑 `verify --full`。
@@ -98,11 +98,11 @@ DSH_DEEPSEEK_WEB_STATE=/tmp/dsv4-dev DEEPSEEK_BRIDGE_PORT=19181 node server/serv
 ## 6. 测试要求
 
 - 新功能必须至少满足其一：单元测试（`test/*.test.mjs`，node:test）、`verify.mjs` 静态检查、或可重复的引擎 e2e（写进 PR 说明）。
-- 测试使用独立临时状态目录（参考 `test/v4-upgrade.test.mjs` 顶部设置 `DSH_DEEPSEEK_WEB_STATE` 后动态 import），**不要污染真实 `~/.dsh`**。
+- 测试使用独立临时状态目录（参考 `test/v4-upgrade.test.mjs` 顶部设置 `DSH_WEBAI_GATEWAY_STATE` 后动态 import），**不要污染真实 `~/.dsh`**。
 - 提 PR 前本地必须通过：
 
 ```bash
-node test/verify.mjs --full   # 当前基线：234 断言 / 119 测试
+node test/verify.mjs --full   # 当前基线：235 断言 / 123 测试
 ```
 
 - 若新增文件，记得加进 `test/verify.mjs` 的语法检查文件列表（`lib/index.js`、`server/*` 等）。

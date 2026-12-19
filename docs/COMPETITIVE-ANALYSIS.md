@@ -2,7 +2,7 @@
 
 > 调研时间：2026-12-19（v3.2 补充）。对比对象覆盖三层生态：
 > ① **网页版反代 / free-api 系列**（与本插件同一技术路线）；② **LLM 网关 / 模型中转站**（New API、One API、LiteLLM 等）；③ **凭据池 / 调度型网关**（GPT-Load、CLIProxyAPI、sub2api 等）。
-> 目的：逐项比对功能与**面板可观测性**，确认 dsh-deepseek-web-v4 的覆盖度与差距，指导迭代。
+> 目的：逐项比对功能与**面板可观测性**，确认 dsh-webai-gateway 的覆盖度与差距，指导迭代。
 
 ---
 
@@ -12,7 +12,7 @@
 
 | 项目 | 定位 | 语言 | 协议/形态 | 说明 |
 |---|---|---|---|---|
-| **dsh-deepseek-web-v4**（本插件） | DSH 插件，6 渠道统一反代 | Node / DSH cordis | OpenAI + Anthropic，随引擎启动 | 跨渠道路由 + 双账号路由 + 防封引擎 + 原生面板 |
+| **dsh-webai-gateway**（本插件） | DSH 插件，6 渠道统一反代 | Node / DSH cordis | OpenAI + Anthropic，随引擎启动 | 跨渠道路由 + 双账号路由 + 防封引擎 + 原生面板 |
 | LLM-Red-Team **free-api 系列**（deepseek / kimi / qwen / glm / spark / metaso / hailuo / step / emohaa 等） | 单平台网页版逆向 | TypeScript | OpenAI 兼容，Docker 独立部署 | 多 token 拼接（`TOKEN1,TOKEN2`）轮询；会话痕迹清理；流式/联网/识图 |
 | **doubao-free-api / doubao2api** | 豆包全功能逆向 | Python | OpenAI 兼容 | 含生图/生视频/识图；部分渠道需专门签名 |
 | **doubao-web2api** | 豆包网页 Playwright 驱动 | Python | OpenAI 兼容 | 浏览器自动化，资源重 |

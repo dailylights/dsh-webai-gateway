@@ -107,7 +107,7 @@
           if (!auth || !auth.id_token) throw new Error('Apple 没有返回凭证');
           if (auth.state && auth.state !== state) throw new Error('状态校验失败，请重试');
           setStatus('Apple 授权成功，正在换取 DeepSeek 登录态…');
-          return fetch('/dsh-deepseek-web/login/apple', {
+          return fetch('/dsh-webai-gateway/login/apple', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ idToken: auth.id_token, label: 'Apple 登录' }),
