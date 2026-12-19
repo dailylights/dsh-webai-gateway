@@ -47,6 +47,70 @@ const panelSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
 panelSrc.includes('账号自动路由') && panelSrc.includes('内容自动选模型') ? ok('面板含双路由开关') : no('面板双路由开关缺失');
 panelSrc.includes('跨渠道自动路由') && panelSrc.includes('渠道与额度') && panelSrc.includes('判断引擎') ? ok('面板含跨渠道路由与额度') : no('面板跨渠道区缺失');
 panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计') && panelSrc.includes('三级配额') ? ok('面板含高级防封引擎卡片') : no('面板防封卡片缺失');
+// ---- v4.1 发布形态与侧边栏 / 移动端静态检查 ----
+{
+  const files = Array.isArray(pkg.files) ? pkg.files : [];
+  const reqFiles = ['index.js', 'lib', 'server', 'vendor', 'cordis.patch.yml', 'README.md', 'SECURITY.md', 'docs', 'scripts', 'assets'];
+  reqFiles.every((f) => files.includes(f))
+    ? ok('package.json files 完整（含 index.js / cordis.patch.yml / docs / scripts / assets）')
+    : no('package.json files 缺少：' + reqFiles.filter((f) => !files.includes(f)).join(','));
+  pkg.main === 'index.js' && fs.existsSync(path.join(ROOT, 'index.js'))
+    ? ok('根入口 index.js 存在且 main 指向它')
+    : no('根入口 index.js 缺失或 main 未指向');
+  const rootIdx = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  rootIdx.includes("export { name, inject, apply } from './lib/index.js'")
+    ? ok('根入口转发 name/inject/apply')
+    : no('根入口导出契约缺失');
+  const inj = (pkg.dsh && pkg.dsh.client && pkg.dsh.client.inject) || [];
+  const reqInj = ['@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-settings'];
+  reqInj.every((d) => inj.includes(d))
+    ? ok('dsh.client.inject 已声明 locale / ui-slots / ui-sidebar / ui-settings')
+    : no('dsh.client.inject 缺少：' + reqInj.filter((d) => !inj.includes(d)).join(','));
+  pkg.dsh && pkg.dsh.client && pkg.dsh.client.platform === 'web' && pkg.dsh.plugin === true && pkg.dsh.kind === 'server'
+    ? ok('dsh.client.platform=web / dsh.plugin / kind=server')
+    : no('dsh 客户端/插件类型声明不完整');
+  pkg.engines && /^>=\s*22/.test(pkg.engines.node || '') && />=\s*0\.3\.0/.test(pkg.engines.dsh || '')
+    ? ok('engines 声明 Node>=22 与 dsh 0.3.x')
+    : no('engines 声明缺失或范围不符');
+  // 客户端模块 id 必须等于包名
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
+  clientSrc.includes("id: 'dsh-deepseek-web-v4'") && !/id:\s*'@irerc\/dsh-deepseek-web'/.test(clientSrc)
+    ? ok('客户端模块 id 等于包名 dsh-deepseek-web-v4')
+    : no('客户端模块 id 未对齐包名');
+  // 侧边栏双注册：sidebar.panellist + main，共用 PANEL_ID
+  clientSrc.includes("PANEL_ID = 'dsw-v4-panel'") && clientSrc.includes("inject('sidebar.panellist'") && clientSrc.includes("name: 'main'") &&
+    /id:\s*PANEL_ID/.test(clientSrc) && /key:\s*PANEL_ID/.test(clientSrc) && clientSrc.includes('selectPanel(null)')
+    ? ok('侧边栏双注册（sidebar.panellist id = main key = dsw-v4-panel，可关闭返回会话）')
+    : no('侧边栏双注册不完整');
+  clientSrc.includes("ctx.slots.inject('settings.section'") && clientSrc.includes("V4_NS = 'dswV4'")
+    ? ok('保留设置页入口并使用自有 locale 命名空间')
+    : no('设置页入口或 locale 命名空间异常');
+  // 移动端响应式
+  clientSrc.includes('@media (max-width:640px)') && clientSrc.includes('@media (pointer:coarse)') && clientSrc.includes('min-height:44px') &&
+    clientSrc.includes('.dswx-tabs') && clientSrc.includes('.dswx-stats') && clientSrc.includes('.dswx-card') && !clientSrc.includes('crypto.randomUUID')
+    ? ok('移动端响应式 CSS（页签横滚 / 卡片 / 2 列统计 / 44px 触控 / 无 randomUUID 依赖）')
+    : no('移动端响应式检查失败');
+  // 文档 / 脚本 / CI / 资源
+  const docsReq = ['docs/DEPLOYMENT.md', 'docs/MOBILE.md', 'docs/SIDEBAR.md', 'docs/ANTI-BAN.md', 'docs/COMPETITIVE-ANALYSIS.md', 'SECURITY.md'];
+  docsReq.every((f) => fs.existsSync(path.join(ROOT, f))) ? ok('部署/移动端/侧边栏/防封/对比/安全文档齐全') : no('缺少文档：' + docsReq.filter((f) => !fs.existsSync(path.join(ROOT, f))).join(','));
+  const scriptsReq = ['scripts/setup.sh', 'scripts/setup.ps1', 'scripts/check-dsh.sh'];
+  scriptsReq.every((f) => fs.existsSync(path.join(ROOT, f))) ? ok('安装/检查脚本齐全') : no('缺少脚本');
+  const wfTest = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
+  const wfRel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  wfTest.includes('verify.mjs --full') && wfTest.includes('pull_request') ? ok('test.yml：push/PR 跑 verify.mjs --full') : no('test.yml 不完整');
+  wfRel.includes('npm publish --provenance') && wfRel.includes('sha256sum') && wfRel.includes('gh release create') && wfRel.includes("tags: ['v*']")
+    ? ok('release.yml：tag 触发校验 → 测试 → pack+SHA256 → npm publish --provenance → Release')
+    : no('release.yml 不完整');
+  const assetsReq = ['assets/overview.png', 'assets/mobile.png', 'assets/sidebar.png'];
+  assetsReq.every((f) => fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 2000)
+    ? ok('README 截图资源齐全（overview / mobile / sidebar）')
+    : no('assets 截图缺失');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  readme.includes('--profile desktop') && readme.includes('--profile web') && readme.includes('dsh-go') && readme.includes('assets/overview.png') && readme.includes('出问题怎么办')
+    ? ok('README 含 Desktop/web 区分、dsh-go、总览截图与常见错误表')
+    : no('README 五问内容不完整');
+}
+
 // v3.2 总览页：实时指标 / 资源 / 渠道能力矩阵 / 模型目录 / 能力清单
 panelSrc.includes('运行总览') && panelSrc.includes('渠道能力矩阵') && panelSrc.includes('最近请求流水') && panelSrc.includes('模型目录') && panelSrc.includes('已具备能力清单') && panelSrc.includes('差异化亮点')
   ? ok('面板含总览页（指标 / 能力矩阵 / 模型目录 / 功能清单）') : no('面板总览页缺失');
@@ -65,7 +129,7 @@ const abSrc = fs.readFileSync(path.join(ROOT, 'server', 'anti-ban-engine.mjs'), 
 fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-standalone.cjs')) && fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-modules.json.gz'))
   ? ok('元宝 QIMEI 签名模块齐全') : no('元宝 QIMEI 模块缺失');
 // 所有 JS 语法
-for (const f of ['lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
+for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
   r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
 }
@@ -82,6 +146,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'anti-ban-engine.test.mjs'),
   path.join(ROOT, 'test', 'overview.test.mjs'),
   path.join(ROOT, 'test', 'v4-upgrade.test.mjs'),
+  path.join(ROOT, 'test', 'sidebar-registration.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

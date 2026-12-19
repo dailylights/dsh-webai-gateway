@@ -1,6 +1,17 @@
 # 更新日志
 
-完整版本历史。装哪个版本看 [Releases](https://github.com/irerc/dsh-deepseek-web/releases)。
+完整版本历史。装哪个版本看 [Releases](https://github.com/irc/dsh-deepseek-web/releases)。
+
+### v4.1.0（dsh-deepseek-web-v4）
+**可分发、可部署、可移动、侧边栏常驻（不削弱 v4.0 防封等级）**
+
+- **侧边栏常驻入口**（`lib/client.js`）：官方 slot 双注册 `sidebar.panellist`（左栏「插件」组图标）+ `main`（整页面板），二者共用 `PANEL_ID='dsw-v4-panel'`；整页面板自带标题栏与滚动区，关闭调用 `layout.selectPanel(null)` 返回会话，卸载时仅在当前选中本插件面板时退出；保留设置页 `settings.section` 入口。自有 locale 命名空间 `dswV4`（zh/en），不出现原始 key。
+- **客户端模块 id 修正**：`__ModuleLoader__.load` 的 id 改为包名 `dsh-deepseek-web-v4`（DSH 0.3 `client-modules` 要求）。
+- **发布形态**：新增根入口 `index.js`（转发 name/inject/apply）；`package.json` → v4.1.0、`main: index.js`、`files` 含 `index.js/cordis.patch.yml/docs/scripts/assets/test`、`engines.dsh >=0.3.0-rc.3 <0.4.0`、`engines.node >=22`、`dsh.plugin/kind`、`dsh.client.inject` 补齐 locale/ui-slots/ui-sidebar/ui-settings。
+- **移动端响应式面板**：新增 `dswx-tabs / dswx-tab / dswx-stats / dswx-card / dswx-page-*` 类与媒体查询——≤640px 页签横向滚动、卡片单列收窄、指标 2 列、表格可横滚；`pointer:coarse` 下按钮 44px 触控、输入 ≥40px、复选框 22px、输入字号 16px；`copyText` 降级覆盖书签脚本复制，不假设 WebView clipboard；不依赖 `crypto.randomUUID`。
+- **部署与文档**：`README.md` 按小白五问重写（含总览/手机/侧边栏示意图、Desktop 用 `desktop` profile、web/dsh-go 用 `web` profile、三步安装、四步使用、常见错误表）；新增 `SECURITY.md`、`docs/DEPLOYMENT.md`、`docs/MOBILE.md`、`docs/SIDEBAR.md`、`docs/ANTI-BAN.md`；`scripts/setup.sh`、`setup.ps1`、`check-dsh.sh`；`assets/overview.png`、`mobile.png`、`sidebar.png`。
+- **CI/CD**：`.github/workflows/test.yml`（push/PR：单测 + 安装 DSH + 装包 + `verify.mjs --full`）；`release.yml`（tag `v*`：校验 tag=version 且 Release 不存在且指向当前提交 → 全量测试 → `npm pack` + SHA256 → `npm publish --provenance --access public`（`NPM_TOKEN`，`npm-release` environment 串行）→ GitHub Release）。
+- **验证扩展**：`verify.mjs` 新增 dsh.bundle / 31 模型唯一性 / 侧边栏双注册与同名 / 客户端模块 id / files 含 cordis.patch.yml / engines / 移动端 CSS / 文档与脚本存在性等静态检查，全量通过（见交付说明）。
 
 ### v4.0.0（dsh-deepseek-web-v4）
 **防封引擎 V2（六类信号 + 熔断三态 + 账号 RPM + 调度预设）+ 协议/可观测性全面升级**

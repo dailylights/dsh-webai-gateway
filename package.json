@@ -1,12 +1,12 @@
 {
   "name": "dsh-deepseek-web-v4",
-  "version": "4.0.0",
-  "description": "DSH 插件：6 大网页版统一反代，OpenAI+Anthropic+Responses 三协议，跨渠道智能路由(判断模型可调)、双账号路由+调度预设、文生图/识图、额度展示、v4 防封引擎(六类风控信号/熔断三态/账号RPM/三级配额/指纹与设备审计)、严格模型模式、token 续期，随引擎启动，带实时总览面板",
+  "version": "4.1.0",
+  "description": "DSH 插件：6 大网页版统一反代（DeepSeek/豆包/千问/Kimi/元宝/星火），OpenAI Chat + Anthropic Messages + Responses API 三协议，跨渠道智能路由、双账号路由+调度预设、v4 防封引擎（六类信号/熔断三态/账号RPM/指纹与设备审计）、严格模型模式、token 续期；带设置页 + 侧边栏常驻整页面板",
   "type": "module",
-  "main": "lib/index.js",
+  "main": "index.js",
   "exports": {
     ".": {
-      "default": "./lib/index.js"
+      "default": "./index.js"
     },
     "./client": {
       "default": "./lib/client.js"
@@ -19,13 +19,19 @@
       "patch": "./cordis.patch.yml"
     },
     "client": {
-      "platform": "web",
       "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-settings"
-      ]
-    }
+      ],
+      "platform": "web"
+    },
+    "plugin": true,
+    "kind": "server"
   },
   "files": [
+    "index.js",
     "lib",
     "server",
     "vendor",
@@ -33,21 +39,26 @@
     "cordis.patch.yml",
     "README.md",
     "CHANGELOG.md",
-    "docs",
-    "test",
+    "SECURITY.md",
+    "THIRD-PARTY-NOTICES.md",
     "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "docs",
+    "scripts",
+    "assets",
+    "test"
   ],
   "bin": {
     "dsh-deepseek-web-v4": "bin/cli.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22",
+    "dsh": ">=0.3.0-rc.3 <0.4.0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "selftest": "node test/selftest.mjs",
-    "verify": "node test/verify.mjs"
+    "verify": "node test/verify.mjs",
+    "verify:full": "node test/verify.mjs --full"
   },
   "keywords": [
     "dsh",

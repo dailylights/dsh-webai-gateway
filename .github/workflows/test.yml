@@ -1,0 +1,41 @@
+name: test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unit / protocol / gateway tests
+        run: node test/verify.mjs
+
+      - name: Install DSH CLI for L4 load check
+        run: npm install -g @deepseek-ai/dsh@0.3.0-rc.3
+
+      - name: Prepare isolated DSH profile with this bundle
+        env:
+          DSH_HOME: ${{ runner.temp }}/dsh-ci
+        run: |
+          set -eu
+          dsh --version
+          dsh plugin --profile web add "$GITHUB_WORKSPACE"
+          dsh --profile web --dump-config | grep -q 'deepseek-auto'
+
+      - name: Full verification (static + tests + DSH dump-config)
+        env:
+          DSH_HOME: ${{ runner.temp }}/dsh-ci
+        run: node test/verify.mjs --full

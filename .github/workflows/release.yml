@@ -1,0 +1,91 @@
+name: release
+
+# 仅由 tag 触发；发版必须走 CI，不在本地手动 publish。
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 串行化发布，避免并发 publish 同一版本
+    environment: npm-release
+    concurrency:
+      group: npm-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Check tag matches package.json version & tag commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TAG="${GITHUB_REF_NAME}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$PKG_VERSION" ]; then
+            echo "tag $TAG 与 package.json version $PKG_VERSION 不一致" >&2
+            exit 1
+          fi
+          # 已存在的 Release 不覆盖；tag 必须指向本次提交
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，拒绝覆盖" >&2
+            exit 1
+          fi
+          TAG_SHA="$(git rev-list -n 1 "$TAG")"
+          if [ "$TAG_SHA" != "$GITHUB_SHA" ]; then
+            echo "tag $TAG 指向 $TAG_SHA，不是本次提交 $GITHUB_SHA" >&2
+            exit 1
+          fi
+
+      - name: Install DSH CLI & prepare profile
+        env:
+          DSH_HOME: ${{ runner.temp }}/dsh-ci
+        run: |
+          set -eu
+          npm install -g @deepseek-ai/dsh@0.3.0-rc.3
+          dsh plugin --profile web add "$GITHUB_WORKSPACE"
+
+      - name: Full verification
+        env:
+          DSH_HOME: ${{ runner.temp }}/dsh-ci
+        run: node test/verify.mjs --full
+
+      - name: Pack tarball & checksum
+        run: |
+          set -eu
+          npm pack
+          TGZ="dsh-deepseek-web-v4-$(node -p "require('./package.json').version").tgz"
+          test -f "$TGZ"
+          sha256sum "$TGZ" > "$TGZ.sha256"
+          cat "$TGZ.sha256"
+
+      - name: Publish to npm (provenance)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TAG="${GITHUB_REF_NAME}"
+          PKG="dsh-deepseek-web-v4-$(node -p "require('./package.json').version").tgz"
+          gh release create "$TAG" "$PKG" "$PKG.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TAG" \
+            --generate-notes \
+            --verify-tag

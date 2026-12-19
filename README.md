@@ -1,165 +1,177 @@
 # dsh-deepseek-web-v4
 
-把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic 兼容接口的 **DeepSeek Harness（DSH）插件**。无需 API Key、无需浏览器常驻，随 DSH 引擎自动启动，带**跨渠道智能路由（判断模型可调）+ 双账号路由 + 文生图/识图 + 额度展示 + AIMD 自适应防封 + 实时总览面板**，并内置可视化管理面板。
+> 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
 
-> ⚠️ 本项目以网页版登录态承载自动化请求，处于服务条款边缘地带，可能触发限流/禁言/封号。**仅供个人学习与本地便利使用，请用自己的小号验证，不要绑定主账号，不要暴露到公网。** 长期稳定调用请走各平台官方 API。
+![总览页](assets/overview.png)
+
+> ⚠️ 本项目以网页版登录态承载自动化请求，处于各平台服务条款边缘，可能触发限流、禁言或封号。**仅供个人学习与本地便利使用：请只用小号，不要绑定主账号，不要暴露公网。** 防封机制只能降低概率、延迟封禁，不能承诺“不会被封”。长期稳定使用请使用官方 API。详见 [SECURITY.md](SECURITY.md)。
 
 ---
 
-## 能力
+## 1. 这是什么
+
+- **6 个渠道、31 个模型/别名**：DeepSeek V4 全族 + 豆包 + 千问 + Kimi + 腾讯元宝 + 讯飞星火，一次安装全部注册进 DSH 模型选择器（含 `auto` 全渠道自动路由）。
+- **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（生图）。
+- **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
+- **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
+- **可观测**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵（含协议覆盖）/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝；每个机制都有指标可查。
+- **两个入口**：设置 →「DeepSeek 网页版 V4」；以及左栏「插件」组的 **DeepSeek V4** 常驻图标（整页面板）。
+
+## 2. 我需要什么
+
+| 项 | 要求 |
+|---|---|
+| Node.js | **>= 22** |
+| DSH | **>= 0.3.0-rc.3 < 0.4.0**（`package.json` 的 `engines.dsh`；不满足范围会被拒绝安装/激活） |
+| 操作系统 | Linux / macOS / Windows；手机端通过 dsh-go 访问 Web 面板 |
+| 浏览器内核 | **非必需**。传输层默认 `auto`：真实 Chromium → native（curl_cffi TLS）→ node 兜底；也可不装浏览器直接用原生/直连 |
+| dsh-go | 可选（仅手机/局域网访问需要）；本插件自身只监听 `127.0.0.1`，不监听 `0.0.0.0` |
+
+## 3. 怎么装（三条命令内）
+
+> **先分清 profile**：**Desktop 用 `desktop`**，`dsh web` / dsh-go / 手机用 **`web`**。装错 profile 的现象是“装上了但界面没有本插件”。可用 `bash scripts/check-dsh.sh` 先检查环境。
+
+### 路径 A · DSH Desktop
+
+```bash
+dsh --version
+dsh plugin --profile desktop add dsh-deepseek-web-v4
+# 重启 DSH → 左栏「插件」组出现 DeepSeek V4（或 设置 → DeepSeek 网页版 V4）
+```
+
+未发布 npm 时可本地路径安装：`dsh plugin --profile desktop add file:/绝对路径/dsh-deepseek-web-v4`
+
+### 路径 B · dsh web（浏览器）
+
+```bash
+dsh plugin --profile web add dsh-deepseek-web-v4
+dsh --profile web
+```
+
+### 路径 C · 从 GitHub / 本地包安装
+
+```bash
+dsh plugin --profile web add github:<user>/dsh-deepseek-web-v4       # GitHub 直装
+# 或：dsh plugin --profile web add file:/绝对路径/dsh-deepseek-web-v4.tgz
+```
+
+### 一键脚本（只做检查 + 调官方命令，遇错即停）
+
+```bash
+# Linux / macOS
+bash scripts/setup.sh --profile web          # Desktop 用 --profile desktop
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web
+```
+
+### 安装后验证
+
+```bash
+dsh --profile web --dump-config | grep -E 'deepseek-web-v4|deepseek-auto'
+```
+
+应看到插件 `dsh-deepseek-web-v4` 以及模型 `deepseek-auto` 等 31 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-deepseek-web-v4`。
+
+**手机 / dsh-go**：先按路径 B 安装本插件，再由独立插件 dsh-go 负责局域网暴露（本插件不改监听地址）。完整步骤与安全边界见 [docs/MOBILE.md](docs/MOBILE.md)。
+
+## 4. 怎么用（四步）
+
+1. **打开面板**：左栏「插件」组点击 **DeepSeek V4**（整页面板），或 设置 →「DeepSeek 网页版 V4」。
+   ![侧边栏入口](assets/sidebar.png)
+2. **登录 DeepSeek**：进入「登录」页签，用内嵌窗口 / 系统浏览器 / 手动 token 任一方式登录，token 自动保存。
+3. **添加其它渠道（可选）**：「模型·路由 → 渠道与额度」选渠道、粘贴 token、添加账号并标注额度上限。
+   - Kimi = `kimi-auth`；千问 = `access_token`；星火 = `ssoSessionId`；元宝 = `hy_token`；豆包 = `sessionid`
+   - 豆包/元宝签名失效时可自部署 doubao2api / yuanbao-openai-api，在「运行」页填 `doubaoBridgeUrl` / `yuanbaoBridgeUrl`
+4. **选模型开始用**：在 DSH 模型选择器选 `auto`（跨渠道自动路由）或任意具体模型；打开「总览」页签看请求/延迟/成功率和防封水位。
+
+![手机端面板](assets/mobile.png)
+
+> 手机访问：按 [docs/MOBILE.md](docs/MOBILE.md) 通过 dsh-go 扫码/打开地址后，7 个页签在窄屏下横向滚动、卡片单列、按钮 44px 触控目标。
+
+## 5. 出问题怎么办
+
+| 现象 | 原因与处理 |
+|---|---|
+| 装完界面没有本插件 | profile 装错：Desktop 用 `--profile desktop`，web/手机用 `--profile web`；装完要重启 DSH 或 Ctrl+R |
+| `dump-config` 看不到本插件/模型 | 检查 profile 的 `dsh.profile.bundles` 是否含 `dsh-deepseek-web-v4`；检查 `package.json` 是否含 `cordis.patch.yml`（发布包 `files` 已包含） |
+| 安装被拒：版本不满足 | 升级/切换 DSH 到 `0.3.x`（`engines.dsh >=0.3.0-rc.3 <0.4.0`）；确认 `dsh --version` |
+| 节点启动失败 | 需要 Node.js >= 22；`node -v` 检查 |
+| 面板空白/接口 404 | 确认已重启 DSH；看「运行 → 日志」与 `$DSH_HOME/storages/dsh-deepseek-web/engine.log` |
+| 401/403 登录失效 | 「登录」页重新登录；账号会自动标记 `authExpired` 并尝试保存密码自动重登 |
+| 429/频繁限流 | 防封引擎已自动冷却/换号；查看「防封」页配额水位与熔断状态；可降 `abMaxPerMinute` 或开 `strictModel` |
+| 生图失败 | 是否配置了有生图能力的渠道账号（豆包/元宝/千问/星火）；签名失效改用 bridge 模式 |
+| 手机访问 401 | 通过 dsh-go 的局域网地址访问，不要直接访问 `127.0.0.1`；确认 dsh-go 访问密码/Host 栅栏正常 |
+| 流式卡住 | 默认开启 `streamHeartbeatMs=15000` SSE 心跳；检查网络与客户端是否支持 SSE |
+
+更多：部署手册与错误表 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)；面板协议/机制总览 [docs/OVERVIEW.md](docs/OVERVIEW.md)；防封参数 [docs/ANTI-BAN.md](docs/ANTI-BAN.md)。
+
+---
+
+## 能力矩阵（摘要）
 
 | 能力 | 说明 |
 |---|---|
-| **六渠道统一** | DeepSeek（V4 全族）+ 豆包 + 千问 + Kimi + 腾讯元宝 + 讯飞星火，共 31 个模型，全部注册进 DSH provider |
-| **⓪ 跨渠道自动路由** | `auto` 模型按问题内容自动分配到合适渠道+模型：生图→生图渠道、识图→视觉模型、时效→联网、推理→推理模型。**独立开关 `crossRouter`** |
-| **判断模型可调** | `routeJudge=rules`（零成本规则）/`llm`（用 `routeJudgeModel` 指定模型分类，失败自动回退规则）；`channelWeights` 调渠道偏好 |
-| **① 内容自动路由** | `deepseek-auto` 按内容在 DeepSeek 内选模型（Flash/Pro/联网/视觉）。**独立开关 `autoRouter`** |
-| **② 账号自动路由** | 每次请求按健康度/空闲时长从号池自动选最优账号，冷却/失效/禁言号自动退出，同一会话粘原账号。4 策略，**独立开关 `accountRouter`** |
-| **图片生成/识别** | `/v1/images/generations` 文生图（豆包/元宝/千问/星火）；图生图与图片识别（vision 模型）；豆包/元宝支持 bridge 降级 |
-| **双协议 + Responses** | OpenAI `/v1/chat/completions`、Anthropic `/v1/messages`（完整 SSE 事件流）、Responses `/v1/responses`（含 `previous_response_id` 续聊快照） |
-| **严格模型模式** | `strictModel` 开启后，显式模型不可用返回 503（`STRICT_MODEL`）而非静默降级；响应头带 `X-DSW-Strict-Model` |
-| **额度展示** | 每个渠道/账号后显示额度限制形态与本地用量；面板可添加任意渠道账号并标注额度上限 |
-| **多账号管理** | 账号按渠道隔离；429 长冷却退避、401 自动重登、禁言/封号避让、设备指纹隔离、号池健康分 |
-| **高级防封引擎（v4）** | 六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）各自独立动作；熔断器三态（CLOSED/OPEN/HALF_OPEN 单次探测）；三级配额（分/时/日）+ 账号级 RPM；失败退避；指纹与设备身份审计；夜间节律；全渠道覆盖 |
-| **调度预设 + 自愈** | `balanced` / `anti_ban_first`（RPM 余量优先）/ `strict_interval`；Token 续期调度器（千问静默刷新，夜间跳过）；可选每日首请求探活；请求链路 ID + SSE 流式心跳 |
-| **AIMD 自适应防封** | 命中真风控时账号日预算 ×0.6 回撤，连续成功 +0.1 回补；技术性问题不回撤；空流自动换号 |
-| **模型别名/重定向** | `modelAliases` 把 `gpt-4o` 等客户端模型名映射到本插件模型，便于已有客户端无缝迁移 |
-| **工具调用** | function calling + DSML 标记 + 6 种自然格式兜底解析 |
-| **随引擎启动** | 选中模型/首次请求自动拉起网关（autoStart），空闲自动休眠 |
-| **实时总览与指标（v4）** | 请求总数/成功率/延迟分位/Token；分渠道·分模型·分规则；最近请求流水（含请求 ID）；资源占用；风控信号计数、熔断三态、Token 续期、严格模式拒绝、设备身份覆盖率；渠道能力矩阵（含 OpenAI/Anthropic/Responses/Tools 协议列） |
-| **管理面板** | DSH 设置 →「DeepSeek 网页版 V4」：**总览** / 账号 / 登录 / 用量 / **模型·路由** / **防封** / 运行 七个页签；总览看指标，模型·路由看双路由与渠道额度，防封看水位与指纹审计 |
-| **资源占用** | 请求指标固定上限（40 条流水 + 200 延迟样本），无常驻定时器；元宝 QIMEI 签名模块 gzip + 惰性加载，包体约 3.5MB |
-| **可验证** | `node test/verify.mjs --full`：静态+单元+协议+网关+总览指标+DSH 加载全量检查 |
+| 6 渠道 31 模型 | `deepseek-auto`、`deepseek-v4-*`、`doubao/*`、`qwen/*`、`kimi/*`、`yuanbao/*`、`spark/*`，全部经 `cordis.patch.yml` 注册 |
+| 路由（独立开关） | `crossRouter` 跨渠道内容路由、`autoRouter` 内容选模型、`accountRouter` 账号路由；`routeJudge=rules/llm`，`routeJudgeModel` 可调 |
+| 调度预设 | `balanced`（默认）/ `anti_ban_first`（RPM 余量）/ `strict_interval`（最久未用优先） |
+| 防封 | 六类信号、熔断三态、三级配额（分/时/日）、账号 RPM、AIMD 日预算、指纹与设备身份审计、夜间节律、token 续期、每日探活（可选） |
+| 协议 | OpenAI Chat/Images、Anthropic Messages、Responses API（`previous_response_id`）；`strictModel` 拒绝静默降级 |
+| 多账号 | 渠道隔离、会话亲和、冷却/失效/禁言/永久封禁摘除、分组、导入导出/去重、批量登录、自动重登 |
+| 观测 | 总览指标/流量/流水/资源占用；请求 ID `X-DSW-Request-Id`；台账与用量；`/admin/overview`、`/admin/metrics` |
+| 面板 | 总览 / 账号 / 登录 / 用量 / 模型·路由 / 防封 / 运行 七个页签；设置页 + 侧边栏整页面板双入口 |
 
----
+## 路由规则速查
 
-## 安装
+**跨渠道（选 `auto`）**：生图意图 → 生图渠道（豆包/元宝/千问/星火）；带图/识图 → 视觉模型；时效词 → 联网模型；复杂推理 → 推理模型；其它 → 空闲最久可用渠道。无号/禁用渠道自动避让，全部不可用回退 DeepSeek。
 
-在 DSH 里打开「插件 → 安装插件」，粘贴：
+**DeepSeek 内部（`deepseek-auto`）**：图片 → 视觉；时效 → `-search`；复杂推理/超长上下文/多工具 → `-pro`；其它 → `-flash`。显式具体模型默认尊重（`smartUpgrade` 可选）。
 
-```text
-file:/绝对路径/dsh-deepseek-web-v4
-```
-
-或命令行：
-
-```bash
-dsh plugin --profile web add file:/绝对路径/dsh-deepseek-web-v4
-```
-
-安装后**重启 DSH**，模型列表会多出 31 个模型：`auto`（全渠道自动路由）、`deepseek-*`（V4 全族+旧别名）、`doubao/*`、`qwen/*`、`kimi/*`、`yuanbao/*`、`spark/*`。
-
-**账号配置**：
-- DeepSeek：设置 →「DeepSeek 网页版 V4」→「登录」→ 浏览器登录，token 自动回填。
-- 其他渠道：设置 →「模型·路由」→「渠道与额度」→ 选择渠道 → 粘贴 token → 添加账号。
-  - Kimi = kimi.com 的 `kimi-auth`；千问 = chat.qwen.ai 的 `access_token`；星火 = xinghuo.xfyun.cn 的 `ssoSessionId`；元宝 = `hy_token`；豆包 = `sessionid`。
-  - 豆包/元宝签名可能被上游风控拦截：可自部署 doubao2api / yuanbao-openai-api，在「运行」页把 `doubaoBridgeUrl` / `yuanbaoBridgeUrl` 指向它的 `/v1`，走 bridge 模式。
-
----
-
-## 模型路由规则
-
-### 跨渠道自动路由（选 `auto`）
-
-`auto` 模型按问题内容自动选渠道+模型（规则引擎零成本；也可在面板切到 LLM 判断并指定判断模型）：
-
-| 请求特征 | 路由到（候选渠道，按可用性避让） |
-|---|---|
-| 明确生图意图（"画一只…"/"生成图片"） | `doubao/seedream`、`yuanbao/t2i`、`qwen/image`、`spark/draw` |
-| 携带图片 / "识别/这是什么图" | 各渠道 vision 模型（豆包/千问/元宝/星火/Kimi） |
-| 时效词（"今天/最新/股价/天气"） | 支持联网的模型（元宝 search、千问 plus、Kimi K2） |
-| 复杂推理 / 长文 / 多工具 | 推理模型（Kimi K3、千问 Max、V4-Pro、豆包专家） |
-| 其它 | 任一可用渠道的对话模型（空闲最久优先） |
-
-无账号/被禁用的渠道自动避让；全部不可用时回退 DeepSeek。可用 `channelWeights` 调渠道偏好。
-
-### DeepSeek 内部路由（选 `deepseek-auto`）
-
-| 请求特征 | 路由到 |
-|---|---|
-| 携带图片 | `deepseek-v4-flash-vision-exp` |
-| 时效词 | `deepseek-v4-flash-search`（复杂时 `-pro-search`） |
-| 推理词 / 超长上下文 / ≥20 工具 | `deepseek-v4-pro` |
-| 其它 | `deepseek-v4-flash` |
-
-显式选择具体模型时默认尊重（智能升级 `smartUpgrade` 可在「运行」页开启）。
-
----
-
-## 文生图
-
-```bash
-curl http://127.0.0.1:18081/v1/images/generations \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"doubao/seedream","prompt":"画一只戴帽子的猫","size":"1024x1024"}'
-```
-
-`model` 也可填 `auto`，会按 `imageChannelOrder`（默认豆包→元宝→千问→星火）选第一个可用渠道。返回标准 OpenAI images 格式。
-
-网关在响应头 `X-DSV4-Routed-Model` / `X-DSV4-Route-Rule` 中返回实际生效的模型与规则，便于观测。
-
----
-
-## 双路由开关（相互独立，可任意组合）
-
-在「模型·路由」页签顶部，两套路由各有独立开关：
-
-| 开关 | 配置键 | 默认 | 关闭后行为 |
-|---|---|---|---|
-| ① 内容自动选模型 | `autoRouter` | 开 | `deepseek-auto` 退化为固定 V4-Flash；显式选的具体模型不受影响 |
-| ② 账号自动路由 | `accountRouter` | 开 | 回退到旧的简单轮询（round-robin）选号 |
-| AIMD 自适应预算 | `adaptiveBudget` | 开 | 日预算固定为 `dailyMsgs`，不随风控回撤 |
-
-**账号路由策略**（`accountRouterStrategy`，开关②开启时生效）：
-
-| 策略 | 行为 | 适用 |
-|---|---|---|
-| `idle-first`（默认） | 选空闲最久的账号，同等空闲比健康分 | 最像人、号池自然摊薄，推荐 |
-| `health-first` | 选健康分最高的账号 | 某号状态不佳时优先用好号 |
-| `least-fail` | 选失败次数最少的账号 | 有号刚出问题时的短期避让 |
-| `round-robin` | 按账号库顺序轮询 | 兼容旧行为 |
-
-无论哪种策略，**显式指定的账号**（`模型名@标签`）和**会话归属账号**都优先——保证同一网页会话不会被跨号打散。选号决策写入日志 `[account-router]`，面板「模型·路由」卡片实时显示每个号的健康分、可用状态与预算水位。
-
----
+**账号路由策略**：`idle-first`（默认）/ `health-first` / `least-fail` / `round-robin`；显式 `模型@标签` 与会话归属账号始终优先。
 
 ## 客户端接入
-
-OpenAI 兼容客户端（Cursor / Cline / OpenAI SDK）：
 
 ```python
 from openai import OpenAI
 c = OpenAI(base_url="http://127.0.0.1:18081/v1", api_key="any")
 print(c.chat.completions.create(
-    model="deepseek-auto",
+    model="auto",
     messages=[{"role": "user", "content": "今天北京天气如何？"}],
 ).choices[0].message.content)
 ```
 
-Anthropic 客户端（Claude Code 等）：
-
 ```bash
-export ANTHROPIC_BASE_URL=http://127.0.0.1:18081/v1
-export ANTHROPIC_API_KEY=any
-# 模型填 deepseek-v4-pro 或任意 claude-* （自动映射）
+# Responses API（续聊）
+curl http://127.0.0.1:18081/v1/responses -H 'Content-Type: application/json' \
+  -d '{"model":"deepseek-v4-flash","input":"你好"}'
+
+# Anthropic Messages
+curl http://127.0.0.1:18081/v1/messages -H 'Content-Type: application/json' \
+  -d '{"model":"deepseek-v4-pro","max_tokens":256,"messages":[{"role":"user","content":"hi"}]}'
+
+# 文生图
+curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/json' \
+  -d '{"model":"auto","prompt":"画一只戴帽子的猫"}'
 ```
 
-模型列表：`curl http://127.0.0.1:18081/v1/models`
+Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；模型名可用 `claude-3-5-sonnet-*` 自动映射 V4-Pro，或在面板配置 `modelAliases`。
 
-> 网关只监听 `127.0.0.1`。**不要**改成 `0.0.0.0` 暴露公网。
-
----
-
-## 验证
+## 开发 / 发布 / 验证
 
 ```bash
-node test/verify.mjs --full   # 需先安装 dsh 并 add 到 web profile
+node test/verify.mjs          # 静态 + 114 项单测/协议/网关（207 项断言）
+node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查
+npm pack                      # 生成 dsh-deepseek-web-v4-4.1.0.tgz
 ```
 
-覆盖：manifest/许可证/YAML/全模块语法（L1）、路由与协议单测（L2）、Anthropic 网关集成（L3）、DSH dump-config 加载（L4）。L5（真实登录端到端）需你自己在环境里用小号实测。
+- CI：`.github/workflows/test.yml`（push/PR 全量验证）；`.github/workflows/release.yml`（tag `v*`：校验版本/提交 → 测试 → pack+SHA256 → npm publish --provenance → GitHub Release）。**发版只走 CI，不本地手动 publish。**
+- 文档：[部署手册](docs/DEPLOYMENT.md) · [手机与 dsh-go](docs/MOBILE.md) · [侧边栏实现与验证](docs/SIDEBAR.md) · [防封机制与参数](docs/ANTI-BAN.md) · [功能与机制总览](docs/OVERVIEW.md) · [竞品对比](docs/COMPETITIVE-ANALYSIS.md)。
 
----
+## 不做什么
 
-## 许可证
+- 不监听 `0.0.0.0`；对外可达由 dsh-go 等独立插件负责。
+- 不做代理池/IP 轮换、不随机化或伪造跨层指纹、不做自动签到/余额领取、不静默降级掩盖模型不可用。
+- 不承诺“不会被封”；防封只降低概率、延迟到达，封禁后快速恢复。
 
-**GPL-3.0-only**。因包含移植自 ds-free-api（GPL-3.0）的工具调用解析代码。详见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)。
+## 许可
+
+原主干与部分能力来自 GPL-3.0 系项目（见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)），本项目沿用 **GPL-3.0-only**（详见 [LICENSE](LICENSE)）；不改为 MIT/Apache 以避免与上游许可冲突。
