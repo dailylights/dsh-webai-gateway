@@ -55,6 +55,23 @@ export const DEFAULTS = {
   // 上限只是天花板，AIMD 让账号自己收敛到安全水位，降低「日总量高 = 自动化」的判定风险。
   adaptiveBudget: true,
   adaptiveBudgetFloor: 60, // 回撤下限（条/24h），不低于此值
+  // 高级防封引擎（v3.0）：三级配额(分/时/日)+熔断绝对时钟+失败退避+指纹自洽审计。
+  // 分钟级最强约束(默认3/min)；日级用 dailyMsgs。关闭则退回 v2 的节奏层。
+  antibanEngine: true,
+  abMaxPerMinute: 3,
+  abMaxPerHour: 45,
+  abQuotaWaitMaxMs: 25000,
+  // 指纹自洽审计的可选参数（留空 = 跳过该项检查；只审计与提示，不伪造、不改动实际请求头）
+  fingerprintUA: '',
+  fingerprintPlatform: '',
+  fingerprintSecChPlatform: '',
+  fingerprintSecChUa: '',
+  fingerprintDeviceMemory: 0,
+  fingerprintTimezone: '',
+  fingerprintLanguage: '',
+  // 模型别名/重定向（中转站核心功能）：把客户端的模型名映射到本插件模型。
+  // 例：{"gpt-4o":"deepseek-v4-pro","claude-sonnet-4":"kimi/k2.5"}，便于已有客户端无缝迁移。
+  modelAliases: {},
   // 下载浏览器内核时的并发分片数：0 = 自动（先测单流，慢才并发）；1 = 单流；2~16 = 强制
   engineThreads: 0,
   idleStopMs: 10 * 60 * 1000, // 空闲多久关停引擎
@@ -120,11 +137,11 @@ export const DEFAULTS = {
   defaultAccount: null, // 不指定时按账号池轮询
   port: Number(process.env.DEEPSEEK_BRIDGE_PORT || 18081),
   // 设置页卡片显示顺序（由设置页最下方的「页面设置」修改）
-  sectionOrder: ['usage', 'ledger', 'models', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'],
+  sectionOrder: ['usage', 'ledger', 'models', 'antiban', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'],
 };
 
 // 可排序的卡片 key（顺序即默认顺序）
-export const SECTION_KEYS = ['usage', 'ledger', 'models', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'];
+export const SECTION_KEYS = ['usage', 'ledger', 'models', 'antiban', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'];
 
 export function ensureStateDir() {
   fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
@@ -259,6 +276,17 @@ export function saveConfig(patch) {
   clean.sparkBase = String(clean.sparkBase || '').trim().slice(0, 300);
   clean.adaptiveBudget = clean.adaptiveBudget !== false;
   clean.adaptiveBudgetFloor = Math.max(0, Math.min(500, Number(clean.adaptiveBudgetFloor) || 60));
+  clean.antibanEngine = clean.antibanEngine !== false;
+  clean.abMaxPerMinute = Math.max(0, Math.min(60, Number(clean.abMaxPerMinute) || 3));
+  clean.abMaxPerHour = Math.max(0, Math.min(2000, Number(clean.abMaxPerHour) || 45));
+  clean.abQuotaWaitMaxMs = Math.max(0, Math.min(120000, Number(clean.abQuotaWaitMaxMs) || 25000));
+  for (const k of ['fingerprintUA', 'fingerprintPlatform', 'fingerprintSecChPlatform', 'fingerprintSecChUa', 'fingerprintTimezone', 'fingerprintLanguage']) {
+    clean[k] = String(clean[k] || '').trim().slice(0, 300);
+  }
+  clean.fingerprintDeviceMemory = Math.max(0, Math.min(64, Number(clean.fingerprintDeviceMemory) || 0));
+  clean.modelAliases = clean.modelAliases && typeof clean.modelAliases === 'object' && !Array.isArray(clean.modelAliases)
+    ? Object.fromEntries(Object.entries(clean.modelAliases).filter(([k, v]) => typeof k === 'string' && typeof v === 'string' && k.length <= 80 && v.length <= 80).slice(0, 100))
+    : {};
   clean.showToolNarration = clean.showToolNarration === true;
   clean.autoRelogin = clean.autoRelogin !== false;
   clean.autoSwitch = clean.autoSwitch === true;

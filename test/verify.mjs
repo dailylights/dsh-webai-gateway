@@ -30,17 +30,18 @@ for (const id of ['auto', 'doubao/chat', 'doubao/seedream', 'qwen/max', 'qwen/im
 }
 // 双路由开关与防封配置声明存在
 const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
-for (const key of ['accountRouter:', 'accountRouterStrategy:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:']) {
+for (const key of ['accountRouter:', 'accountRouterStrategy:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:']) {
   cfgSrc.includes(key) ? ok('config 含 ' + key) : no('config 缺少 ' + key);
 }
 const panelSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
 panelSrc.includes('账号自动路由') && panelSrc.includes('内容自动选模型') ? ok('面板含双路由开关') : no('面板双路由开关缺失');
 panelSrc.includes('跨渠道自动路由') && panelSrc.includes('渠道与额度') && panelSrc.includes('判断引擎') ? ok('面板含跨渠道路由与额度') : no('面板跨渠道区缺失');
+panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计') && panelSrc.includes('三级配额') ? ok('面板含高级防封引擎卡片') : no('面板防封卡片缺失');
 // 元宝 QIMEI 签名模块存在
 fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-standalone.cjs')) && fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-modules.json.gz'))
   ? ok('元宝 QIMEI 签名模块齐全') : no('元宝 QIMEI 模块缺失');
 // 所有 JS 语法
-for (const f of ['lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
+for (const f of ['lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
   r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
 }
@@ -54,6 +55,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'adaptive-budget.test.mjs'),
   path.join(ROOT, 'test', 'multi-channel.test.mjs'),
   path.join(ROOT, 'test', 'multi-gateway.test.mjs'),
+  path.join(ROOT, 'test', 'anti-ban-engine.test.mjs'),
 ], { encoding: 'utf8', timeout: 90000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

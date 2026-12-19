@@ -13,6 +13,22 @@ import { SparkProvider } from './spark.mjs';
 import { DoubaoProvider } from './doubao.mjs';
 import { YuanbaoProvider } from './yuanbao.mjs';
 import { failureKind, ProviderError, quotaSnapshot } from './base.mjs';
+// 高级防封引擎：新渠道也要受三级配额/熔断/退避/风控分级保护（与 DeepSeek pace 一致）
+import { acquire as abAcquire, onSend as abOnSend, noteFailure as abNoteFailure, noteSuccess as abNoteSuccess, AB_DEFAULTS as AB_DEF } from '../anti-ban-engine.mjs';
+import { tzOffsetMinutes } from '../timezone.mjs';
+
+/** 把全局配置映射为防封引擎参数 */
+function abConfig(cfg) {
+  return {
+    ...AB_DEF,
+    enabled: cfg.antibanEngine !== false,
+    maxPerMinute: cfg.abMaxPerMinute || AB_DEF.maxPerMinute,
+    maxPerHour: cfg.abMaxPerHour || AB_DEF.maxPerHour,
+    maxPerDay: cfg.dailyMsgs || AB_DEF.maxPerDay,
+    quietRatio: cfg.nightQuiet === false ? 1 : AB_DEF.quietRatio,
+    quotaWaitMaxMs: cfg.abQuotaWaitMaxMs || AB_DEF.quotaWaitMaxMs,
+  };
+}
 
 let _providers = null;
 
@@ -72,7 +88,18 @@ export async function* routeChat({ channel, model, messages, search, convKey, si
     const account = pickForChannel(channel, { exclude: tried });
     if (!account) break;
     tried.add(account.id);
+    // 高级防封引擎：三级配额 + 熔断绝对时钟（新渠道与 DeepSeek 同一套防封）
+    const cfg = loadConfig();
+    const abCfg = abConfig(cfg);
     try {
+      if (abCfg.enabled) {
+        const dec = abAcquire(account.id, abCfg, Date.now(), tzOffsetMinutes());
+        if (!dec.ok) {
+          throw new ProviderError(`防封引擎：${dec.reason}（本次阻止；约 ${Math.round(dec.waitMs / 1000)}s 后恢复）`, { status: 429, code: 'AB_QUOTA', channel });
+        }
+        if (dec.waitMs > 0) await new Promise((r) => setTimeout(r, dec.waitMs));
+        abOnSend(account.id, model, abCfg);
+      }
       accounts.markUsed?.(account.id);
       // 流式 + 空流防线：内容事件（delta/reason/image）立即 yield 保持实时性；
       // done 事件暂存到流结束再决定——若全程无内容则视为软限流，抛错换号而非伪装成功。
@@ -94,11 +121,18 @@ export async function* routeChat({ channel, model, messages, search, convKey, si
         throw new ProviderError(`${channel} 返回空流（疑似限流/账号异常），已自动切换账号`, { status: 429, channel });
       }
       if (doneEvent) yield doneEvent;
-      // 成功：清除该账号失败计数
+      // 成功：清除失败计数 + 防封引擎解除冷却/退避折半
       try { accounts.updateAccount(account.id, { failures: 0, status: 'ok' }); } catch {}
+      try { if (abCfg.enabled) abNoteSuccess(account.id, abCfg); } catch {}
       return;
     } catch (e) {
       lastErr = e;
+      // 本地主动熔断（AB_QUOTA）不是上游风控信号，不计入失败/冷却，避免正常高频调用误锁 15min
+      try {
+        if (abCfg?.enabled && e?.code !== 'AB_QUOTA') {
+          abNoteFailure(account.id, { status: e?.status || 0, code: e?.code || '', message: String(e?.message || '') }, abCfg);
+        }
+      } catch {}
       const kind = failureKind(e);
       if (kind === 'auth') {
         try { accounts.updateAccount(account.id, { status: 'authExpired' }); } catch {}

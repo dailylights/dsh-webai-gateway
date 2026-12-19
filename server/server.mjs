@@ -22,6 +22,8 @@ import { allModels, channelOf, findModel as findChannelModel, AUTO_MODEL_ID, cha
 import { route as crossRoute } from './cross-router.mjs';
 import { quotaOverview, getProviders, accountsFor } from './providers/manager.mjs';
 import { handleMultiChat, handleImageGeneration } from './multi-gateway.mjs';
+// 高级防封引擎：状态快照 / 指纹自洽审计 / 重置
+import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint, auditBuiltin as abAuditBuiltin, resetAntiban as abReset, AB_DEFAULTS as AB_DEF } from './anti-ban-engine.mjs';
 
 const USAGE_FILE = path.join(STATE_DIR, 'usage.json');
 function readUsage() {
@@ -706,6 +708,30 @@ const server = http.createServer(async (req, res) => {
         accounts,
       });
     }
+    // 高级防封引擎状态：三级配额/熔断/退避/风控信号 + 指纹自洽审计 + 默认参数。
+    if (req.method === 'GET' && url.pathname === '/admin/antiban') {
+      const cfg = loadConfig();
+      return json(res, 200, {
+        enabled: cfg.antibanEngine !== false,
+        defaults: AB_DEF,
+        accounts: abAllSnapshots(),
+        fingerprintAudit: abAuditFingerprint({
+          ua: cfg.fingerprintUA || '',
+          platform: cfg.fingerprintPlatform || '',
+          secChUaPlatform: cfg.fingerprintSecChPlatform || '',
+          secChUa: cfg.fingerprintSecChUa || '',
+          deviceMemory: cfg.fingerprintDeviceMemory || 0,
+          timezone: cfg.fingerprintTimezone || '',
+          language: cfg.fingerprintLanguage || '',
+        }),
+        builtinAudit: abAuditBuiltin(),
+      });
+    }
+    // 重置某账号防封状态（面板按钮）
+    if (req.method === 'POST' && url.pathname === '/admin/antiban/reset') {
+      try { const body = await readJson(req); abReset(body?.accountId || null); } catch { abReset(null); }
+      return json(res, 200, { ok: true });
+    }
     // 渠道 + 额度总览：面板「渠道」页签用。展示每个渠道模式、账号数、额度形态。
     if (req.method === 'GET' && url.pathname === '/admin/channels') {
       const cfg = loadConfig();
@@ -763,9 +789,18 @@ const server = http.createServer(async (req, res) => {
       // ---- 多渠道分流：显式新渠道模型 / 全渠道 auto 走 multi-gateway；DeepSeek 走原路径 ----
       let bodyForRoute;
       try { bodyForRoute = await parseBodyOnce(req); } catch { bodyForRoute = {}; }
-      const rawModel = String(bodyForRoute.model || '');
-      const explicitChannel = channelOf(rawModel);
       const cfgR = loadConfig();
+      let rawModel = String(bodyForRoute.model || '');
+      // 模型别名/重定向（中转站核心）：把客户端模型名映射到本插件模型，保留 @账号标签后缀
+      const aliases = cfgR.modelAliases || {};
+      if (aliases[rawModel]) {
+        const at = rawModel.indexOf('@');
+        const suffix = at >= 0 ? rawModel.slice(at) : '';
+        log('[alias] ' + rawModel + ' → ' + aliases[rawModel] + suffix);
+        rawModel = aliases[rawModel] + suffix;
+        bodyForRoute.model = rawModel;
+      }
+      const explicitChannel = channelOf(rawModel);
       // 全渠道自动路由：默认模型 auto / deepseek-auto 且开启了 crossRouter
       const isJudge = req.headers['x-dsw-judge'] === '1';
       const wantsAuto = !isJudge && (rawModel === AUTO_MODEL_ID || rawModel === 'deepseek-auto' || !rawModel) && cfgR.crossRouter !== false;

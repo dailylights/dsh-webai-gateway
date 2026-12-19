@@ -6,6 +6,8 @@ import { tzOffsetMinutes } from './timezone.mjs';
 import { currentMode, modeLimits, gapFor, rateWindowFor, LONG_RUN_THRESHOLD, HUMAN_BREAK_MS, longRestFor, throttleBackoffMs } from './request-mode.mjs';
 import { pickAccount, routeAccount, markUsed, markCooldown, setCooldown, markAuthExpired, markMuted, listAccounts, getToken, getCookie, getFingerprint, updateAccount } from './accounts.mjs';
 import { noteAdaptiveBudget, effectiveDailyLimit } from './adaptive-budget.mjs';
+// 高级防封引擎（v3.0）：三级配额 / 熔断绝对时钟 / 失败退避 / 风控分级 / 指纹自洽审计
+import { acquire as abAcquire, onSend as abOnSend, noteFailure as abNoteFailure, noteSuccess as abNoteSuccess, AB_DEFAULTS as AB_DEF } from './anti-ban-engine.mjs';
 import { humanGapPlan, checkDailyBudget, recordHumanSend } from './human-rhythm.mjs';
 import { reloginAccount } from './relogin.mjs';
 import { createStreamParser } from './stream-parser.mjs';
@@ -400,6 +402,37 @@ export class DeepSeekHttp {
         );
       }
     }
+    // 高级防封引擎：三级配额（分/时/日）+ 熔断绝对时钟 + 有界等待。
+    // 配置未显式给出时用实测保守值；任何异常都 fail-open（不阻断主链路），只记日志。
+    if (cfg0.antibanEngine !== false) {
+      try {
+        const abCfg = {
+          ...AB_DEF,
+          enabled: true,
+          maxPerMinute: cfg0.abMaxPerMinute || AB_DEF.maxPerMinute,
+          maxPerHour: cfg0.abMaxPerHour || AB_DEF.maxPerHour,
+          maxPerDay: cfg0.dailyMsgs || AB_DEF.maxPerDay,
+          quietRatio: cfg0.nightQuiet === false ? 1 : AB_DEF.quietRatio,
+          minIntervalMs: Math.min(sendGapMs, AB_DEF.minIntervalMs),
+          maxIntervalMs: Math.max(sendGapMaxMs, AB_DEF.maxIntervalMs),
+          quotaWaitMaxMs: cfg0.abQuotaWaitMaxMs || AB_DEF.quotaWaitMaxMs,
+        };
+        const dec = abAcquire(accountId, abCfg, Date.now(), tzOffsetMinutes());
+        if (!dec.ok) {
+          throw new UpstreamError(
+            '高级防封引擎：' + dec.reason + '（本次请求已阻止；约 ' + Math.round(dec.waitMs / 1000) + 's 后恢复，或稍后重试）。',
+            { kind: 'budget', code: 'AB_QUOTA' },
+          );
+        }
+        if (dec.waitMs > 0) {
+          this.log('[antiban] ' + dec.reason + '：有界等待 ' + Math.round(dec.waitMs / 1000) + 's');
+          await sleep(dec.waitMs);
+        }
+      } catch (e) {
+        if (e?.code === 'AB_QUOTA') throw e; // 主动熔断要生效
+        this.log('[antiban] acquire 异常，跳过：' + String(e.message || e));
+      }
+    }
     // 间隔是「区间内随机」而不是固定值：固定间隔方差≈0，统计上就是定时器特征
     const gap = gapFor(sendGapMs, mode, sendGapMaxMs);
     let planned = gap;
@@ -454,6 +487,10 @@ export class DeepSeekHttp {
     lastSentAt.set(accountId, at);
     this._recentStarts.push(at);
     if (human) recordHumanSend(accountId, at);
+    // 高级防封引擎：登记本次请求（三级配额窗口 + 退避间隔计算）
+    if (cfg0.antibanEngine !== false) {
+      try { abOnSend(accountId, '', { ...AB_DEF, minIntervalMs: Math.min(sendGapMs, AB_DEF.minIntervalMs), maxIntervalMs: Math.max(sendGapMaxMs, AB_DEF.maxIntervalMs) }, at); } catch {}
+    }
   }
 
   /** 取 PoW 挑战并求解 */
@@ -552,8 +589,9 @@ export class DeepSeekHttp {
           this._chatOnce({ token, cookie: getCookie(account.id), prompt, thinking, search, refFileIds, sessionId, parentId, onDelta, idleMs, accountId: account.id }),
         );
         markUsed(account.id);
-        // 成功一次：AIMD 加性回补预算水位
+        // 成功一次：AIMD 加性回补预算水位 + 高级防封引擎解除冷却/退避折半
         try { noteAdaptiveBudget(account.id, { ok: true }); } catch {}
+        try { abNoteSuccess(account.id, AB_DEF); } catch {}
         this._consecutive += 1;
         this._lastDoneAt = Date.now();
         lastDoneAt.set(account.id, this._lastDoneAt);
@@ -561,6 +599,18 @@ export class DeepSeekHttp {
       } catch (error) {
         // 失败：只有真·风控信号才回撤预算（技术性问题不回撤，见 account-router.classifyFailure）
         try { noteAdaptiveBudget(account.id, { ok: false, error }); } catch {}
+        // 高级防封引擎：按信号分级更新熔断/退避（技术性问题不计风控；429 优先于封禁）
+        // 本地主动熔断（AB_QUOTA / HUMAN_DAILY_BUDGET）不是上游风控，不计入失败
+        try {
+          if (error?.code !== 'AB_QUOTA' && error?.code !== 'HUMAN_DAILY_BUDGET') {
+            abNoteFailure(account.id, {
+              status: error?.status || 0,
+              code: error?.code || '',
+              message: String(error?.message || ''),
+              empty: Boolean(error?.empty),
+            }, AB_DEF);
+          }
+        } catch {}
         lastError = error;
         this.lastError = error;
         // 验证/限流/禁言这类「站点明确说了不行」的，重试只是继续撞墙，直接把原话交给用户
