@@ -14,11 +14,12 @@ import { DoubaoProvider } from './doubao.mjs';
 import { YuanbaoProvider } from './yuanbao.mjs';
 import { failureKind, ProviderError, quotaSnapshot } from './base.mjs';
 // 高级防封引擎：新渠道也要受三级配额/熔断/退避/风控分级保护（与 DeepSeek pace 一致）
-import { acquire as abAcquire, onSend as abOnSend, noteFailure as abNoteFailure, noteSuccess as abNoteSuccess, AB_DEFAULTS as AB_DEF } from '../anti-ban-engine.mjs';
+import { acquire as abAcquire, onSend as abOnSend, noteFailure as abNoteFailure, noteSuccess as abNoteSuccess, classifySignal, antibanSnapshot, AB_DEFAULTS as AB_DEF } from '../anti-ban-engine.mjs';
+import { noteAdaptiveBudget } from '../adaptive-budget.mjs';
 import { tzOffsetMinutes } from '../timezone.mjs';
 
 /** 把全局配置映射为防封引擎参数 */
-function abConfig(cfg) {
+function abConfig(cfg, account = null) {
   return {
     ...AB_DEF,
     enabled: cfg.antibanEngine !== false,
@@ -27,6 +28,8 @@ function abConfig(cfg) {
     maxPerDay: cfg.dailyMsgs || AB_DEF.maxPerDay,
     quietRatio: cfg.nightQuiet === false ? 1 : AB_DEF.quietRatio,
     quotaWaitMaxMs: cfg.abQuotaWaitMaxMs || AB_DEF.quotaWaitMaxMs,
+    hardRateCooldownMs: cfg.hardRateCooldownMs || AB_DEF.hardRateCooldownMs,
+    perAccountRpm: Number(account?.rpmLimit) || Number(cfg.abPerAccountRpm) || AB_DEF.perAccountRpm,
   };
 }
 
@@ -58,7 +61,13 @@ export function accountsFor(channel, { exclude = new Set() } = {}) {
     if (a.status === 'authExpired') return false;
     if (a.cooldownUntil && a.cooldownUntil > now) return false;
     if (exclude.has(a.id)) return false;
-    return !!a.token;
+    if (!a.token) return false;
+    // v4.0：确证封禁 / 登录失效（防封引擎持久态）不再作为候选，避免反复选中再失败
+    try {
+      const snap = antibanSnapshot(a.id, now);
+      if (snap.permanentBan || snap.authExpired) return false;
+    } catch {}
+    return true;
   });
 }
 
@@ -90,7 +99,7 @@ export async function* routeChat({ channel, model, messages, search, convKey, si
     tried.add(account.id);
     // 高级防封引擎：三级配额 + 熔断绝对时钟（新渠道与 DeepSeek 同一套防封）
     const cfg = loadConfig();
-    const abCfg = abConfig(cfg);
+    const abCfg = abConfig(cfg, account);
     try {
       if (abCfg.enabled) {
         const dec = abAcquire(account.id, abCfg, Date.now(), tzOffsetMinutes());
@@ -121,16 +130,23 @@ export async function* routeChat({ channel, model, messages, search, convKey, si
         throw new ProviderError(`${channel} 返回空流（疑似限流/账号异常），已自动切换账号`, { status: 429, channel });
       }
       if (doneEvent) yield doneEvent;
-      // 成功：清除失败计数 + 防封引擎解除冷却/退避折半
+      // 成功：清除失败计数 + 防封引擎解除冷却/退避折半 + AIMD 回补
       try { accounts.updateAccount(account.id, { failures: 0, status: 'ok' }); } catch {}
       try { if (abCfg.enabled) abNoteSuccess(account.id, abCfg); } catch {}
+      try { noteAdaptiveBudget(account.id, { ok: true }); } catch {}
       return;
     } catch (e) {
       lastErr = e;
       // 本地主动熔断（AB_QUOTA）不是上游风控信号，不计入失败/冷却，避免正常高频调用误锁 15min
       try {
         if (abCfg?.enabled && e?.code !== 'AB_QUOTA') {
+          const sig = classifySignal({ status: e?.status || 0, code: e?.code || '', message: String(e?.message || '') });
           abNoteFailure(account.id, { status: e?.status || 0, code: e?.code || '', message: String(e?.message || '') }, abCfg);
+          // v4.0：AIMD 只对真实风控信号回撤（硬限流/疑似封禁/确证封禁），技术性问题不回撤
+          if (sig && sig !== 'technical' && sig !== 'auth_expired') {
+            const pseudo = { kind: sig === 'soft_rate' ? 'rate' : 'banned', code: e?.code || '' };
+            try { noteAdaptiveBudget(account.id, { ok: false, error: pseudo }); } catch {}
+          }
         }
       } catch {}
       const kind = failureKind(e);

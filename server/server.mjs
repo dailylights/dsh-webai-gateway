@@ -27,6 +27,11 @@ import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint,
 // 实时请求指标 + 总览聚合（管理面板「总览」页）
 import * as metrics from './metrics.mjs';
 import { buildOverview } from './overview.mjs';
+// v4.0：Responses API 桥 / 流式心跳 / 续期调度 / 设备身份审计
+import { handleResponses } from './responses-bridge.mjs';
+import { createHeartbeat } from './sse-heartbeat.mjs';
+import { startRefreshScheduler, runRefreshTick } from './token-refresh.mjs';
+import { auditAccountDevices } from './device.mjs';
 const PKG_VERSION = (() => {
   try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; }
 })();
@@ -662,6 +667,10 @@ function conversationKey(messages) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   try {
+    // v4.0：请求链路 ID（贯穿 gate → 引擎 → provider → 台账 → metrics → 响应头）
+    const reqId = (req.headers['x-dsw-request-id'] && String(req.headers['x-dsw-request-id']).slice(0, 64)) || ('req_' + crypto.randomBytes(6).toString('hex'));
+    req._requestId = reqId;
+    try { res.setHeader('X-DSW-Request-Id', reqId); } catch {}
     if (req.method === 'GET' && url.pathname === '/health') {
       if (url.searchParams.get('deep') !== '1') {
         return json(res, 200, {
@@ -698,9 +707,17 @@ const server = http.createServer(async (req, res) => {
           language: cfg.fingerprintLanguage || '',
         });
       } catch {}
+      const accList = accountStore.listAccounts();
+      const circuitStates = { CLOSED: 0, OPEN: 0, HALF_OPEN: 0 };
+      for (const s of Object.values(abSnaps)) {
+        const c = (s && s.circuit) || 'CLOSED';
+        if (c in circuitStates) circuitStates[c]++;
+      }
+      let deviceAudit = null;
+      try { deviceAudit = auditAccountDevices(accList.map((a) => a.id)); } catch {}
       return json(res, 200, buildOverview({
         cfg,
-        accounts: accountStore.listAccounts(),
+        accounts: accList,
         metrics: metrics.snapshot(),
         antiban: {
           enabled: cfg.antibanEngine !== false,
@@ -708,13 +725,29 @@ const server = http.createServer(async (req, res) => {
           suspected: abSuspected,
           fingerprintOk: fa ? !!fa.ok : true,
           issues: (fa && fa.issues) || [],
+          circuitStates,
+          deviceAudit,
         },
         extra: { version: PKG_VERSION, gateway: 'engine', engineOnline: true, port: PORT },
       }));
     }
     // 实时请求指标（原始快照，供查询/自检）
     if (req.method === 'GET' && url.pathname === '/admin/metrics') {
-      return json(res, 200, metrics.snapshot());
+      const snap = metrics.snapshot();
+      try {
+        const snaps = abAllSnapshots();
+        const circuitStates = { CLOSED: 0, OPEN: 0, HALF_OPEN: 0 };
+        for (const s of Object.values(snaps)) { const c = (s && s.circuit) || 'CLOSED'; if (c in circuitStates) circuitStates[c]++; }
+        snap.circuitStates = circuitStates;
+        snap.deviceAudit = auditAccountDevices(accountStore.listAccounts().map((a) => a.id));
+      } catch {}
+      return json(res, 200, snap);
+    }
+    // 手动触发一次 token 续期检查（面板/运维用；调度器也会按 refreshCheckMs 自动跑）
+    if (req.method === 'POST' && url.pathname === '/admin/refresh-tokens') {
+      let cfgRf = {}; try { cfgRf = loadConfig(); } catch {}
+      const r = await runRefreshTick({ cfg: cfgRf, log });
+      return json(res, 200, r);
     }
     if (req.method === 'POST' && url.pathname === '/admin/metrics/reset') {
       metrics.reset();
@@ -838,6 +871,11 @@ const server = http.createServer(async (req, res) => {
       try { bodyForRoute = await parseBodyOnce(req); } catch { bodyForRoute = {}; }
       const cfgR = loadConfig();
       let rawModel = String(bodyForRoute.model || '');
+      const clientModel = rawModel;
+      try {
+        res.setHeader('X-DSW-Strict-Model', cfgR.strictModel ? 'true' : 'false');
+        res.setHeader('X-DSW-Original-Model', clientModel || 'auto');
+      } catch {}
       // 模型别名/重定向（中转站核心）：把客户端模型名映射到本插件模型，保留 @账号标签后缀
       const aliases = cfgR.modelAliases || {};
       if (aliases[rawModel]) {
@@ -848,6 +886,22 @@ const server = http.createServer(async (req, res) => {
         bodyForRoute.model = rawModel;
       }
       const explicitChannel = channelOf(rawModel);
+      // v4.0 严格模型模式：显式请求的模型不可用时返回 503，而不是静默降级到别的模型/渠道
+      if (cfgR.strictModel && rawModel && rawModel !== 'auto' && rawModel !== 'deepseek-auto' &&
+          explicitChannel && explicitChannel !== 'deepseek' && explicitChannel !== 'auto') {
+        const chEnabled = cfgR.channelsEnabled?.[explicitChannel] !== false;
+        if (!chEnabled || !usableChannel(explicitChannel)) {
+          metrics.noteStrictRejection();
+          log('[strict] 拒绝模型 ' + rawModel + '：渠道 ' + explicitChannel + ' 不可用（strictModel）');
+          try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'strict-reject', ok: false, error: 'STRICT_MODEL' }); } catch {}
+          return json(res, 503, {
+            error: {
+              message: `严格模型模式：模型 ${rawModel} 所在渠道 ${explicitChannel} 当前不可用（无可用账号或已停用），未做静默降级`,
+              type: 'model_unavailable', code: 'STRICT_MODEL',
+            },
+          });
+        }
+      }
       // 全渠道自动路由：默认模型 auto / deepseek-auto 且开启了 crossRouter
       const isJudge = req.headers['x-dsw-judge'] === '1';
       const wantsAuto = !isJudge && (rawModel === AUTO_MODEL_ID || rawModel === 'deepseek-auto' || !rawModel) && cfgR.crossRouter !== false;
@@ -894,6 +948,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && (url.pathname === '/v1/messages' || url.pathname === '/messages')) {
       return await handleAnthropic(req, res, { port: PORT, log });
     }
+    // v4.0 OpenAI Responses API 兼容层（previous_response_id 续聊）
+    if (req.method === 'POST' && (url.pathname === '/v1/responses' || url.pathname === '/responses')) {
+      return await handleResponses(req, res, { port: PORT, log });
+    }
     json(res, 404, { error: { message: 'not found', type: 'invalid_request_error' } });
   } catch (e) {
     log('request error:', e.stack || e.message);
@@ -915,7 +973,28 @@ async function handleChat(req, res) {
   const cfg = loadConfig();
   let modelId = requestedModelId;
   let routeInfo = null;
-  if (cfg.autoRouter !== false) {
+  // v4.0 严格模型模式：未知模型或 DeepSeek 无可用账号时明确报错，不静默改派/降级
+  const strictMode = cfg.strictModel === true;
+  if (strictMode) {
+    const isAutoReq = !requestedModelId || requestedModelId === 'deepseek-auto';
+    const known = isAutoReq || allModels().some((m) => m.id === requestedModelId);
+    const dsUsable = accountStore.listAccounts().some((a) =>
+      (a.channel || 'deepseek') === 'deepseek' && isAccountUsable(a, Date.now()) && a.status !== 'authExpired' && !a.disabled && !a.banned);
+    if (!known || !dsUsable) {
+      metrics.noteStrictRejection();
+      log('[strict] 拒绝模型 ' + (requestedModelId || 'auto') + (known ? '：无可用 DeepSeek 账号' : '：未知模型'));
+      try { res._metric = Object.assign(res._metric || {}, { channel: 'deepseek', model: requestedModelId || '', rule: 'strict-reject', ok: false, error: 'STRICT_MODEL' }); } catch {}
+      return json(res, 503, {
+        error: {
+          message: known
+            ? '严格模型模式：当前没有可用的 DeepSeek 账号，未做静默降级'
+            : `严格模型模式：未知模型 ${requestedModelId}（不会静默替换为其它模型）`,
+          type: 'model_unavailable', code: 'STRICT_MODEL',
+        },
+      });
+    }
+  }
+  if (cfg.autoRouter !== false && !(strictMode && requestedModelId && requestedModelId !== 'deepseek-auto')) {
     const decision = routeModel({
       requestedModel: requestedModelId,
       defaultModelId: DEFAULT_MODEL_ID,
@@ -1039,6 +1118,7 @@ async function handleChat(req, res) {
   let textOut = '';
   let reasoningOut = '';
   let headersSent = false;
+  let hb = null;
   const calls = [];
 
   // 流式体检：只记「是否流式 / 首个增量多久到 / 一共几个增量」。
@@ -1065,6 +1145,9 @@ async function handleChat(req, res) {
       });
       headersSent = true;
     }
+    // v4.0：流式心跳保活（delta 间隔超过 streamHeartbeatMs 发 SSE 注释心跳）
+    if (!hb) hb = createHeartbeat(res, cfg.streamHeartbeatMs);
+    hb.touch();
     res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model: modelId, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
   };
 
@@ -1292,6 +1375,7 @@ async function handleChat(req, res) {
         ok,
         purpose: 'chat',
         accountId: (out && out.accountId) || (prev && prev.accountId) || '',
+        requestId: (req && req._requestId) || '',
         code,
         throttled: /RATE|rate_limit|频繁|429/.test(String(code)),
         muted: /MUTED|is_muted/i.test(String(code)),
@@ -1961,7 +2045,11 @@ try {
   log('device-id migration skipped: ' + String(e.message || e));
 }
 
-server.listen(PORT, HOST, () => log(`deepseek-web-bridge listening on http://${HOST}:${PORT}`));
+server.listen(PORT, HOST, () => {
+  log(`deepseek-web-bridge listening on http://${HOST}:${PORT}`);
+  // v4.0：token 续期调度器（unref 定时器，受夜间节律约束；仅支持静默续期的渠道会真正刷新）
+  try { startRefreshScheduler({ log }); } catch (e) { log('[refresh] 启动调度器失败：' + String(e?.message || e)); }
+});
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => { log('shutting down'); await browser.close(); process.exit(0); });

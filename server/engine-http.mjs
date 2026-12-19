@@ -17,6 +17,7 @@ import { deviceId, deviceIdFor } from './device.mjs';
 import { probeToken } from './token-check.mjs';
 import { deviceBrowserAvailability } from './device-browser.mjs';
 import { pickWarmupPhrases, warmupNeeded } from './warmup.mjs';
+import { needsDailyProbe, markDailyProbe } from './daily-probe.mjs';
 
 /**
  * 传输层三档：
@@ -416,6 +417,13 @@ export class DeepSeekHttp {
           minIntervalMs: Math.min(sendGapMs, AB_DEF.minIntervalMs),
           maxIntervalMs: Math.max(sendGapMaxMs, AB_DEF.maxIntervalMs),
           quotaWaitMaxMs: cfg0.abQuotaWaitMaxMs || AB_DEF.quotaWaitMaxMs,
+          hardRateCooldownMs: cfg0.hardRateCooldownMs || AB_DEF.hardRateCooldownMs,
+          perAccountRpm: (() => {
+            try {
+              const acc = listAccounts().find((a) => a.id === accountId);
+              return Number(acc?.rpmLimit) || Number(cfg0.abPerAccountRpm) || AB_DEF.perAccountRpm;
+            } catch { return Number(cfg0.abPerAccountRpm) || AB_DEF.perAccountRpm; }
+          })(),
         };
         const dec = abAcquire(accountId, abCfg, Date.now(), tzOffsetMinutes());
         if (!dec.ok) {
@@ -583,6 +591,20 @@ export class DeepSeekHttp {
       tried.add(account.id);
       const token = getToken(account.id);
       if (!token) continue;
+      // v4.0 可选：每日首请求探活（默认关）—— 每天首次使用该账号前检查 token，死号直接跳过并摘除
+      if (cfg.dailyProbe) {
+        try {
+          if (needsDailyProbe(account.id)) {
+            const pr = await probeToken(token, { requester: (o) => this.upstreamJson(o) });
+            markDailyProbe(account.id, { ok: pr.state === 'valid' });
+            if (pr.state === 'invalid') {
+              this.log('[daily-probe] 账号 ' + (account.label || account.id) + ' token 已失效，跳过并标记 authExpired');
+              markAuthExpired(account.id);
+              continue;
+            }
+          }
+        } catch {}
+      }
       try {
         await this.pace(account.id, typedChars);
         const out = await this._runChat(account.id, () =>

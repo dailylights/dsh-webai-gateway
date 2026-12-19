@@ -19,6 +19,21 @@ export const ROUTE_STRATEGIES = ['idle-first', 'health-first', 'least-fail', 'ro
 export const DEFAULT_STRATEGY = 'idle-first';
 
 /**
+ * v4.0 调度预设（面板可选，独立于策略）：
+ *   balanced          空闲优先 + 健康分 + RPM 余量综合（默认）
+ *   anti_ban_first    RPM 余量权重最高；空闲但 RPM 余量低的账号不优先
+ *   strict_interval   强制按账号最小间隔排队：永远优先最久未使用的账号
+ */
+export const ROUTING_PRESETS = ['balanced', 'anti_ban_first', 'strict_interval'];
+export const DEFAULT_PRESET = 'balanced';
+
+function rpmHeadroom(a) {
+  const limit = Number(a && a.rpmLimit) || 20;
+  const used = Number(a && a.rpmUsed) || 0;
+  return Math.max(0, limit - used);
+}
+
+/**
  * 账号是否可用于承接一次新请求。
  * 与 accounts.mjs 的 pickAccount 过滤条件保持一致，避免两处口径漂移。
  */
@@ -78,6 +93,7 @@ function idleMs(a, now) {
 export function selectAccount({
   accounts = [],
   strategy = DEFAULT_STRATEGY,
+  preset = DEFAULT_PRESET,
   exclude = new Set(),
   prefer = null,
   sessionAccountId = null,
@@ -110,10 +126,21 @@ export function selectAccount({
     }
   }
 
-  // 3) 按策略排序。所有策略都先按「可用」过滤过，健康号不会被冷却号拖累。
+  // 3) 按预设 / 策略排序。所有策略都先按「可用」过滤过，健康号不会被冷却号拖累。
   let ranked;
   const strat = ROUTE_STRATEGIES.includes(strategy) ? strategy : DEFAULT_STRATEGY;
-  if (strat === 'health-first') {
+  const pre = ROUTING_PRESETS.includes(preset) ? preset : DEFAULT_PRESET;
+  if (pre === 'anti_ban_first') {
+    // RPM 余量优先：低余量（接近账号级 RPM 上限）的号即使再空闲也排在后面
+    ranked = usable.slice().sort(
+      (a, b) => rpmHeadroom(b) - rpmHeadroom(a) || healthScore(b, now) - healthScore(a, now) || idleMs(b, now) - idleMs(a, now),
+    );
+  } else if (pre === 'strict_interval') {
+    // 严格间隔：按上次使用时间升序（最久未用的先上），把「同号连续请求」压到最低
+    ranked = usable.slice().sort(
+      (a, b) => (Number(a.lastUsedAt) || 0) - (Number(b.lastUsedAt) || 0) || healthScore(b, now) - healthScore(a, now),
+    );
+  } else if (strat === 'health-first') {
     ranked = usable.slice().sort((a, b) => healthScore(b, now) - healthScore(a, now));
   } else if (strat === 'least-fail') {
     ranked = usable.slice().sort(
@@ -125,22 +152,31 @@ export function selectAccount({
     // 保持账号库顺序的轮询，兼容旧行为；游标由调用方维护。
     ranked = usable.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.addedAt || 0) - (b.addedAt || 0));
   } else {
-    // idle-first（默认，对标 browser-bridge）：空闲最久优先；同空闲度用健康分兜底。
+    // idle-first（默认，对标 browser-bridge）：空闲最久优先；同空闲度用健康分 / RPM 余量兜底。
     ranked = usable.slice().sort(
-      (a, b) => idleMs(b, now) - idleMs(a, now) || healthScore(b, now) - healthScore(a, now),
+      (a, b) =>
+        idleMs(b, now) - idleMs(a, now) ||
+        healthScore(b, now) - healthScore(a, now) ||
+        rpmHeadroom(b) - rpmHeadroom(a),
     );
   }
 
   let account;
   let reason;
-  if (strat === 'round-robin') {
+  if (pre === 'anti_ban_first') {
+    account = ranked[0];
+    reason = 'anti_ban_first';
+  } else if (pre === 'strict_interval') {
+    account = ranked[0];
+    reason = 'strict_interval';
+  } else if (strat === 'round-robin') {
     account = ranked[((rrIndex % ranked.length) + ranked.length) % ranked.length];
     reason = 'round-robin';
   } else {
     account = ranked[0];
     reason = strat;
   }
-  return { account, strategy: strat, reason, health: healthScore(account, now), considered: usable.length };
+  return { account, strategy: strat, preset: pre, reason, health: healthScore(account, now), considered: usable.length };
 }
 
 /**

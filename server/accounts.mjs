@@ -4,8 +4,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { STATE_DIR, ensureStateDir, loadConfig } from './config.mjs';
 import { encrypt, decrypt } from './credentials.mjs';
-import { deviceId } from './device.mjs';
+import { deviceId, forgetDeviceIdFor } from './device.mjs';
 import { shapeForCookie } from './cookie-meta.mjs';
+import { antibanSnapshot } from './anti-ban-engine.mjs';
 
 const ACCOUNTS_FILE = path.join(STATE_DIR, 'accounts.json');
 
@@ -191,14 +192,18 @@ export function removeAccount(id) {
   const before = doc.accounts.length;
   doc.accounts = doc.accounts.filter((a) => a.id !== id);
   save(doc);
+  // v4.0：账号删除时一并清理其设备身份，避免"删除再导入"导致新旧身份混用
+  try { forgetDeviceIdFor(id); } catch {}
   return before !== doc.accounts.length;
 }
 
 export function clearAccounts() {
   const doc = loadAccounts();
+  const ids = doc.accounts.map((a) => a.id);
   const count = doc.accounts.length;
   doc.accounts = [];
   save(doc);
+  for (const id of ids) { try { forgetDeviceIdFor(id); } catch {} }
   rr = 0;
   return count;
 }
@@ -251,10 +256,21 @@ export function routeAccount({ prefer = null, exclude = new Set(), sessionAccoun
   if (cfg.accountRouter === false) {
     return { account: pickAccount({ prefer, exclude }), reason: 'disabled-legacy-rr', strategy: 'round-robin' };
   }
-  const accounts = loadAccounts().accounts.filter(isDeepSeekAccount).map((a) => ({ ...a, ...publicAccount(a) }));
+  const accounts = loadAccounts().accounts.filter(isDeepSeekAccount).map((a) => {
+    const base = { ...a, ...publicAccount(a) };
+    try {
+      const snap = antibanSnapshot(a.id);
+      base.rpmUsed = snap.perMinute || 0;
+      base.rpmLimit = Number(a.rpmLimit) || Number(cfg.abPerAccountRpm) || snap.rpmLimit || 20;
+      base.blockedPermanently = !!snap.permanentBan;
+      base.blockedAuth = !!snap.authExpired;
+    } catch {}
+    return base;
+  }).filter((a) => !a.blockedPermanently && !a.blockedAuth);
   const decision = selectAccount({
     accounts,
     strategy: cfg.accountRouterStrategy || DEFAULT_STRATEGY,
+    preset: cfg.routingPreset || 'balanced',
     exclude,
     prefer,
     sessionAccountId,

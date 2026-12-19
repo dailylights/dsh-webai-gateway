@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import { routeChat, routeImageGen } from './providers/manager.mjs';
 import { loadConfig } from './config.mjs';
+import { createHeartbeat } from './sse-heartbeat.mjs';
 
 const id = () => 'chatcmpl-' + crypto.randomBytes(6).toString('hex');
 const created = () => Math.floor(Date.now() / 1000);
@@ -34,6 +35,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
   const images = [];
   let usage = null;
   let accountMeta = null;
+  let hb = null;
   try {
     res._metric = Object.assign(res._metric || {}, {
       channel,
@@ -66,10 +68,13 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
       'X-DSV4-Route-Rule': decision?.rule || 'explicit',
       'X-DSV4-Account': accountMeta?.accountId || '',
     });
+    // v4.0：流式心跳保活（首个增量发出后开始计时）
+    if (!hb) { try { hb = createHeartbeat(res, loadConfig().streamHeartbeatMs); } catch {} }
   };
   const chunk = (delta, finish = null) => {
     if (!stream) return;
     ensureHeaders();
+    if (hb) hb.touch();
     res.write(`data: ${JSON.stringify({ id: rid, object: 'chat.completion.chunk', created: ts, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
   };
 
@@ -123,6 +128,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
     }
     res.write(`data: ${JSON.stringify({ id: rid, object: 'chat.completion.chunk', created: ts, model, choices: [{ index: 0, delta: { content: '[错误] ' + String(e.message || e) }, finish_reason: 'error' }] })}\n\n`);
     res.write('data: [DONE]\n\n');
+    if (hb) hb.stop();
     return res.end();
   }
 
@@ -142,6 +148,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
     res.write(`data: ${JSON.stringify({ id: rid, object: 'chat.completion.chunk', created: ts, model, choices: [], usage: { prompt_tokens: usage.prompt, completion_tokens: usage.completion, total_tokens: usage.prompt + usage.completion } })}\n\n`);
   }
   res.write('data: [DONE]\n\n');
+  if (hb) hb.stop();
   res.end();
 }
 

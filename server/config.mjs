@@ -49,6 +49,22 @@ export const DEFAULTS = {
   // 会话归属账号始终优先，保证同一 web 会话不被跨号打散。
   accountRouter: true,
   accountRouterStrategy: 'idle-first',
+  // v4.0 调度预设：balanced（默认）/ anti_ban_first（RPM 余量优先）/ strict_interval（最久未用优先）
+  routingPreset: 'balanced',
+  // v4.0 严格模型模式：显式模型不可用时返回 503 而非静默降级（避免客户端误以为在用目标模型）
+  strictModel: false,
+  // v4.0 账号级 RPM 上限（每分钟每账号，独立于全局三级配额）
+  abPerAccountRpm: 20,
+  // v4.0 硬限流冷却基数（429 无 retry-after / 403 限流语义；连续命中放大）
+  hardRateCooldownMs: 30 * 60 * 1000,
+  // v4.0 流式心跳：delta 间隔超过该值发送 SSE 注释心跳（0 = 关闭）
+  streamHeartbeatMs: 15000,
+  // v4.0 token 续期调度器（支持静默续期的渠道在过期前主动刷新）
+  refreshScheduler: true,
+  refreshLeadMs: 10 * 60 * 1000,
+  refreshCheckMs: 60 * 1000,
+  // v4.0 每日首请求探活（每天首次使用某账号前先检查 token 有效性；默认关）
+  dailyProbe: false,
   // 账号级路由状态回显：在响应头 X-DSW-Account 返回本次实际账号（便于观测，默认开）
   accountRouterHeader: true,
   // 风控自适应日预算（AIMD）：命中限流/禁言等真风控信号时按系数回撤，连续成功后缓慢回补。

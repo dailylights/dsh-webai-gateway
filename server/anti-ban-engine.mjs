@@ -25,6 +25,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { STATE_DIR } from './config.mjs';
+import { noteRisk } from './metrics.mjs';
 
 const STATE_FILE = path.join(STATE_DIR, 'antiban-engine.json');
 
@@ -48,6 +49,11 @@ export const AB_DEFAULTS = Object.freeze({
   // 熔断冷却（绝对时钟）：软限流 15min，疑似封号 6h
   cooldownRateMs: 15 * 60 * 1000,
   cooldownBanMs: 6 * 60 * 60 * 1000,
+  // v4.0：硬限流冷却（429 无 retry-after / 403 限流语义）更长；账号级 RPM 上限
+  hardRateCooldownMs: 30 * 60 * 1000,
+  perAccountRpm: 20,
+  // v4.0：HALF_OPEN 探测超时（探测请求长期无结果时允许重新探测）
+  halfOpenProbeTimeoutMs: 2 * 60 * 1000,
   // 连续失败几次升级为疑似封号长冷却
   banAfterFails: 3,
   // 有界等待：分/时配额打满时最多等 N 秒等窗口滑出
@@ -79,25 +85,53 @@ function accountState(doc, id) {
     suspectedBan: false,
     cooldownUntilWall: 0, // 绝对时钟（ms）；恢复用 now 计算剩余，不重算整段
     lastRiskKind: '',
+    lastSignal: '',       // v4.0 六类信号
     cooldownReason: '',
+    // v4.0 熔断器三态：CLOSED / OPEN / HALF_OPEN
+    circuit: 'CLOSED',
+    probePending: false,
+    probeAt: 0,
+    bannedPermanent: false, // ban_confirmed：永久摘除，不自动恢复
+    authExpired: false,
   });
+}
+
+/** v4.0：读取账号熔断器状态（CLOSED / OPEN / HALF_OPEN） */
+export function circuitState(accountId, now = Date.now()) {
+  const doc = readState();
+  const s = doc[accountId];
+  if (!s) return 'CLOSED';
+  if (s.bannedPermanent || s.authExpired) return 'OPEN';
+  if (s.circuit === 'HALF_OPEN') return 'HALF_OPEN';
+  if (s.circuit === 'OPEN') {
+    return (s.cooldownUntilWall || 0) > now ? 'OPEN' : 'HALF_OPEN';
+  }
+  return s.cooldownUntilWall > now ? 'OPEN' : 'CLOSED';
 }
 
 /** 读取某账号的防封快照（面板用，不含敏感信息） */
 export function antibanSnapshot(accountId, now = Date.now()) {
   const doc = readState();
   const s = doc[accountId];
-  if (!s) return { active: false, perMinute: 0, perHour: 0, perDay: 0, intervalScale: 1, cooldownMs: 0, risk: '' };
+  if (!s) return { active: false, perMinute: 0, perHour: 0, perDay: 0, intervalScale: 1, cooldownMs: 0, risk: '', signal: '', circuit: 'CLOSED', rpmUsed: 0, rpmLimit: AB_DEFAULTS.perAccountRpm, permanentBan: false, authExpired: false };
   const starts = Array.isArray(s.starts) ? s.starts : [];
+  const perMinute = starts.filter((x) => now - (x.t || x) < 60000).length;
   return {
     active: true,
-    perMinute: starts.filter((x) => now - (x.t || x) < 60000).length,
+    perMinute,
     perHour: starts.filter((x) => now - (x.t || x) < 3600000).length,
     perDay: starts.filter((x) => now - (x.t || x) < 86400000).length,
     intervalScale: s.intervalScale || 1,
     cooldownMs: Math.max(0, (s.cooldownUntilWall || 0) - now),
     risk: s.lastRiskKind || '',
+    signal: s.lastSignal || '',
+    circuit: s.bannedPermanent || s.authExpired ? 'OPEN' : (s.circuit || (s.cooldownUntilWall > now ? 'OPEN' : 'CLOSED')),
+    probePending: !!s.probePending,
+    rpmUsed: perMinute,
+    rpmLimit: AB_DEFAULTS.perAccountRpm,
     suspectedBan: !!s.suspectedBan,
+    permanentBan: !!s.bannedPermanent,
+    authExpired: !!s.authExpired,
     consecutiveFailures: s.consecutiveFailures || 0,
   };
 }
@@ -126,40 +160,131 @@ export function classifyRisk({ status = 0, code = '', message = '', empty = fals
   return null;
 }
 
-/** 记录一次失败：按信号分级更新冷却/退避。返回供调用方展示的说明。 */
+/**
+ * v4.0 六类风控信号分类（动作层依据）：
+ *   technical        PoW/签名/网络/5xx/40301 → 不退避、不冷却、不换号（记 infra error）
+ *   soft_rate        空流 / 429 带 retry-after / 配额 / 403 无文案 → 软限流，短冷却、换号
+ *   hard_rate        429 无 retry-after / 403 带限流语义 / 40029 → 硬限流，长冷却、AIMD 回撤
+ *   ban_suspected     封禁/禁言关键词（无确证错误码）→ 6h 冷却、标记待验证
+ *   ban_confirmed     biz_code=10 / 50006 / 40012 / USER_IS_BANNED → 永久摘除
+ *   auth_expired      401 / INVALID_TOKEN → 停止轮询，进入重登流程
+ */
+const AUTH_STRONG = /invalid_token|unauthorized|登录.*(?:失效|过期)|未登录|token.*(?:expired|invalid)/i;
+const BAN_CONFIRMED_TEXT = /USER_IS_BANNED|永久封禁|账号(?:已)?被永久封禁|account.*permanently.*(?:banned|disabled)/i;
+const BAN_CONFIRMED_CODES = new Set(['10', '50006', '40012']);
+const RISK_DEVICE = /风险设备|device.*risk|异常设备/i;
+
+export function classifySignal({ status = 0, code = '', message = '', empty = false, retryAfter = 0 } = {}) {
+  const text = `${code} ${message}`;
+  const codeStr = String(code ?? '').trim();
+  // 1) 认证/登录态失效
+  if (status === 401 || AUTH_STRONG.test(text)) return 'auth_expired';
+  // 2) 确证封禁（错误码或明确文案）；优先级高于限流
+  if (BAN_CONFIRMED_CODES.has(codeStr) || BAN_CONFIRMED_TEXT.test(text)) return 'ban_confirmed';
+  // 3) 设备风险 / 封禁 / 禁言（未确证）
+  if (RISK_DEVICE.test(text) || BAN_MARKERS.test(text) || /禁言|muted/i.test(text)) return 'ban_suspected';
+  // 4) 硬限流：429 无 retry-after、403 带限流语义、40029
+  if (status === 403 && RATE_MARKERS.test(text)) return 'hard_rate';
+  if (status === 429 && !retryAfter) return 'hard_rate';
+  if (codeStr === '40029') return 'hard_rate';
+  // 5) 软限流：空流、429 带 retry-after、配额、普通 403
+  if (empty) return 'soft_rate';
+  if (status === 429 || RATE_MARKERS.test(text)) return 'soft_rate';
+  if (QUOTA_MARKERS.test(text)) return 'soft_rate';
+  if (status === 403) return 'soft_rate';
+  // 6) 技术性问题（PoW/网络/5xx/40301）：最后兜底，绝不算风控
+  if (TECHNICAL.test(text) || status >= 500) return 'technical';
+  return null;
+}
+
+/** 六类信号 → 旧版 kind 字段（向后兼容面板/旧调用方） */
+function legacyKind(signal) {
+  return ({
+    technical: 'technical',
+    soft_rate: 'rate',
+    hard_rate: 'rate',
+    ban_suspected: 'ban',
+    ban_confirmed: 'banned',
+    auth_expired: 'auth',
+  })[signal] || signal || '';
+}
+
+/** 记录一次失败：按六类信号更新熔断/退避/冷却。返回供调用方展示的说明。 */
 export function noteFailure(accountId, signal, cfg = AB_DEFAULTS, now = Date.now()) {
   const doc = readState();
   const s = accountState(doc, accountId);
-  const kind = classifyRisk(signal);
-  s.lastRiskKind = kind || signal?.message || 'unknown';
-  if (!kind || kind === 'technical') {
-    // 技术问题：不计风控，但轻微退避一次（避免密集重试）
+  const wasHalfOpen = s.circuit === 'HALF_OPEN';
+  s.probePending = false;
+  s.probeAt = 0;
+  const sig = classifySignal(signal);
+  if (sig) noteRisk(sig);
+  s.lastSignal = sig || '';
+  s.lastRiskKind = legacyKind(sig) || signal?.message || 'unknown';
+  if (!sig || sig === 'technical') {
+    // 技术问题：不计风控，但轻微退避一次（避免密集重试）；不冷却、不改变熔断态
     s.intervalScale = Math.min(cfg.maxIntervalScale, Math.max(1, s.intervalScale * 1.25));
+    if (wasHalfOpen) s.circuit = 'HALF_OPEN';
     writeState(doc);
-    return { kind: 'technical', cooldownMs: 0, note: '技术问题，未计入风控' };
+    return { kind: 'technical', signal: 'technical', circuit: s.circuit || 'CLOSED', cooldownMs: 0, note: '技术问题，未计入风控' };
   }
   s.successStreak = 0;
   s.consecutiveFailures = (s.consecutiveFailures || 0) + 1;
-  s.intervalScale = Math.min(cfg.maxIntervalScale, s.intervalScale * 2);
+  s.intervalScale = Math.min(cfg.maxIntervalScale, Math.max(1, (s.intervalScale || 1) * 2));
+
+  const softMs = Number(cfg.cooldownRateMs) || AB_DEFAULTS.cooldownRateMs;
+  const hardMs = Number(cfg.hardRateCooldownMs) || AB_DEFAULTS.hardRateCooldownMs;
+  const banMs = Number(cfg.cooldownBanMs) || AB_DEFAULTS.cooldownBanMs;
+
   let cooldownMs = 0;
-  if (kind === 'rate' || kind === 'empty') {
-    cooldownMs = cfg.cooldownRateMs;
+  let action = 'cooldown';
+  if (sig === 'auth_expired') {
+    s.authExpired = true;
+    s.circuit = 'OPEN';
+    s.cooldownReason = '登录态失效';
+    action = 'relogin';
+  } else if (sig === 'ban_confirmed') {
+    s.bannedPermanent = true;
+    s.circuit = 'OPEN';
+    s.suspectedBan = false;
+    s.cooldownReason = '确证封禁（永久摘除）';
+    cooldownMs = 365 * 24 * 60 * 60 * 1000;
+    action = 'remove';
+  } else if (sig === 'soft_rate') {
+    // 软限流：base × 连续命中倍数（封顶 4 倍）
+    cooldownMs = softMs * Math.min(4, Math.max(1, s.consecutiveFailures));
     s.cooldownReason = '软限流';
-  } else if (kind === 'ban' || s.consecutiveFailures >= cfg.banAfterFails) {
-    cooldownMs = cfg.cooldownBanMs;
+    s.circuit = 'OPEN';
+    action = 'switch';
+  } else if (sig === 'hard_rate') {
+    // 硬限流：更长冷却，连续命中放大；AIMD 由调用方回撤
+    cooldownMs = hardMs * Math.min(3, Math.max(1, s.consecutiveFailures));
+    s.cooldownReason = '硬限流';
+    s.circuit = 'OPEN';
+    action = 'switch';
+  } else if (sig === 'ban_suspected' || s.consecutiveFailures >= (cfg.banAfterFails || 3)) {
+    cooldownMs = banMs;
     s.suspectedBan = true;
-    s.cooldownReason = '疑似封号';
-  } else if (kind === 'quota') {
-    cooldownMs = Math.min(cfg.cooldownRateMs, 5 * 60 * 1000);
-    s.cooldownReason = '额度耗尽';
+    s.cooldownReason = sig === 'ban_suspected' ? '疑似封号' : '连续失败升级';
+    s.circuit = 'OPEN';
+    action = 'cooldown';
   }
-  // 关键：用绝对时钟；重启后按 now 计算剩余，不重算整段（避免"重启加刑"）
-  s.cooldownUntilWall = Math.max(s.cooldownUntilWall || 0, now + cooldownMs);
+  // HALF_OPEN 探测失败：OPEN + 冷却延长（×1.5），避免"到期一次失败又等整段"变成死锁
+  if (wasHalfOpen && cooldownMs > 0) cooldownMs = Math.round(cooldownMs * 1.5);
+  // 绝对时钟：重启后按 now 计算剩余，不重算整段（避免"重启加刑"）
+  if (cooldownMs > 0) s.cooldownUntilWall = Math.max(s.cooldownUntilWall || 0, now + cooldownMs);
   writeState(doc);
-  return { kind, cooldownMs, note: `${s.cooldownReason}，静默 ${Math.round(cooldownMs / 60000)} 分钟` };
+  return {
+    kind: legacyKind(sig),
+    signal: sig,
+    circuit: s.circuit,
+    cooldownMs,
+    action,
+    permanent: sig === 'ban_confirmed',
+    note: `${s.cooldownReason}，静默 ${Math.round(cooldownMs / 60000)} 分钟`,
+  };
 }
 
-/** 记录一次成功：清冷却、退避折半、成功连击 +1 */
+/** 记录一次成功：清冷却、退避折半、成功连击 +1、熔断器回到 CLOSED */
 export function noteSuccess(accountId, cfg = AB_DEFAULTS, now = Date.now()) {
   const doc = readState();
   const s = accountState(doc, accountId);
@@ -167,10 +292,15 @@ export function noteSuccess(accountId, cfg = AB_DEFAULTS, now = Date.now()) {
   s.suspectedBan = false;
   s.cooldownReason = '';
   s.consecutiveFailures = 0;
-  s.intervalScale = Math.max(1, s.intervalScale / 2);
+  s.circuit = 'CLOSED';
+  s.probePending = false;
+  s.probeAt = 0;
+  s.authExpired = false;
+  s.lastSignal = '';
+  s.intervalScale = Math.max(1, (s.intervalScale || 1) / 2);
   s.successStreak = (s.successStreak || 0) + 1;
   writeState(doc);
-  return { intervalScale: s.intervalScale, successStreak: s.successStreak };
+  return { intervalScale: s.intervalScale, successStreak: s.successStreak, circuit: 'CLOSED' };
 }
 
 // ---------------------------------------------------------------------------
@@ -206,15 +336,50 @@ export function acquire(accountId, cfg = AB_DEFAULTS, now = Date.now(), tzOffset
   if (cfg.enabled === false) return { ok: true, waitMs: 0, scale: 1, quiet: false, disabled: true };
   const doc = readState();
   const s = accountState(doc, accountId);
-  // 熔断：绝对时钟剩余
+  // 永久状态：确证封禁 / 登录失效直接拒绝（不参与自动恢复）
+  if (s.bannedPermanent) {
+    return { ok: false, waitMs: 0, reason: '账号确证封禁（永久摘除）', cooldownMs: 0, scale: s.intervalScale || 1, permanent: true, circuit: 'OPEN' };
+  }
+  if (s.authExpired) {
+    return { ok: false, waitMs: 0, reason: '登录态失效（等待重新登录）', cooldownMs: 0, scale: s.intervalScale || 1, authExpired: true, circuit: 'OPEN' };
+  }
+  // 熔断器：OPEN 且冷却未到期 → 拒绝；到期 → 进入 HALF_OPEN 放行单次探测
   const cooldownMs = Math.max(0, (s.cooldownUntilWall || 0) - now);
   if (cooldownMs > 0) {
-    return { ok: false, waitMs: cooldownMs, reason: s.cooldownReason || '风控冷却', cooldownMs, scale: s.intervalScale };
+    return { ok: false, waitMs: cooldownMs, reason: s.cooldownReason || '风控冷却', cooldownMs, scale: s.intervalScale, circuit: 'OPEN' };
+  }
+  let probe = false;
+  if (s.circuit === 'OPEN' || s.circuit === 'HALF_OPEN') {
+    // 探测超时保护：上次探测长期无结果，允许重新探测
+    if (s.probePending && s.probeAt && now - s.probeAt > (cfg.halfOpenProbeTimeoutMs || AB_DEFAULTS.halfOpenProbeTimeoutMs)) {
+      s.probePending = false;
+    }
+    if (s.probePending) {
+      return { ok: false, waitMs: 0, reason: '半开探测进行中（单次探测未结束）', cooldownMs: 0, scale: s.intervalScale, circuit: 'HALF_OPEN' };
+    }
+    s.circuit = 'HALF_OPEN';
+    s.probePending = true;
+    s.probeAt = now;
+    writeState(doc);
+    probe = true;
   }
   const caps = effectiveCaps(cfg, now, tzOffsetMin);
   const starts = Array.isArray(s.starts) ? s.starts : [];
   const winCount = (ms) => starts.filter((x) => now - (x.t || x) < ms).length;
   const m = winCount(60000), h = winCount(3600000), d = winCount(86400000);
+  // 账号级 RPM（v4.0）：独立于全局三级配额，默认 20/min，可由 cfg.perAccountRpm 或账号 rpmLimit 覆盖
+  const rpmLimit = Math.max(1, Number(cfg.perAccountRpm || AB_DEFAULTS.perAccountRpm));
+  const rpmResetAt = starts.length
+    ? Math.min(...starts.filter((x) => now - (x.t || x) < 60000).map((x) => (x.t || x) + 60000))
+    : now;
+  if (m >= rpmLimit) {
+    const oldest = starts.filter((x) => now - (x.t || x) < 60000).sort((a, b) => (a.t || a) - (b.t || b))[0];
+    const wait = Math.max(0, (oldest?.t || oldest || now) + 60000 - now);
+    return {
+      ok: false, waitMs: wait, reason: `账号级 RPM 限流（${m}/${rpmLimit}）`, cooldownMs: 0, scale: s.intervalScale || 1, rpmLimited: true,
+      circuit: probe ? 'HALF_OPEN' : (s.circuit || 'CLOSED'), usage: { minute: m, hour: h, day: d, caps, rpm: { used: m, limit: rpmLimit, resetAt: rpmResetAt } },
+    };
+  }
   let waitMs = 0;
   let reason = '';
   // 分钟级最强：等最老那次滑出（有界）
@@ -230,13 +395,17 @@ export function acquire(accountId, cfg = AB_DEFAULTS, now = Date.now(), tzOffset
   }
   if (d >= caps.day) {
     // 日级不等待（等一天不现实），直接拒绝
-    return { ok: false, waitMs: 0, reason: '日配额已用尽', cooldownMs: 0, scale: s.intervalScale, dayLimited: true };
+    return { ok: false, waitMs: 0, reason: '日配额已用尽', cooldownMs: 0, scale: s.intervalScale, dayLimited: true, circuit: probe ? 'HALF_OPEN' : (s.circuit || 'CLOSED') };
   }
   // 有界等待：超过上限则本次直接失败而不是干等
   if (waitMs > cfg.quotaWaitMaxMs) {
-    return { ok: false, waitMs: 0, reason: `${reason}需等 ${Math.round(waitMs / 1000)}s（超过有界等待 ${Math.round(cfg.quotaWaitMaxMs / 1000)}s）`, cooldownMs: 0, scale: s.intervalScale };
+    return { ok: false, waitMs: 0, reason: `${reason}需等 ${Math.round(waitMs / 1000)}s（超过有界等待 ${Math.round(cfg.quotaWaitMaxMs / 1000)}s）`, cooldownMs: 0, scale: s.intervalScale, circuit: probe ? 'HALF_OPEN' : (s.circuit || 'CLOSED') };
   }
-  return { ok: true, waitMs, scale: s.intervalScale || 1, quiet: caps.quiet, reason, usage: { minute: m, hour: h, day: d, caps } };
+  return {
+    ok: true, waitMs, scale: s.intervalScale || 1, quiet: caps.quiet, reason, probe,
+    circuit: probe ? 'HALF_OPEN' : (s.circuit || 'CLOSED'),
+    usage: { minute: m, hour: h, day: d, caps, rpm: { used: m, limit: rpmLimit, resetAt: rpmResetAt } },
+  };
 }
 
 /** 真正发出请求时调用：清掉过期记录、登记本次时刻与模型、返回本账号当前间隔（含退避与抖动） */

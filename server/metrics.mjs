@@ -29,6 +29,10 @@ function fresh() {
     latencies: [],
     recent: [],
     lastError: null,
+    // v4.0 可观测性扩展
+    riskSignals: { technical: 0, soft_rate: 0, hard_rate: 0, ban_suspected: 0, ban_confirmed: 0, auth_expired: 0 },
+    refresh: { ok: 0, fail: 0, skipped: 0 },
+    strictModelRejections: 0,
   };
 }
 
@@ -85,6 +89,7 @@ export function record(entry = {}) {
     model,
     rule,
     engine: String(entry.engine || ''),
+    requestId: entry.requestId ? String(entry.requestId) : '',
     account: entry.account ? String(entry.account) : '',
     stream: !!entry.stream,
     status: Number(entry.status) || 0,
@@ -120,6 +125,7 @@ export function trace(req, res, kind = 'chat') {
         model: m.model || hdr('x-dsv4-routed-model') || '',
         rule: m.rule || hdr('x-dsv4-route-rule') || 'explicit',
         engine: m.engine || hdr('x-dsv4-route-engine') || '',
+        requestId: m.requestId || (req && req._requestId) || '',
         account: m.account || '',
         stream: m.stream !== undefined ? m.stream : false,
         promptTokens: m.promptTokens || 0,
@@ -173,6 +179,9 @@ export function snapshot(now = Date.now()) {
     },
     recent: state.recent.slice(),
     lastError: state.lastError,
+    riskSignals: { ...state.riskSignals },
+    refresh: { ...state.refresh },
+    strictModelRejections: state.strictModelRejections,
     process: {
       pid: process.pid,
       node: process.version,
@@ -186,6 +195,24 @@ export function snapshot(now = Date.now()) {
       loadavg: (typeof process.loadavg === 'function' ? process.loadavg() : []).map((x) => Math.round(x * 100) / 100),
     },
   };
+}
+
+/** v4.0：记录一次风控信号分类结果（六类） */
+export function noteRisk(signal) {
+  const k = String(signal || '');
+  if (!k) return;
+  state.riskSignals[k] = (state.riskSignals[k] || 0) + 1;
+}
+
+/** v4.0：记录一次 token 续期结果 */
+export function noteRefresh(outcome) {
+  const k = outcome === 'ok' ? 'ok' : outcome === 'skipped' ? 'skipped' : 'fail';
+  state.refresh[k] = (state.refresh[k] || 0) + 1;
+}
+
+/** v4.0：严格模型模式下拒绝一次降级请求 */
+export function noteStrictRejection() {
+  state.strictModelRejections++;
 }
 
 /** 清空指标（测试 / 面板重置用） */

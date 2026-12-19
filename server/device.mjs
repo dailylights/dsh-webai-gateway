@@ -151,3 +151,45 @@ export function adoptDeviceIdFor(accountId, id) {
   cachedFor.set(accountId, map[accountId]);
   return true;
 }
+
+/** v4.0：删除账号时一并清理其设备身份，避免"删除再导入"导致新旧身份混用 */
+export function forgetDeviceIdFor(accountId = '') {
+  if (!accountId) return false;
+  const map = readDevices();
+  if (!(accountId in map)) return false;
+  delete map[accountId];
+  writeDevices(map);
+  cachedFor.delete(accountId);
+  return true;
+}
+
+/**
+ * v4.0：设备身份独立性审计（面板「防封」页 / 总览）。
+ * 返回每个账号的设备归属状态：
+ *   independent 独立（该账号持有专属 UUID，且没有其它账号共用）
+ *   shared      疑似复用（多个账号共用了同一个 device_id，上游可关联）
+ *   missing     缺失（没有为该账号建立设备身份）
+ */
+export function auditAccountDevices(accountIds = []) {
+  const map = readDevices();
+  const ids = Array.isArray(accountIds) ? accountIds.filter(Boolean) : [];
+  const counts = {};
+  for (const id of ids) {
+    const v = String(map[id] || '');
+    if (UUID_V4.test(v)) counts[v] = (counts[v] || 0) + 1;
+  }
+  const accounts = [];
+  let independent = 0, shared = 0, missing = 0;
+  for (const id of ids) {
+    const v = String(map[id] || '');
+    if (!UUID_V4.test(v)) { missing++; accounts.push({ id, state: 'missing' }); continue; }
+    if ((counts[v] || 0) > 1) { shared++; accounts.push({ id, state: 'shared' }); continue; }
+    independent++; accounts.push({ id, state: 'independent' });
+  }
+  const total = ids.length;
+  return {
+    total, independent, shared, missing,
+    coverage: total ? Math.round((independent / total) * 1000) / 10 : 0,
+    accounts,
+  };
+}

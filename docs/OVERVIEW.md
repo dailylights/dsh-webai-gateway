@@ -1,7 +1,20 @@
 # dsh-deepseek-web-v4 功能与机制总览
 
-> 版本：v3.2.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 本地 OpenAI/Anthropic 兼容网关
-> 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 API，带跨渠道智能路由、双账号路由、六道防封引擎和实时总览面板。
+> 版本：v4.0.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 本地 OpenAI/Anthropic/Responses 兼容网关
+> 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 API，带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
+
+## v4.0 升级要点（先看这里）
+
+| 维度 | v4.0 新增机制 |
+|---|---|
+| 风控信号 | 六类：`technical` / `soft_rate` / `hard_rate` / `ban_suspected` / `ban_confirmed`（永久摘除）/ `auth_expired`，各自独立冷却与动作 |
+| 熔断器 | 三态 `CLOSED / OPEN / HALF_OPEN`：冷却到期单次探测，成功恢复，失败延长 ×1.5 |
+| 限流 | 三级配额（分/时/日）之外新增 **账号级 RPM**（默认 20/min，可按账号覆盖） |
+| 调度预设 | `balanced` / `anti_ban_first`（RPM 余量优先）/ `strict_interval`（最久未用优先） |
+| 设备身份 | 每账号独立 device_id 审计（独立/缺失/疑似复用 + 覆盖率），删除账号同步清理 |
+| 自愈 | Token 续期调度器（千问静默刷新，过期前 10min、夜间跳过）；可选每日首请求探活 |
+| 协议 | 新增 OpenAI **Responses API**（`/v1/responses`，`previous_response_id` 续聊）；**严格模型模式**（不可用返回 503 而非静默降级） |
+| 可观测 | 请求链路 ID `X-DSW-Request-Id`；SSE 流式心跳 `: ping`；metrics 新增六类信号/续期/严格拒绝计数与熔断三态 |
 
 ---
 
@@ -168,6 +181,23 @@ DSH 宿主
 设计原则：**行为层是主判据，指纹一致性优先于随机化；只审计与降频，不伪造指纹、不做机房代理池**。
 
 ### 5.1 六道防线（`anti-ban-engine.mjs`，全渠道覆盖）
+
+#### v4.0：六类信号 → 六种动作
+
+| 信号 | 判定 | 动作 |
+|---|---|---|
+| `technical` | PoW/签名/网络/5xx/40301 | 不退避冷却、不换号，仅轻微退避 |
+| `soft_rate` | 空流、429 带 retry-after、配额、普通 403 | 软限流：冷却 base×连续倍数，换号 |
+| `hard_rate` | 429 无 retry-after、403 限流语义、40029 | 长冷却 30min×倍数，AIMD 回撤 |
+| `ban_suspected` | 封禁/禁言/风险设备关键词 | 6h 冷却，标记待验证 |
+| `ban_confirmed` | biz_code 10/50006/40012、USER_IS_BANNED、永久封禁 | 永久摘除，不自动恢复 |
+| `auth_expired` | 401 / INVALID_TOKEN | 停止轮询，进入自动重登 |
+
+#### 熔断器三态
+
+`CLOSED`（正常）→ 命中 hard_rate/ban 等 → `OPEN`（拒绝并倒计时）→ 到期转 `HALF_OPEN`（放行**单次**探测）→ 成功回 `CLOSED`；失败回 `OPEN` 并延长冷却（×1.5）。
+
+#### 原有六道防线（仍生效）
 
 | 防线 | 机制 | 关键参数（默认） |
 |---|---|---|
@@ -362,6 +392,20 @@ DSH → 设置 →「DeepSeek 网页版 V4」，共 **7 个页签**（卡片可�
 | `warmup` / `warmupMsgs` | true / 2 | 新号预热 |
 | `fingerprintUA` 等 7 项 | 空 | 指纹审计参数（留空跳过；只审计） |
 
+**v4.0 新增配置**
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `routingPreset` | `balanced` | 调度预设：balanced / anti_ban_first / strict_interval |
+| `strictModel` | false | 严格模型模式：不可用返回 503，不静默降级 |
+| `abPerAccountRpm` | 20 | 账号级 RPM 上限（每分钟） |
+| `hardRateCooldownMs` | 1800000 | 硬限流冷却基数（30min，连续命中放大） |
+| `streamHeartbeatMs` | 15000 | SSE 流式心跳间隔（0 关闭） |
+| `refreshScheduler` | true | token 续期调度器开关 |
+| `refreshLeadMs` | 600000 | 过期前多久触发续期（10min） |
+| `refreshCheckMs` | 60000 | 调度检查间隔 |
+| `dailyProbe` | false | 每日首请求探活（可选） |
+
 **登录与其他**
 
 | 配置 | 默认 | 说明 |
@@ -387,8 +431,10 @@ DSH → 设置 →「DeepSeek 网页版 V4」，共 **7 个页签**（卡片可�
 | POST | `/v1/chat/completions`、`/chat/completions` | OpenAI 对话（流式/非流式） |
 | POST | `/v1/images/generations`、`/images/generations` | 文生图 |
 | POST | `/v1/messages`、`/messages` | Anthropic Messages |
-| GET | `/admin/overview`、`/admin/metrics` | 总览 / 原始指标 |
+| POST | `/v1/responses`、`/responses` | OpenAI Responses API（非流式/流式，支持 `previous_response_id`） |
+| GET | `/admin/overview`、`/admin/metrics` | 总览 / 原始指标（含六类信号、熔断三态、设备审计） |
 | POST | `/admin/metrics/reset` | 重置指标 |
+| POST | `/admin/refresh-tokens` | 手动触发一次 token 续期检查 |
 | GET | `/admin/routing`、`/admin/channels`、`/admin/antiban`、`/admin/usage`、`/admin/sessions`、`/admin/state` | 路由/渠道/防封/用量/会话/浏览器状态 |
 | POST | `/admin/antiban/reset`、`/admin/sessions/purge` | 重置防封 / 清理会话 |
 
@@ -440,9 +486,9 @@ DSH → 设置 →「DeepSeek 网页版 V4」，共 **7 个页签**（卡片可�
 ## 14. 测试与验证
 
 - 命令：`cd /workspace/dsh-deepseek-web-v4 && node test/verify.mjs --full`
-- 当前结果：**175 通过 / 0 失败**
-  - L1 静态：manifest、许可证、cordis 模型、配置声明、面板功能检查、全模块语法
-  - L2+L3 单测与集成：101 项（auto-router、protocol、gateway、account-router、adaptive-budget、multi-channel、multi-gateway、anti-ban-engine、overview/metrics）
+- 当前结果：**207 通过 / 0 失败**
+  - L1 静态：manifest、许可证、dsh.bundle、cordis 31 模型唯一性、配置声明、面板功能检查、全模块语法
+  - L2+L3 单测与集成：**114 项**（含 v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数）
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider
   - 引擎 e2e：`/health`、`/admin/overview` 结构、失败请求指标记账
 - 待用户完成：各渠道真实 token 的 L5 端到端实测（用小号）。
@@ -466,6 +512,8 @@ dsh-deepseek-web-v4/
 │  ├─ auto-router.mjs    DeepSeek 内容路由；cross-router.mjs 跨渠道
 │  ├─ adaptive-budget.mjs AIMD；anti-ban-engine.mjs 六道防线；human-rhythm.mjs
 │  ├─ request-mode.mjs   请求模式；usage.mjs token 口径；ledger.mjs 台账
+│  ├─ responses-bridge.mjs Responses API；sse-heartbeat.mjs 流式心跳
+│  ├─ token-refresh.mjs 续期调度；daily-probe.mjs 每日探活
 │  ├─ engine-http.mjs    DeepSeek HTTP 引擎；http/native/browser transport
 │  ├─ providers/         base / registry / manager / kimi / qwen / spark / doubao / yuanbao
 │  ├─ login / relogin / credentials / token-check / device / groups / warmup

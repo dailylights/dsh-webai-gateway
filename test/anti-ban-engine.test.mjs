@@ -34,12 +34,15 @@ test('风控分级：正常失败返回 null', () => {
 test('熔断：软限流冷却 15min，且用绝对时钟', () => {
   resetAntiban('t-rate');
   const now = 1_700_000_000_000;
-  const r = noteFailure('t-rate', { status: 429, message: 'too many' }, CFG, now);
+  // v4.0：429 带 retry-after = 软限流（无 retry-after 归硬限流 30min，见 v4 测试）
+  const r = noteFailure('t-rate', { status: 429, message: 'too many', retryAfter: 30 }, CFG, now);
   assert.equal(r.kind, 'rate');
+  assert.equal(r.signal, 'soft_rate');
   assert.equal(r.cooldownMs, CFG.cooldownRateMs);
   const snap = antibanSnapshot('t-rate', now);
   assert.ok(snap.cooldownMs > 0);
   assert.equal(snap.risk, 'rate');
+  assert.equal(snap.signal, 'soft_rate');
   // 重启后（现在时间前进 5min）剩余应减少，而不是重新冷却 15min
   const snap2 = antibanSnapshot('t-rate', now + 5 * 60_000);
   assert.ok(snap2.cooldownMs < snap.cooldownMs);

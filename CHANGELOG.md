@@ -2,6 +2,27 @@
 
 完整版本历史。装哪个版本看 [Releases](https://github.com/irerc/dsh-deepseek-web/releases)。
 
+### v4.0.0（dsh-deepseek-web-v4）
+**防封引擎 V2（六类信号 + 熔断三态 + 账号 RPM + 调度预设）+ 协议/可观测性全面升级**
+
+- **六类风控信号与独立动作**（`anti-ban-engine.mjs`）：
+  `technical`（PoW/5xx/网络：不冷却、不退避、不换号）/ `soft_rate`（空流、429 带 retry-after、配额、普通 403：短冷却、换号）/
+  `hard_rate`（429 无 retry-after、403 限流语义、40029：长冷却 30min、连续命中放大、AIMD 回撤）/
+  `ban_suspected`（封禁/禁言/风险设备关键词：6h 冷却）/ `ban_confirmed`（biz_code 10 / 50006 / 40012、USER_IS_BANNED、永久封禁：永久摘除不恢复）/
+  `auth_expired`（401/INVALID_TOKEN：停止轮询、走自动重登）。
+- **熔断器三态**：`CLOSED / OPEN / HALF_OPEN`；冷却到期进入 HALF_OPEN 放行**单次探测**（探测中其余请求拒绝），成功→CLOSED，失败→OPEN 且冷却 ×1.5；探测超时保护 2min。
+- **账号级 RPM**：`perAccountRpm`（默认 20/min，可按账号 `rpmLimit` 覆盖），独立于全局三级配额，超限拒绝并给出滑出时间。
+- **调度预设**（`routingPreset`）：`balanced`（默认）/ `anti_ban_first`（RPM 余量优先）/ `strict_interval`（最久未用优先）；面板「模型·路由」可选。
+- **设备身份独立性审计**：`auditAccountDevices` 标出 独立 / 缺失 / 疑似复用 与覆盖率；删除账号/清空账号时一并清理 device_id，避免删除再导入导致身份混用。
+- **Token 续期调度器**（`token-refresh.mjs`）：千问 `GET /api/v2/auths/refresh` 静默刷新；过期前 `refreshLeadMs`（10min）触发、夜间 01-07 跳过、串行执行；失败标记 `authExpired` 并计数；引擎启动时自动运行（unref 定时器），支持 `POST /admin/refresh-tokens` 手动触发。
+- **每日首请求探活**（`daily-probe.mjs`，`dailyProbe` 默认关）：每天首次使用账号前 `probeToken`，失效直接跳过并摘除。
+- **OpenAI Responses API 兼容层**（`responses-bridge.mjs`）：`POST /v1/responses` 与非流式/流式（`response.created` / `output_text.delta` / `output_text.done` / `completed`）；`previous_response_id` 映射本地会话快照实现续聊。
+- **严格模型模式**（`strictModel`）：显式模型不可用（渠道停用/无可用账号/未知模型）返回 `503 code=STRICT_MODEL`，不静默降级；响应头 `X-DSW-Strict-Model` / `X-DSW-Original-Model`；严格模式拒绝计数。
+- **请求链路 ID + 流式心跳**：`X-DSW-Request-Id` 贯穿指标/台账/响应头；`streamHeartbeatMs`（默认 15s）在 delta 间隔过长时写 SSE `: ping` 注释保活（DeepSeek 与多渠道网关均已接入）。
+- **可观测性扩展**：metrics 新增 `riskSignals`（六类计数）、`refresh`（成功/失败/跳过）、`strictModelRejections`、recent 带 `requestId`；总览新增 熔断三态统计、设备身份审计、Token 续期、严格模式拒绝、渠道能力矩阵新增协议覆盖列（OpenAI/Anthropic/Responses/Tools）。
+- **面板**：「防封」页新增熔断器三态统计、设备身份独立性审计、每账号 RPM 与六类信号；「模型·路由」新增调度预设按钮与严格模型开关；协议端点补 Responses。
+- **验证**：新增 `test/v4-upgrade.test.mjs`（13 项）；`node test/verify.mjs --full` **207 项全部通过**（114 项测试）；引擎冒烟验证 strictModel 503/响应头/请求 ID/Responses 路由/总览矩阵协议列。
+
 ### v3.2.0（dsh-deepseek-web-v4）
 **实时总览面板 + 请求指标 + 扩展对标（20+ 项目）**
 

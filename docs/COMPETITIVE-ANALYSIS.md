@@ -169,3 +169,12 @@
   模型别名/重定向；面板「防封」页签。防封升级为当时最重要工作。
 - v3.0：新增 5 渠道（豆包/千问/Kimi/元宝/星火）+ 跨渠道自动路由 + 可调节判断模型 + 渠道额度展示；
   修复渠道账号隔离；QIMEI 模块 gzip 压缩；新增空流防线与自动故障转移。
+
+## v4.0 对标补记（2026-12-19）
+
+- 吸收 deepseek-web2api-free：Responses API + `previous_response_id` 续聊快照 → 本版新增 `/v1/responses`。
+- 吸收 gemini-web2api-go：`strict_model` 明确报错 → 本版新增 `strictModel`（503 + `STRICT_MODEL`）。
+- 吸收 ds-free-api：错误码语义化（USER_IS_BANNED / 50006 / 40012）与 device_id 硬信号 → 本版六类信号 + 设备身份审计。
+- 吸收 OmniRoute / aegis-gate：熔断器三态 → 本版 CLOSED/OPEN/HALF_OPEN 单次探测。
+- 吸收 aimod-cc/agent2api：账号级 RPM、调度预设、上下游请求 ID、流式心跳 → 本版 `perAccountRpm` / `routingPreset` / `X-DSW-Request-Id` / `streamHeartbeatMs`。
+- 吸收 gemini2api：Cookie 自动续期思路 → 本版千问 token 续期调度器（夜间跳过、串行、失败标记 authExpired；不做浏览器新建与签到）。
