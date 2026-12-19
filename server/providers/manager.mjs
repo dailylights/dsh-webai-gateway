@@ -1,0 +1,157 @@
+/**
+ * Provider 管理器：实例化 / 调度 / 额度聚合。
+ * ---------------------------------------------------------------------------
+ * DeepSeek 继续走现有 handleChat（零回归）；新渠道走本管理器。
+ * 管理器负责：按 channel 拿到适配器、按账号池选号、失败转移、额度快照聚合。
+ */
+
+import { loadConfig } from '../config.mjs';
+import * as accounts from '../accounts.mjs';
+import { KimiProvider } from './kimi.mjs';
+import { QwenProvider } from './qwen.mjs';
+import { SparkProvider } from './spark.mjs';
+import { DoubaoProvider } from './doubao.mjs';
+import { YuanbaoProvider } from './yuanbao.mjs';
+import { failureKind, ProviderError, quotaSnapshot } from './base.mjs';
+
+let _providers = null;
+
+/** 按当前配置构建 provider 实例（懒加载，配置变更后可调 resetProviders） */
+export function getProviders(log = console.log) {
+  if (_providers) return _providers;
+  const cfg = loadConfig();
+  _providers = {
+    kimi: new KimiProvider(cfg.kimiBase || undefined),
+    qwen: new QwenProvider(cfg.qwenBase || undefined),
+    spark: new SparkProvider(cfg.sparkBase || undefined),
+    doubao: new DoubaoProvider({ bridgeUrl: cfg.doubaoBridgeUrl || '' }),
+    yuanbao: new YuanbaoProvider({ bridgeUrl: cfg.yuanbaoBridgeUrl || '', log }),
+  };
+  return _providers;
+}
+
+export function resetProviders() { _providers = null; }
+
+/** 列出某渠道可用账号（含 token/cookie/profile），跳过禁用/失效/冷却 */
+export function accountsFor(channel, { exclude = new Set() } = {}) {
+  const now = Date.now();
+  return accounts.listAccountsRaw().filter((a) => {
+    const ch = a.channel || 'deepseek';
+    if (ch !== channel) return false;
+    if (a.disabled) return false;
+    if (a.status === 'authExpired') return false;
+    if (a.cooldownUntil && a.cooldownUntil > now) return false;
+    if (exclude.has(a.id)) return false;
+    return !!a.token;
+  });
+}
+
+/** 为某渠道选账号：简单轮询 + 空闲优先（复用各渠道自己的账号池语义，此处做基础调度） */
+export function pickForChannel(channel, { exclude = new Set(), prefer = null } = {}) {
+  const pool = accountsFor(channel, { exclude });
+  if (!pool.length) return null;
+  if (prefer) {
+    const hit = pool.find((a) => a.id === prefer || a.label === prefer);
+    if (hit) return hit;
+  }
+  // 空闲最久优先（与 deepseek account-router 的 idle-first 对齐）
+  pool.sort((a, b) => (a.lastUsedAt || 0) - (b.lastUsedAt || 0));
+  return pool[0];
+}
+
+/**
+ * 统一 chat 调用：选账号 → provider.chat → 失败转移下一个账号/渠道。
+ * yield 统一事件；额外产出 { type:'meta', accountId, channel }。
+ */
+export async function* routeChat({ channel, model, messages, search, convKey, signal, log }) {
+  const provider = getProviders(log)[channel];
+  if (!provider) throw new ProviderError(`未知渠道：${channel}`, { status: 400, channel });
+  const tried = new Set();
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const account = pickForChannel(channel, { exclude: tried });
+    if (!account) break;
+    tried.add(account.id);
+    try {
+      accounts.markUsed?.(account.id);
+      // 流式 + 空流防线：内容事件（delta/reason/image）立即 yield 保持实时性；
+      // done 事件暂存到流结束再决定——若全程无内容则视为软限流，抛错换号而非伪装成功。
+      let metaSent = false;
+      let doneEvent = null;
+      let sawContent = false;
+      const sendMeta = () => {
+        if (!metaSent) { metaSent = true; return { type: 'meta', accountId: account.id, accountLabel: account.label, channel }; }
+        return null;
+      };
+      for await (const ev of provider.chat({ model, messages, account, search, convKey, signal })) {
+        if (ev.type === 'done') { doneEvent = ev; continue; }
+        if (ev.type === 'delta' || ev.type === 'reason' || ev.type === 'image' || ev.type === 'usage') sawContent = true;
+        const m = sendMeta();
+        if (m) yield m;
+        yield ev;
+      }
+      if (!sawContent) {
+        throw new ProviderError(`${channel} 返回空流（疑似限流/账号异常），已自动切换账号`, { status: 429, channel });
+      }
+      if (doneEvent) yield doneEvent;
+      // 成功：清除该账号失败计数
+      try { accounts.updateAccount(account.id, { failures: 0, status: 'ok' }); } catch {}
+      return;
+    } catch (e) {
+      lastErr = e;
+      const kind = failureKind(e);
+      if (kind === 'auth') {
+        try { accounts.updateAccount(account.id, { status: 'authExpired' }); } catch {}
+        log?.('[provider] ' + channel + ' 账号 ' + account.label + ' 凭证失效');
+      } else if (kind === 'ratelimit') {
+        const until = Date.now() + 5 * 60 * 1000;
+        try { accounts.updateAccount(account.id, { cooldownUntil: until, failures: (account.failures || 0) + 1 }); } catch {}
+        log?.('[provider] ' + channel + ' 账号 ' + account.label + ' 限流冷却 5min');
+      } else {
+        try { accounts.updateAccount(account.id, { failures: (account.failures || 0) + 1 }); } catch {}
+      }
+      log?.('[provider] ' + channel + ' 失败：' + String(e.message || e));
+    }
+  }
+  throw lastErr || new ProviderError(`${channel} 无可用账号（请先在面板添加该渠道账号）`, { status: 401, channel });
+}
+
+/** 统一文生图：优先渠道自带生图；失败给出明确提示 */
+export async function* routeImageGen({ channel, model, prompt, size, signal, log }) {
+  const provider = getProviders(log)[channel];
+  if (!provider || !provider.has('imageGen')) {
+    throw new ProviderError(`渠道 ${channel} 不支持文生图`, { status: 400, channel });
+  }
+  const account = pickForChannel(channel);
+  if (!account) throw new ProviderError(`${channel} 无可用账号`, { status: 401, channel });
+  for await (const ev of provider.imageGen({ model, prompt, size, account, signal })) yield ev;
+}
+
+/** 聚合所有渠道的额度快照（面板用） */
+export function quotaOverview() {
+  const cfg = loadConfig();
+  const providers = getProviders();
+  const out = {
+    channels: {},
+    accounts: [],
+    note: '网页版额度由服务端控制；此处展示限制形态 + 本地累计用量，非精确余量',
+  };
+  for (const [id, provider] of Object.entries(providers)) {
+    out.channels[id] = {
+      name: provider.meta.name,
+      enabled: cfg.channelsEnabled?.[id] !== false,
+      mode: provider.mode || 'native',
+    };
+  }
+  for (const a of accounts.listAccountsRaw()) {
+    const ch = a.channel || 'deepseek';
+    out.accounts.push(quotaSnapshot({
+      channel: ch,
+      accountId: a.id,
+      supported: true,
+      limited: !!(a.cooldownUntil && a.cooldownUntil > Date.now()) || a.status === 'authExpired',
+      note: a.label,
+    }));
+  }
+  return out;
+}

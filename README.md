@@ -1,8 +1,8 @@
 # dsh-deepseek-web-v4
 
-把 `chat.deepseek.com` 网页版反代成 OpenAI / Anthropic 兼容接口的 **DeepSeek Harness（DSH）插件**。无需 API Key、无需浏览器常驻，随 DSH 引擎自动启动，完整支持 V4-Flash / V4-Pro、联网、视觉，带多账号管理与**双智能路由（内容选模型 + 账号自动选择）**、AIMD 自适应防封，并内置可视化管理面板。
+把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic 兼容接口的 **DeepSeek Harness（DSH）插件**。无需 API Key、无需浏览器常驻，随 DSH 引擎自动启动，带**跨渠道智能路由（判断模型可调）+ 双账号路由 + 文生图/识图 + 额度展示 + AIMD 自适应防封**，并内置可视化管理面板。
 
-> ⚠️ 本项目以网页版登录态承载自动化请求，处于服务条款边缘地带，可能触发限流/禁言/封号。**仅供个人学习与本地便利使用，请用自己的小号验证，不要绑定主账号，不要暴露到公网。** 长期稳定调用请走官方 API（`api.deepseek.com`）。
+> ⚠️ 本项目以网页版登录态承载自动化请求，处于服务条款边缘地带，可能触发限流/禁言/封号。**仅供个人学习与本地便利使用，请用自己的小号验证，不要绑定主账号，不要暴露到公网。** 长期稳定调用请走各平台官方 API。
 
 ---
 
@@ -10,18 +10,21 @@
 
 | 能力 | 说明 |
 |---|---|
-| **V4 模型族** | `deepseek-v4-flash`（极速）、`deepseek-v4-pro`（专家，1M 上下文）、`-search`（联网变体）、`deepseek-v4-flash-vision-exp`（视觉）；保留 `deepseek-chat/reasoner` 旧别名 |
-| **① 内容自动路由** | `deepseek-auto` 按内容自动选模型：含图 → 视觉；时效问题 → 联网；复杂推理 → Pro；其它 → Flash。**独立开关 `autoRouter`** |
-| **② 账号自动路由** | 每次请求按健康度/空闲时长从号池自动选最优账号，冷却/失效/禁言号自动退出、健康号不受拖累，同一会话粘在原账号。4 种策略（空闲最久优先/健康分/失败最少/轮询），**独立开关 `accountRouter`** |
-| **双协议** | OpenAI `/v1/chat/completions` 与 Anthropic `/v1/messages`（含完整 SSE 事件流）；Claude 模型名自动映射到 V4 |
-| **多账号管理** | 账号池轮换、429 长冷却退避（默认 5min，连续翻倍）、401 密码自动重登、禁言/封号自动避让、账号分组、设备指纹隔离、面板实时号池健康分 |
-| **AIMD 自适应防封** | 命中真风控时该账号日预算 ×0.6 回撤，连续成功 30 次 +0.1 回补，有下限保护；技术性问题（PoW/token/网络）不回撤 |
-| **工具调用** | function calling + DSML 标记 + 6 种自然格式兜底解析（移植自 ds-free-api，GPL-3.0） |
-| **多模态图片** | 图片上传到网页版拿 `file_id`，视觉模型自动路由 |
-| **随引擎启动** | 选中模型/首次请求自动拉起网关（autoStart），空闲自动休眠（idleStopMs） |
-| **管理面板** | DSH 设置 →「DeepSeek 网页版 V4」：账号 / 登录 / 用量 / **模型·路由** / 运行 五个页签；双路由开关、策略选择、号池健康分与预算水位一目了然 |
-| **防风控** | 三档传输层（真实浏览器 → curl_cffi JA4 对齐 → Node）、设备身份统一、人类节律、三级窗口限速、风控信号分类、会话复用、提示词压缩。详见 [防封调研与对比](./docs/ANTI-BAN-RESEARCH.md) |
-| **可验证** | `node test/verify.mjs --full`：静态+单元+协议+网关+DSH 加载，84 项检查（51 单测） |
+| **六渠道统一** | DeepSeek（V4 全族）+ 豆包 + 千问 + Kimi + 腾讯元宝 + 讯飞星火，共 31 个模型，全部注册进 DSH provider |
+| **⓪ 跨渠道自动路由** | `auto` 模型按问题内容自动分配到合适渠道+模型：生图→生图渠道、识图→视觉模型、时效→联网、推理→推理模型。**独立开关 `crossRouter`** |
+| **判断模型可调** | `routeJudge=rules`（零成本规则）/`llm`（用 `routeJudgeModel` 指定模型分类，失败自动回退规则）；`channelWeights` 调渠道偏好 |
+| **① 内容自动路由** | `deepseek-auto` 按内容在 DeepSeek 内选模型（Flash/Pro/联网/视觉）。**独立开关 `autoRouter`** |
+| **② 账号自动路由** | 每次请求按健康度/空闲时长从号池自动选最优账号，冷却/失效/禁言号自动退出，同一会话粘原账号。4 策略，**独立开关 `accountRouter`** |
+| **图片生成/识别** | `/v1/images/generations` 文生图（豆包/元宝/千问/星火）；图生图与图片识别（vision 模型）；豆包/元宝支持 bridge 降级 |
+| **双协议** | OpenAI `/v1/chat/completions` 与 Anthropic `/v1/messages`（含完整 SSE 事件流） |
+| **额度展示** | 每个渠道/账号后显示额度限制形态与本地用量；面板可添加任意渠道账号并标注额度上限 |
+| **多账号管理** | 账号按渠道隔离；429 长冷却退避、401 自动重登、禁言/封号避让、设备指纹隔离、号池健康分 |
+| **AIMD 自适应防封** | 命中真风控时账号日预算 ×0.6 回撤，连续成功 +0.1 回补；技术性问题不回撤；空流自动换号 |
+| **工具调用** | function calling + DSML 标记 + 6 种自然格式兜底解析 |
+| **随引擎启动** | 选中模型/首次请求自动拉起网关（autoStart），空闲自动休眠 |
+| **管理面板** | DSH 设置 →「DeepSeek 网页版 V4」：账号 / 登录 / 用量 / **模型·路由** / 运行 五个页签；跨渠道路由、判断引擎、渠道额度一目了然 |
+| **资源占用** | 元宝 QIMEI 签名模块 gzip 压缩 + 惰性加载，包体仅 4.3MB |
+| **可验证** | `node test/verify.mjs --full`：静态+单元+协议+网关+DSH 加载，145 项检查（81 单测） |
 
 ---
 
@@ -39,24 +42,54 @@ file:/绝对路径/dsh-deepseek-web-v4
 dsh plugin --profile web add file:/绝对路径/dsh-deepseek-web-v4
 ```
 
-安装后**重启 DSH**，模型列表会多出 `DeepSeek 自动路由(推荐)`、`DeepSeek V4-Flash`、`DeepSeek V4-Pro` 等 8 个模型。
+安装后**重启 DSH**，模型列表会多出 31 个模型：`auto`（全渠道自动路由）、`deepseek-*`（V4 全族+旧别名）、`doubao/*`、`qwen/*`、`kimi/*`、`yuanbao/*`、`spark/*`。
 
-首次使用：设置 →「DeepSeek 网页版 V4」→「登录」→ 登录（打开浏览器），token 自动回填。
+**账号配置**：
+- DeepSeek：设置 →「DeepSeek 网页版 V4」→「登录」→ 浏览器登录，token 自动回填。
+- 其他渠道：设置 →「模型·路由」→「渠道与额度」→ 选择渠道 → 粘贴 token → 添加账号。
+  - Kimi = kimi.com 的 `kimi-auth`；千问 = chat.qwen.ai 的 `access_token`；星火 = xinghuo.xfyun.cn 的 `ssoSessionId`；元宝 = `hy_token`；豆包 = `sessionid`。
+  - 豆包/元宝签名可能被上游风控拦截：可自部署 doubao2api / yuanbao-openai-api，在「运行」页把 `doubaoBridgeUrl` / `yuanbaoBridgeUrl` 指向它的 `/v1`，走 bridge 模式。
 
 ---
 
 ## 模型路由规则
 
-选择 `deepseek-auto` 时：
+### 跨渠道自动路由（选 `auto`）
+
+`auto` 模型按问题内容自动选渠道+模型（规则引擎零成本；也可在面板切到 LLM 判断并指定判断模型）：
+
+| 请求特征 | 路由到（候选渠道，按可用性避让） |
+|---|---|
+| 明确生图意图（"画一只…"/"生成图片"） | `doubao/seedream`、`yuanbao/t2i`、`qwen/image`、`spark/draw` |
+| 携带图片 / "识别/这是什么图" | 各渠道 vision 模型（豆包/千问/元宝/星火/Kimi） |
+| 时效词（"今天/最新/股价/天气"） | 支持联网的模型（元宝 search、千问 plus、Kimi K2） |
+| 复杂推理 / 长文 / 多工具 | 推理模型（Kimi K3、千问 Max、V4-Pro、豆包专家） |
+| 其它 | 任一可用渠道的对话模型（空闲最久优先） |
+
+无账号/被禁用的渠道自动避让；全部不可用时回退 DeepSeek。可用 `channelWeights` 调渠道偏好。
+
+### DeepSeek 内部路由（选 `deepseek-auto`）
 
 | 请求特征 | 路由到 |
 |---|---|
 | 携带图片 | `deepseek-v4-flash-vision-exp` |
-| 含"今天/最新/股价/天气/today/news"等时效词 | `deepseek-v4-flash-search`（复杂时 `-pro-search`） |
-| 含"证明/深入分析/一步步/架构设计"等推理词，或超长上下文、≥20 个工具 | `deepseek-v4-pro` |
+| 时效词 | `deepseek-v4-flash-search`（复杂时 `-pro-search`） |
+| 推理词 / 超长上下文 / ≥20 工具 | `deepseek-v4-pro` |
 | 其它 | `deepseek-v4-flash` |
 
 显式选择具体模型时默认尊重（智能升级 `smartUpgrade` 可在「运行」页开启）。
+
+---
+
+## 文生图
+
+```bash
+curl http://127.0.0.1:18081/v1/images/generations \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"doubao/seedream","prompt":"画一只戴帽子的猫","size":"1024x1024"}'
+```
+
+`model` 也可填 `auto`，会按 `imageChannelOrder`（默认豆包→元宝→千问→星火）选第一个可用渠道。返回标准 OpenAI images 格式。
 
 网关在响应头 `X-DSV4-Routed-Model` / `X-DSV4-Route-Rule` 中返回实际生效的模型与规则，便于观测。
 

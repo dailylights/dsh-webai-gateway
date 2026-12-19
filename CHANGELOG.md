@@ -2,6 +2,21 @@
 
 完整版本历史。装哪个版本看 [Releases](https://github.com/irerc/dsh-deepseek-web/releases)。
 
+### v3.0.0（dsh-deepseek-web-v4）
+**六渠道统一反代 + 跨渠道智能路由 + 可调节判断模型**（以 v2.0 为核心，融合现有同类项目协议）
+
+- **六渠道**（新）：在原 DeepSeek 之上新增 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火 五个渠道，共 31 个模型（含 `auto` 全渠道自动路由、旧别名），全部注册进 DSH provider。
+- **跨渠道自动路由**（新）：`auto` 模型按问题内容自动分配到合适的渠道+模型（生图→有生图能力的渠道；识图→视觉模型；时效→联网；复杂推理→推理模型）；独立开关 `crossRouter`。
+- **判断模型可调**（新）：`routeJudge=rules|llm`；LLM 模式用 `routeJudgeModel` 指定的模型做分类，失败自动回退规则引擎；`channelWeights` 可调渠道偏好。
+- **图片生成/识别**（新）：`/v1/images/generations` 文生图（豆包/元宝/千问/星火）；图片识别走各渠道 vision 模型；豆包/元宝支持图生图与 bridge 降级。
+- **额度展示**（新）：每个渠道/账号后展示额度限制形态与本地用量，面板新增「跨渠道自动路由 + 渠道与额度」区，可添加任意渠道账号、标注额度上限。
+- **渠道账号隔离**（关键修复）：DeepSeek 引擎仅使用 deepseek 渠道账号，绝不会误用其他渠道 token；多渠道账号仅由 provider 管理器调度。
+- **空流防线 + 故障转移**（新）：渠道返回空流（疑似软限流）自动换号，保持流式实时性。
+- **资源优化**：元宝 QIMEI 签名模块（11MB JSON）改为 gzip 存储（3MB）+ 惰性解压加载，包体积从 12MB 降至 4.3MB。
+- **DSH 适配**：cordis.patch.yml 模型 `input` 全部改为块序列（规避插件市场 `SUBMISSION_PATCH_AMBIGUOUS` 预检）；真实 `dsh --dump-config` 验证 15/15 目标模型进 provider。
+- **验证**：81 项单元测试/协议/端到端测试，`node test/verify.mjs --full` 共 145 项通过；真实引擎 e2e 验证 auto 路由、显式渠道、文生图、bridge 对话全链路。
+- 详见 [功能对比分析](./docs/COMPETITIVE-ANALYSIS.md) 与 [防封调研](./docs/ANTI-BAN-RESEARCH.md)。
+
 ### v2.0.0（dsh-deepseek-web-v4）
 **账号级智能路由 + 双开关 + AIMD 自适应防封**（基于 irerc 主干 + keb 能力合并）
 

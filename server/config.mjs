@@ -23,6 +23,26 @@ export const DEFAULTS = {
   // deepseek-auto 为自动路由入口；图片请求强制走视觉模型。
   autoRouter: true,
   smartUpgrade: false, // 显式选 flash 时是否按复杂度升级到 pro（默认尊重显式选择）
+
+  // ===== 多渠道扩展（豆包/千问/Kimi/元宝/星火） =====
+  // 跨渠道自动路由：按请求内容分配到合适渠道+模型；auto 模型为入口。
+  crossRouter: true,
+  // 判断引擎：rules（规则，零成本，默认）| llm（用 routeJudgeModel 做分类，失败回退 rules）
+  routeJudge: 'rules',
+  routeJudgeModel: 'deepseek-v4-flash', // llm 模式使用的判断模型（可调）
+  routeJudgeTemperature: 0,
+  // 渠道开关（false = 该渠道不参与路由、账号不调度）
+  channelsEnabled: { deepseek: true, doubao: true, qwen: true, kimi: true, yuanbao: true, spark: true },
+  // 渠道人工偏好权重（数字越大越优先），路由打分时叠加
+  channelWeights: {},
+  preferFreeQuota: true, // 路由时避开无账号/冷却中的渠道
+  // 生图渠道优先级（auto 生图时按顺序挑第一个可用）
+  imageChannelOrder: ['doubao', 'yuanbao', 'qwen', 'spark'],
+  // 外部 bridge（豆包/元宝签名失效时，指向自部署 free-api 的 /v1）
+  doubaoBridgeUrl: '',
+  yuanbaoBridgeUrl: '',
+  // 可选上游 base 覆盖（协议改版时无需改代码）
+  kimiBase: '', qwenBase: '', sparkBase: '',
   // 账号级自动路由：每次请求按健康度 / 空闲度 / 冷却状态自动选可用账号。
   // idle-first（默认，对标实测：空闲最久优先让号池自然摊薄）/
   // health-first（健康分最高优先）/ least-fail（失败最少优先）/ round-robin（旧轮询行为）。
@@ -216,6 +236,27 @@ export function saveConfig(patch) {
     ? clean.accountRouterStrategy
     : 'idle-first';
   clean.accountRouterHeader = clean.accountRouterHeader !== false;
+  // 多渠道规整
+  clean.crossRouter = clean.crossRouter !== false;
+  clean.routeJudge = ['rules', 'llm'].includes(clean.routeJudge) ? clean.routeJudge : 'rules';
+  clean.routeJudgeModel = String(clean.routeJudgeModel || 'deepseek-v4-flash').slice(0, 80);
+  clean.routeJudgeTemperature = Math.max(0, Math.min(2, Number(clean.routeJudgeTemperature) || 0));
+  clean.channelsEnabled = clean.channelsEnabled && typeof clean.channelsEnabled === 'object' ? clean.channelsEnabled : {};
+  for (const ch of ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark']) {
+    clean.channelsEnabled[ch] = clean.channelsEnabled[ch] !== false;
+  }
+  clean.channelWeights = clean.channelWeights && typeof clean.channelWeights === 'object'
+    ? Object.fromEntries(Object.entries(clean.channelWeights).map(([k, v]) => [k, Math.max(-10, Math.min(10, Number(v) || 0))]))
+    : {};
+  clean.preferFreeQuota = clean.preferFreeQuota !== false;
+  clean.imageChannelOrder = Array.isArray(clean.imageChannelOrder) && clean.imageChannelOrder.length
+    ? clean.imageChannelOrder.filter((x) => typeof x === 'string').slice(0, 8)
+    : ['doubao', 'yuanbao', 'qwen', 'spark'];
+  clean.doubaoBridgeUrl = String(clean.doubaoBridgeUrl || '').trim().slice(0, 300);
+  clean.yuanbaoBridgeUrl = String(clean.yuanbaoBridgeUrl || '').trim().slice(0, 300);
+  clean.kimiBase = String(clean.kimiBase || '').trim().slice(0, 300);
+  clean.qwenBase = String(clean.qwenBase || '').trim().slice(0, 300);
+  clean.sparkBase = String(clean.sparkBase || '').trim().slice(0, 300);
   clean.adaptiveBudget = clean.adaptiveBudget !== false;
   clean.adaptiveBudgetFloor = Math.max(0, Math.min(500, Number(clean.adaptiveBudgetFloor) || 60));
   clean.showToolNarration = clean.showToolNarration === true;

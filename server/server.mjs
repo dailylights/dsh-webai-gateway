@@ -17,6 +17,11 @@ import { noteCall } from './ledger.mjs';
 import * as accountStore from './accounts.mjs';
 import { healthScore, isAccountUsable, ROUTE_STRATEGIES } from './account-router.mjs';
 import { budgetSnapshot } from './adaptive-budget.mjs';
+// 多渠道扩展：统一注册表 / 跨渠道路由 / 多渠道网关（DeepSeek 原路径不动）
+import { allModels, channelOf, findModel as findChannelModel, AUTO_MODEL_ID, channelSummaries } from './providers/registry.mjs';
+import { route as crossRoute } from './cross-router.mjs';
+import { quotaOverview, getProviders, accountsFor } from './providers/manager.mjs';
+import { handleMultiChat, handleImageGeneration } from './multi-gateway.mjs';
 
 const USAGE_FILE = path.join(STATE_DIR, 'usage.json');
 function readUsage() {
@@ -657,6 +662,7 @@ const server = http.createServer(async (req, res) => {
           queued: browser.pending,
           uptime: Math.round(process.uptime()),
           engine: 'http',
+          channels: ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark'],
           accounts: accountStore.listAccounts(),
         });
       }
@@ -689,8 +695,35 @@ const server = http.createServer(async (req, res) => {
           strategies: ROUTE_STRATEGIES,
           autoSwitch: cfg.autoSwitch === true,
         },
+        crossRouter: {
+          enabled: cfg.crossRouter !== false,
+          judge: cfg.routeJudge || 'rules',
+          judgeModel: cfg.routeJudgeModel || 'deepseek-v4-flash',
+          weights: cfg.channelWeights || {},
+          preferFreeQuota: cfg.preferFreeQuota !== false,
+        },
+        channels: channelSummaries(cfg),
         accounts,
       });
+    }
+    // 渠道 + 额度总览：面板「渠道」页签用。展示每个渠道模式、账号数、额度形态。
+    if (req.method === 'GET' && url.pathname === '/admin/channels') {
+      const cfg = loadConfig();
+      const overview = quotaOverview();
+      const channels = channelSummaries(cfg).map((c) => {
+        const accs = accountStore.listAccounts().filter((a) => (a.channel || 'deepseek') === c.id);
+        return {
+          ...c,
+          mode: overview.channels[c.id]?.mode || 'native',
+          accountCount: accs.length,
+          accounts: accs.map((a) => ({
+            id: a.id, label: a.label, status: a.status,
+            quotaTotal: a.quotaTotal || null, quotaUnit: a.quotaUnit || 'req',
+            cooldownUntil: a.cooldownUntil || null,
+          })),
+        };
+      });
+      return json(res, 200, { channels, note: overview.note });
     }
     if (req.method === 'GET' && url.pathname === '/admin/screenshot') {
       return json(res, 501, { error: { message: 'HTTP 引擎没有浏览器截图', type: 'not_implemented' } });
@@ -707,19 +740,72 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/v1/models') {
       return json(res, 200, {
         object: 'list',
-        data: MODELS.map((m) => ({
+        // 统一模型目录：DeepSeek V4 全族 + 豆包/千问/Kimi/元宝/星火 + 全渠道自动路由 + 旧别名。
+        // 保留 metadata 兼容旧客户端，同时新增 channel / capabilities。
+        data: allModels().map((m) => ({
           id: m.id,
           object: 'model',
-          created: 1700000000,
-          owned_by: 'deepseek-web-v4',
+          created: m.created || 1700000000,
+          owned_by: m.owned_by || 'multi-web',
           name: m.name,
-          // 让客户端能识别能力：思考 / 联网 / 视觉
-          metadata: { thinking: m.thinking, search: m.search, vision: m.vision },
+          metadata: {
+            thinking: (m.capabilities || []).includes('reasoning'),
+            search: (m.capabilities || []).includes('search'),
+            vision: (m.capabilities || []).includes('vision'),
+          },
+          channel: m.channel,
+          capabilities: m.capabilities,
+          contextWindow: m.contextWindow,
         })),
       });
     }
     if (req.method === 'POST' && (url.pathname === '/v1/chat/completions' || url.pathname === '/chat/completions')) {
-      return await handleChat(req, res);
+      // ---- 多渠道分流：显式新渠道模型 / 全渠道 auto 走 multi-gateway；DeepSeek 走原路径 ----
+      let bodyForRoute;
+      try { bodyForRoute = await parseBodyOnce(req); } catch { bodyForRoute = {}; }
+      const rawModel = String(bodyForRoute.model || '');
+      const explicitChannel = channelOf(rawModel);
+      const cfgR = loadConfig();
+      // 全渠道自动路由：默认模型 auto / deepseek-auto 且开启了 crossRouter
+      const isJudge = req.headers['x-dsw-judge'] === '1';
+      const wantsAuto = !isJudge && (rawModel === AUTO_MODEL_ID || rawModel === 'deepseek-auto' || !rawModel) && cfgR.crossRouter !== false;
+      if (wantsAuto) {
+        const decision = await crossRoute({
+          messages: bodyForRoute.messages || [],
+          tools: bodyForRoute.tools || [],
+          config: cfgR,
+          unusableChannels: unusableChannelsNow(cfgR),
+          judgeFn: cfgR.routeJudge === 'llm' ? makeJudgeFn(PORT) : null,
+        });
+        const targetModel = decision.model && decision.model !== 'auto' ? decision.model
+          : (decision.channel === 'deepseek' ? 'deepseek-v4-flash' : decision.channel + '/chat');
+        log('[cross-router] rule=' + decision.rule + ' engine=' + decision.engine + ' → ' + targetModel);
+        if (decision.channel === 'deepseek') {
+          // 路由回 DeepSeek：复用原 handleChat（把决策出的模型塞回 body）
+          bodyForRoute.model = targetModel;
+          return await handleChatWithBody(req, res, bodyForRoute);
+        }
+        return await handleMultiChat(req, res, { body: bodyForRoute, channel: decision.channel, model: targetModel, decision, log });
+      }
+      if (explicitChannel && explicitChannel !== 'deepseek') {
+        return await handleMultiChat(req, res, { body: bodyForRoute, channel: explicitChannel, model: rawModel.split('@')[0], decision: { engine: 'explicit', rule: 'explicit' }, log });
+      }
+      return await handleChatWithBody(req, res, bodyForRoute);
+    }
+    // 文生图：OpenAI 兼容 /v1/images/generations
+    if (req.method === 'POST' && (url.pathname === '/v1/images/generations' || url.pathname === '/images/generations')) {
+      let bodyForImg;
+      try { bodyForImg = await parseBodyOnce(req); } catch { bodyForImg = {}; }
+      const m = String(bodyForImg.model || 'auto');
+      let ch = channelOf(m);
+      if ((ch === 'auto' || ch === 'deepseek') && m === 'auto') {
+        // 生图意图：优先有 imageGen 能力的渠道
+        const cfgI = loadConfig();
+        const order = cfgI.imageChannelOrder || ['doubao', 'yuanbao', 'qwen', 'spark'];
+        ch = order.find((c) => cfgI.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0];
+      }
+      const targetModel = m.includes('/') ? m : (ch + '/image');
+      return await handleImageGeneration(req, res, { body: bodyForImg, channel: ch, model: targetModel, log });
     }
     // Anthropic Messages 兼容层：Claude Code 等客户端可直接把 Base URL 指到 /v1
     if (req.method === 'POST' && (url.pathname === '/v1/messages' || url.pathname === '/messages')) {
@@ -1657,15 +1743,66 @@ function withTimeout(promise, ms, tag) {
 }
 
 function readJson(req) {
+  // body 只从流里读一次；多渠道分流处已读过则复用缓存（req._bodyCache）
+  if (req._bodyCache !== undefined) return Promise.resolve(req._bodyCache);
   return new Promise((resolve, reject) => {
     let data = '';
     req.on('data', (c) => {
       data += c;
       if (data.length > 20 * 1024 * 1024) reject(new Error('body too large'));
     });
-    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
+    req.on('end', () => {
+      try { const obj = data ? JSON.parse(data) : {}; req._bodyCache = obj; resolve(obj); }
+      catch (e) { reject(e); }
+    });
     req.on('error', reject);
   });
+}
+
+/** 多渠道分流前读一次 body 并缓存，后续 handleChat/readJson 复用 */
+async function parseBodyOnce(req) {
+  if (req._bodyCache !== undefined) return req._bodyCache;
+  return await readJson(req);
+}
+
+/** 带已解析 body 调用原 handleChat（body 已缓存，handleChat 内 readJson 会命中缓存） */
+async function handleChatWithBody(req, res, body) {
+  req._bodyCache = body;
+  return await handleChat(req, res);
+}
+
+/**
+ * LLM 路由判断器：通过内部回环调用本网关的 /v1/chat/completions，
+ * 用配置的判断模型做分类。带 X-DSW-Judge 头避免二次触发跨渠道路由。
+ */
+function makeJudgeFn(port) {
+  return async ({ model, prompt }) => {
+    const resp = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DSW-Judge': '1', Authorization: 'Bearer dsh-deepseek-web-v4' },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], stream: false }),
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!resp.ok) throw new Error('judge HTTP ' + resp.status);
+    const data = await resp.json();
+    return data?.choices?.[0]?.message?.content || '';
+  };
+}
+
+/** 渠道当前是否可用（有未冷却账号且未整体禁用） */
+function usableChannel(channel) {
+  const cfg = loadConfig();
+  if (cfg.channelsEnabled?.[channel] === false) return false;
+  try { return accountsFor(channel).length > 0; } catch { return false; }
+}
+
+/** 当前不可用渠道集合（无账号/被禁用），供跨渠道路由避让 */
+function unusableChannelsNow(cfg) {
+  const set = new Set();
+  for (const ch of ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark']) {
+    if (cfg.channelsEnabled?.[ch] === false || !usableChannel(ch)) set.add(ch);
+  }
+  return set;
 }
 
 function json(res, status, obj) {

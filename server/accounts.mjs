@@ -74,6 +74,11 @@ export function publicAccount(a) {
     id: a.id,
     order: orderOf(a),
     label: a.label,
+    // 渠道（deepseek/doubao/qwen/kimi/yuanbao/spark）：面板按渠道分组展示账号与额度
+    channel: a.channel || 'deepseek',
+    // 是否配置了额度上限标注（用户可填，面板据此显示额度水位）
+    quotaTotal: a.quotaTotal || null,
+    quotaUnit: a.quotaUnit || 'req',
     // email 优先给完整地址；只有脱敏地址时也返回，但标记 emailMasked，界面提示用户补全
     email: fullEmailOf(a) || a.email || '',
     emailMasked: !fullEmailOf(a) && isMaskedEmail(a.email),
@@ -124,12 +129,22 @@ export function listAccounts() {
   });
 }
 
-export function addAccount({ token, label, cookie = '', email = '', userId = '', password = '', loginEmail = '' }) {
+/**
+ * 返回含 token/cookie/profile 的原始账号（仅供 provider 管理器内部调度使用）。
+ * 绝不要把它透出到面板/API。
+ */
+export function listAccountsRaw() {
+  return sortedByOrder(loadAccounts().accounts).map((a) => ({ ...a, channel: a.channel || 'deepseek' }));
+}
+
+export function addAccount({ token, label, cookie = '', email = '', userId = '', password = '', loginEmail = '', channel = 'deepseek', profile = {} }) {
   if (!token || typeof token !== 'string' || token.length < 20) throw new Error('token 无效');
   const doc = loadAccounts();
   const exists = doc.accounts.find((a) => a.token === token);
   if (exists) {
     if (cookie) exists.cookie = cookie;
+    if (channel && channel !== 'deepseek') exists.channel = channel;
+    if (profile && Object.keys(profile).length) exists.profile = { ...(exists.profile || {}), ...profile };
     if (email && !isMaskedEmail(email)) exists.emailFull = email;
     if (email && !exists.email) exists.email = email;
     if (userId) exists.userId = userId;
@@ -148,6 +163,8 @@ export function addAccount({ token, label, cookie = '', email = '', userId = '',
     id: crypto.createHash('sha1').update(token).digest('hex').slice(0, 10),
     label: (label || '').trim() || '账号' + (doc.accounts.length + 1),
     token,
+    channel: channel || 'deepseek',
+    profile: profile && typeof profile === 'object' ? profile : {},
     cookie: cookie || '',
     email: email || '',
     emailFull: email && !isMaskedEmail(email) ? email : '',
@@ -213,6 +230,16 @@ import { selectAccount, DEFAULT_STRATEGY } from './account-router.mjs';
 let rrCursor = 0;
 
 /**
+ * DeepSeek 引擎的账号选择只看 deepseek 渠道账号。
+ * 其他渠道（doubao/qwen/kimi/yuanbao/spark）的账号只由 provider manager 使用，
+ * 绝不能让 DeepSeek 引擎拿它们的 token 去调 chat.deepseek.com。
+ * 旧账号没有 channel 字段，视为 deepseek（向后兼容）。
+ */
+function isDeepSeekAccount(a) {
+  return !a.channel || a.channel === 'deepseek';
+}
+
+/**
  * 账号级智能路由：根据配置决定是否启用、用哪种策略选号。
  *  - 关闭时（accountRouter === false）回退到旧的 pickAccount 轮询行为，保证可回滚。
  *  - 开启时按 health/idle/least-fail 策略选最优可用号；会话归属作为强亲和约束。
@@ -224,7 +251,7 @@ export function routeAccount({ prefer = null, exclude = new Set(), sessionAccoun
   if (cfg.accountRouter === false) {
     return { account: pickAccount({ prefer, exclude }), reason: 'disabled-legacy-rr', strategy: 'round-robin' };
   }
-  const accounts = loadAccounts().accounts.map((a) => ({ ...a, ...publicAccount(a) }));
+  const accounts = loadAccounts().accounts.filter(isDeepSeekAccount).map((a) => ({ ...a, ...publicAccount(a) }));
   const decision = selectAccount({
     accounts,
     strategy: cfg.accountRouterStrategy || DEFAULT_STRATEGY,
@@ -258,6 +285,7 @@ export function pickAccount({ prefer = null, exclude = new Set() } = {}) {
   const now = Date.now();
   const usable = doc.accounts.filter(
     (a) =>
+      isDeepSeekAccount(a) &&
       !a.disabled &&
       !a.banned &&
       a.status !== 'authExpired' &&

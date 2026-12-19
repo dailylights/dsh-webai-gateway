@@ -31,12 +31,14 @@
             name: DeepSeek 自动路由(推荐)
             contextWindow: 131072
             maxTokens: 16384
-            input: [text]
+            input:
+              - text
           - id: deepseek-v4-flash
             name: DeepSeek V4-Flash(网页·极速)
             contextWindow: 131072
             maxTokens: 16384
-            input: [text]
+            input:
+              - text
           - id: deepseek-v4-pro
             name: DeepSeek V4-Pro(网页·专家)
             contextWindow: 131072
@@ -47,12 +49,14 @@
             name: DeepSeek V4-Flash(网页·联网)
             contextWindow: 131072
             maxTokens: 16384
-            input: [text]
+            input:
+              - text
           - id: deepseek-v4-pro-search
             name: DeepSeek V4-Pro(网页·联网+专家)
             contextWindow: 131072
             maxTokens: 16384
-            input: [text]
+            input:
+              - text
           - id: deepseek-v4-flash-vision-exp
             name: DeepSeek V4-Flash(网页·视觉)
             contextWindow: 131072
@@ -64,12 +68,159 @@
             name: DeepSeek V4-Flash(别名·快速)
             contextWindow: 131072
             maxTokens: 16384
-            input: [text]
+            input:
+              - text
           - id: deepseek-reasoner
             name: DeepSeek V4-Pro(别名·深度思考)
             contextWindow: 131072
             maxTokens: 16384
-            input: [text]
+            input:
+              - text
+          # ===== 多渠道（豆包/千问/Kimi/元宝/星火）+ 全渠道自动路由 =====
+          - id: auto
+            name: 全渠道自动路由(推荐)
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+              - image
+          - id: doubao/chat
+            name: 豆包 对话
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+              - image
+          - id: doubao/thinking
+            name: 豆包 思考
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: doubao/expert
+            name: 豆包 专家
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: doubao/seedream
+            name: 豆包 文生图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+          - id: qwen/plus
+            name: 千问 Plus
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: qwen/max
+            name: 千问 Max
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: qwen/omni
+            name: 千问 Omni(视觉)
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+              - image
+          - id: qwen/image
+            name: 千问 文生图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+          - id: kimi/k2
+            name: Kimi K2
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+          - id: kimi/k2.5
+            name: Kimi K2.5
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+          - id: kimi/k3
+            name: Kimi K3(Agent)
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+          - id: kimi/vision
+            name: Kimi 识图
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+              - image
+          - id: yuanbao/hy4
+            name: 元宝 Hunyuan-4
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: yuanbao/deepseek
+            name: 元宝 DeepSeek
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: yuanbao/search
+            name: 元宝 联网
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: yuanbao/vision
+            name: 元宝 识图
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+              - image
+          - id: yuanbao/t2i
+            name: 元宝 文生图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+          - id: spark/chat
+            name: 星火 对话
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: spark/x2
+            name: 星火 X2
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: spark/agent
+            name: 星火 智能体
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+          - id: spark/draw
+            name: 星火 AI 绘图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+          - id: spark/vision
+            name: 星火 图像解析
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
+              - image
 
 # 自动压缩阈值：与插件提示词预算对齐，先压缩、不撞网页版硬上限。
 - id: compaction-basic

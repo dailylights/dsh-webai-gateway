@@ -1,7 +1,7 @@
 {
   "name": "dsh-deepseek-web-v4",
-  "version": "1.0.0",
-  "description": "DeepSeek 网页版反代 DSH 插件（V4 增强版）：V4-Flash / V4-Pro / 联网 / 视觉，随引擎启动，OpenAI + Anthropic 双协议，工具调用，多模态，带管理面板",
+  "version": "3.0.0",
+  "description": "DSH 插件：6 大网页版（DeepSeek/豆包/千问/Kimi/元宝/星火）统一反代，OpenAI+Anthropic 双协议，跨渠道智能路由（判断模型可调）、双账号路由、文生图/识图、额度展示、AIMD 防封，随引擎启动，带管理面板",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -53,11 +53,15 @@
     "dsh",
     "dsh-plugin",
     "deepseek",
-    "deepseek-web",
-    "v4-flash",
-    "v4-pro",
+    "doubao",
+    "qwen",
+    "kimi",
+    "yuanbao",
+    "spark",
+    "web-proxy",
     "openai-compatible",
-    "anthropic"
+    "anthropic",
+    "auto-router"
   ],
   "license": "GPL-3.0-only",
   "author": "dsh-deepseek-web-v4 contributors",
