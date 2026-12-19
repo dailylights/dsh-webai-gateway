@@ -2,6 +2,13 @@
 
 完整版本历史。装哪个版本看 [Releases](https://github.com/irc/dsh-deepseek-web/releases)。
 
+### 未发布 · 开发者文档与维护体验
+
+- 新增面向后续开发者的文档：`CONTRIBUTING.md`（环境/代码地图/硬约束/常见改动步骤/编码与 PR 规范）、`docs/ARCHITECTURE.md`（进程、模块分层、请求链路、路由/防封状态机、状态文件、DSH 集成）、`docs/DEVELOPMENT.md`（本地引擎/DSH web 调试、环境变量、测试写法、历史踩坑）、`docs/ADDING-A-PROVIDER.md`（Provider 契约与新增渠道/模型 8 步及硬编码同步 grep 清单）、`docs/API.md`（全部协议/admin/面板接口、响应头、错误码）、`docs/CONFIGURATION.md`（全部配置键默认值与生效方式、环境变量）、`docs/README.md`（按角色/权威来源的文档索引）。
+- 新增协作基础设施：`.editorconfig`、`.nvmrc`、`.github/PULL_REQUEST_TEMPLATE.md`、`.github/ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml,config.yml}`。
+- 修复 `package.json` 中指向不存在文件的 `selftest` 脚本；scripts 改为 `test / verify / verify:full / check / prepublishOnly`；`files` 加入 `CONTRIBUTING.md`。
+- `test/verify.mjs` 增加开发者文档存在性、Issue/PR 模板、scripts 有效性、Markdown 本地链接有效性（18 个文档）与 README 开发者入口检查；全量 **234 通过 / 0 失败**。
+
 ### v4.1.0（dsh-deepseek-web-v4）
 **可分发、可部署、可移动、侧边栏常驻（不削弱 v4.0 防封等级）**
 

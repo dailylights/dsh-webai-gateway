@@ -90,6 +90,40 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
     clientSrc.includes('.dswx-tabs') && clientSrc.includes('.dswx-stats') && clientSrc.includes('.dswx-card') && !clientSrc.includes('crypto.randomUUID')
     ? ok('移动端响应式 CSS（页签横滚 / 卡片 / 2 列统计 / 44px 触控 / 无 randomUUID 依赖）')
     : no('移动端响应式检查失败');
+  // ---- 开发者文档 / 贡献流程 ----
+  const devDocs = ['CONTRIBUTING.md', 'docs/README.md', 'docs/ARCHITECTURE.md', 'docs/DEVELOPMENT.md', 'docs/ADDING-A-PROVIDER.md', 'docs/API.md', 'docs/CONFIGURATION.md'];
+  const missingDev = devDocs.filter((f) => !fs.existsSync(path.join(ROOT, f)) || fs.statSync(path.join(ROOT, f)).size < 800);
+  missingDev.length === 0 ? ok('开发者文档齐全（贡献/架构/开发/扩展渠道/API/配置/文档索引）') : no('开发者文档缺失或过短：' + missingDev.join(','));
+  ['.editorconfig', '.nvmrc', '.github/PULL_REQUEST_TEMPLATE.md', '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml', '.github/ISSUE_TEMPLATE/config.yml']
+    .every((f) => fs.existsSync(path.join(ROOT, f))) ? ok('编辑器配置 / Issue 模板 / PR 模板齐全') : no('缺少 .editorconfig / .nvmrc / Issue 或 PR 模板');
+  const pkgScripts = pkg.scripts || {};
+  const brokenScripts = Object.entries(pkgScripts).filter(([, cmd]) => {
+    const m = String(cmd).match(/node\s+(test\/[\w.-]+\.mjs)/);
+    return m && !fs.existsSync(path.join(ROOT, m[1]));
+  });
+  brokenScripts.length === 0 && pkgScripts.verify && pkgScripts['verify:full'] && pkgScripts.prepublishOnly
+    ? ok('package.json scripts 有效（无失效 selftest 引用，含 verify / verify:full / prepublishOnly）')
+    : no('package.json scripts 存在失效引用：' + brokenScripts.map(([k, v]) => k + '=' + v).join(';'));
+  {
+    const mdFiles = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)];
+    const brokenLinks = [];
+    for (const f of mdFiles) {
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      for (const m of src.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+        const raw = m[1].trim().split(/\s+/)[0].replace(/^<|>$/g, '');
+        if (!raw || /^(https?:|#|mailto:)/.test(raw)) continue;
+        const target = raw.split('#')[0];
+        if (!target) continue;
+        const full = path.resolve(path.dirname(path.join(ROOT, f)), target);
+        if (!fs.existsSync(full)) brokenLinks.push(f + ' -> ' + raw);
+      }
+    }
+    brokenLinks.length === 0 ? ok('Markdown 本地链接全部有效（' + mdFiles.length + ' 个文档）') : no('失效文档链接：' + brokenLinks.slice(0, 5).join('; '));
+  }
+  const readmeDev = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  readmeDev.includes('CONTRIBUTING.md') && readmeDev.includes('docs/ARCHITECTURE.md') && readmeDev.includes('docs/DEVELOPMENT.md') && readmeDev.includes('docs/ADDING-A-PROVIDER.md') && readmeDev.includes('docs/README.md')
+    ? ok('README 含开发者阅读顺序与文档索引入口')
+    : no('README 缺少开发者文档入口');
   // 文档 / 脚本 / CI / 资源
   const docsReq = ['docs/DEPLOYMENT.md', 'docs/MOBILE.md', 'docs/SIDEBAR.md', 'docs/ANTI-BAN.md', 'docs/COMPETITIVE-ANALYSIS.md', 'SECURITY.md'];
   docsReq.every((f) => fs.existsSync(path.join(ROOT, f))) ? ok('部署/移动端/侧边栏/防封/对比/安全文档齐全') : no('缺少文档：' + docsReq.filter((f) => !fs.existsSync(path.join(ROOT, f))).join(','));

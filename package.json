@@ -45,7 +45,8 @@
     "docs",
     "scripts",
     "assets",
-    "test"
+    "test",
+    "CONTRIBUTING.md"
   ],
   "bin": {
     "dsh-deepseek-web-v4": "bin/cli.mjs"
@@ -56,9 +57,10 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "selftest": "node test/selftest.mjs",
     "verify": "node test/verify.mjs",
-    "verify:full": "node test/verify.mjs --full"
+    "verify:full": "node test/verify.mjs --full",
+    "check": "node test/verify.mjs --full",
+    "prepublishOnly": "node test/verify.mjs"
   },
   "keywords": [
     "dsh",

@@ -1,0 +1,77 @@
+name: Bug report
+description: 报告安装、面板、网关、渠道或防封相关问题
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先看 README「出问题怎么办」与 docs/DEPLOYMENT.md 常见错误表。
+        **不要粘贴 token、cookie、密码、账号邮箱或请求正文**；日志请先脱敏。
+  - type: input
+    id: version
+    attributes:
+      label: 插件版本
+      description: package.json 的 version 或面板「总览」显示的版本
+      placeholder: "4.1.0"
+    validations:
+      required: true
+  - type: input
+    id: dsh
+    attributes:
+      label: DSH 版本
+      description: "`dsh --version` 输出"
+      placeholder: "0.3.0-rc.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: 运行环境
+      options:
+        - DSH Desktop (desktop profile)
+        - dsh web (web profile)
+        - dsh-go / 手机 WebView
+        - 独立启动 server/server.mjs
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题区域
+      options:
+        - 安装 / DSH 加载 / 侧边栏入口
+        - 面板 UI / 移动端布局
+        - 登录 / 账号池
+        - OpenAI Chat / Anthropic / Responses / 图片
+        - 路由 / 渠道（DeepSeek / 豆包 / 千问 / Kimi / 元宝 / 星火）
+        - 防封 / 限流 / 冷却
+        - 文档 / 脚本 / CI
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志 / 报错
+      description: 可附 `X-DSW-Request-Id`、面板「总览」最近流水摘要、`engine.log` 相关行（务必删掉凭据）
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 已搜索现有 Issue，未找到相同问题
+        - label: 未在公开内容中包含任何 token / cookie / 密码 / 账号隐私
+          required: true

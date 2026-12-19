@@ -1,0 +1,147 @@
+# 配置手册（CONFIGURATION）
+
+所有配置保存在状态目录的 `config.json`（`$DSH_HOME/storages/dsh-deepseek-web/config.json`，可用 `DSH_DEEPSEEK_WEB_STATE` 覆盖目录）。读取逻辑：`server/config.mjs#loadConfig()` 把文件值与 `DEFAULTS` 深合并；`saveConfig(patch)` 原子写入（0600）。引擎与 gate 各自读文件，所以改配置后**下一次读取即生效**（个别缓存项见备注）。
+
+修改方式：
+
+- 面板「模型·路由 / 防封 / 运行」页直接改（`POST /dsh-deepseek-web/config`，注意面板是整体合并写）；
+- 或编辑 `config.json`（改前先备份）；
+- 恢复默认：面板「运行 → 维护 → 重置设置」或 `POST /dsh-deepseek-web/config/reset`。
+
+> 表中「面板」指是否已有 UI 控件；带「重启生效」的项修改后需重启引擎/DSH。
+
+## 1. 核心与引擎
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `configVersion` | `2` | 配置迁移版本（内部使用，勿手改） |
+| `autoStart` | `true` | 首次调用/选中模型时自动拉起引擎；关闭后需面板手动「启动」 |
+| `idleStopMs` | `600000` | 引擎空闲多久自动退出（毫秒） |
+| `port` | `18081` | gate 端口；引擎默认 `port+1`。**重启生效**，也可用 `DEEPSEEK_BRIDGE_PORT`/`DEEPSEEK_ENGINE_PORT` 覆盖 |
+| `transport` | `'auto'` | 传输层：`auto`（browser→native→node）/`browser`/`native`/`node`。面板「运行」可改 |
+| `browserPath` | `''` | 自定义浏览器可执行文件路径（空=自动探测） |
+| `nativePython` | `''` | native 传输使用的 Python 路径（空=自动找 `python3`） |
+| `engineThreads` | `0` | 下载浏览器内核并发分片（0 自动，1 单流，2~16 强制） |
+| `maxConcurrency` | `4` | 全局并发上限 |
+| `perAccountConcurrency` | `1` | 单账号并发；**固定 1（不建议改）**，双窗口并发是最硬封号诱因 |
+| `requestMode` | `'raw'` | `raw` 原始提示词 / `safe` 保险（加使用规范、更保守的节奏） |
+| `promptStyle` | `'human'` | 提示词形态：`human` 人话对话（默认）/ `api` 旧整段 JSON |
+| `showToolNarration` | `false` | 工具调用轮是否显示模型前置说明文字 |
+| `sectionOrder` | 见源码 | 面板卡片排序（由面板拖拽写回） |
+
+## 2. 路由与模型
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `autoRouter` | `true` | DeepSeek 内容自动选模型（`deepseek-auto` 按内容选 flash/pro/search/vision）；独立开关 |
+| `smartUpgrade` | `false` | 显式选 flash 时是否允许按复杂度升级到 pro |
+| `crossRouter` | `true` | 跨渠道自动路由总开关（`auto` 入口） |
+| `routeJudge` | `'rules'` | 跨渠道判断引擎：`rules`（零成本规则）/ `llm`（用判断模型分类，失败回退规则） |
+| `routeJudgeModel` | `'deepseek-v4-flash'` | LLM 判断模式使用的模型（可调为任意已接入模型） |
+| `routeJudgeTemperature` | `0` | 判断模型温度 |
+| `channelsEnabled` | `{deepseek:true,doubao:true,qwen:true,kimi:true,yuanbao:true,spark:true}` | 各渠道启用开关；`false` 时渠道不参与路由、账号不调度 |
+| `channelWeights` | `{}` | 渠道人工权重（数字越大越优先，叠加到路由打分） |
+| `preferFreeQuota` | `true` | 路由时跳过无可用账号/全部冷却中的渠道 |
+| `imageChannelOrder` | `['doubao','yuanbao','qwen','spark']` | `auto` 生图按顺序选第一个可用渠道 |
+| `accountRouter` | `true` | 账号级自动路由开关（关闭回退简单轮询） |
+| `accountRouterStrategy` | `'idle-first'` | 选号策略：`idle-first` / `health-first` / `least-fail` / `round-robin` |
+| `routingPreset` | `'balanced'` | 调度预设：`balanced` / `anti_ban_first`（RPM 余量优先）/ `strict_interval`（最久未用优先） |
+| `accountRouterHeader` | `true` | 是否用响应头回显本次账号（`X-DSW-Account`） |
+| `modelAliases` | `{}` | 模型别名/重定向，例 `{"gpt-4o":"deepseek-v4-pro","claude-sonnet-4":"kimi/k2.5"}`；保留 `@账号` 后缀 |
+| `strictModel` | `false` | 严格模型模式：显式模型不可用/未知/渠道停用返回 503 `STRICT_MODEL`，不静默降级；响应头 `X-DSW-Strict-Model` |
+| `activeAccountId` | `''` | 面板「设为当前账号」；账号路由时优先（可用时） |
+| `defaultAccount` | `null` | 旧的默认账号指定（保留兼容） |
+
+## 3. 渠道上游 / Bridge
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `doubaoBridgeUrl` | `''` | 豆包 bridge 地址（自部署 doubao2api 的 `/v1`）；签名失效时优先用 bridge。**改后重启引擎生效** |
+| `yuanbaoBridgeUrl` | `''` | 元宝 bridge 地址（yuanbao-openai-api 的 `/v1`）。**改后重启引擎生效** |
+| `kimiBase` | `''` | Kimi 上游 base 覆盖（协议改版/测试 mock） |
+| `qwenBase` | `''` | 千问上游 base 覆盖（同时用于 token 续期地址） |
+| `sparkBase` | `''` | 星火上游 base 覆盖 |
+
+> provider 实例在 `providers/manager.mjs#getProviders` 中按配置懒加载并缓存，修改 base/bridge 后请重启引擎（面板「运行 → 停止/启动」或重启 DSH）。
+
+## 4. 防封引擎与自愈
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `antibanEngine` | `true` | 高级防封引擎总开关（关闭退回节奏层） |
+| `abMaxPerMinute` | `3` | 每账号分钟配额（分钟级最强约束；不建议调大） |
+| `abMaxPerHour` | `45` | 每账号小时配额 |
+| `abQuotaWaitMaxMs` | `25000` | 分/时配额打满时的最大有界等待（超过则本次直接失败，不硬闯） |
+| `abPerAccountRpm` | `20` | 账号级 RPM 上限（每分钟）；账号对象可用 `rpmLimit` 覆盖 |
+| `hardRateCooldownMs` | `1800000` | 硬限流冷却基数（30 分钟，连续命中放大≤3 倍） |
+| `adaptiveBudget` | `true` | AIMD 日预算开关 |
+| `adaptiveBudgetFloor` | `60` | AIMD 回撤下限（条/24h），避免一次误判锁死 |
+| `dailyMsgs` | `240` | 每账号 24h 上限（`maxPerDay`） |
+| `rateWindowMs` | `1800000` | 滚动窗口时长（30 分钟） |
+| `rateMaxInWindow` | `20` | 滚动窗口内最大请求数 |
+| `rateCooldownBaseMs` | `300000` | 429 冷却基数（5 分钟，连续翻倍封顶 30 分钟；40000 可复原旧 40s） |
+| `sendGapMs` | `2500` | 同账号随机间隔下限（毫秒） |
+| `sendGapMaxMs` | `4500` | 随机间隔上限 |
+| `humanRhythm` | `true` | 人类节律（按字数加打字时间、夜间拉长、走神停顿） |
+| `nightQuiet` | `true` | 夜间 01:00–07:00 配额 ×0.25 / 间隔放大 |
+| `warmup` | `true` | 新账号首次发消息前自然闲聊预热 |
+| `warmupMsgs` | `2` | 预热句数（≤4） |
+| `autoSwitch` | `false` | 失败自动换号（默认关：多号短时交替是强机器特征；面板高风险开关可开） |
+| `switchIntervalMin` | `0` | 定时换号间隔（分钟，0 关） |
+
+### 4.1 Token 续期 / 每日探活 / 心跳
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `refreshScheduler` | `true` | token 续期调度器开关 |
+| `refreshLeadMs` | `600000` | 过期前多久触发续期（10 分钟） |
+| `refreshCheckMs` | `60000` | 调度器检查间隔（毫秒，最小 5000；也可 `DSW_REFRESH_CHECK_MS` 覆盖） |
+| `streamHeartbeatMs` | `15000` | SSE 流式心跳间隔（毫秒；0 关闭）；移动网络建议保持开启 |
+| `dailyProbe` | `false` | 每日首请求探活（每天首次用某账号前 `probeToken`，失效跳过并摘除） |
+
+### 4.2 指纹审计（只审计不伪造）
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `fingerprintUA` | `''` | 期望的 UA（留空跳过该项审计） |
+| `fingerprintPlatform` | `''` | `navigator.platform`（如 `Win32`） |
+| `fingerprintSecChPlatform` | `''` | `Sec-CH-UA-Platform`（如 `Windows`） |
+| `fingerprintSecChUa` | `''` | `Sec-CH-UA`（如 `"Chromium";v="131", "Google Chrome";v="131"`） |
+| `fingerprintDeviceMemory` | `0` | `navigator.deviceMemory`（规范 ≤8；0=跳过） |
+| `fingerprintTimezone` | `''` | 时区（如 `Asia/Shanghai`） |
+| `fingerprintLanguage` | `''` | 语言（如 `zh-CN`） |
+
+## 5. 登录与账号
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `autoRelogin` | `true` | token 失效时用本地加密保存的邮箱密码自动重登 |
+| `loginRegion` | `'auto'` | 登录线路：`auto` / `cn`（国内登录页）/ `global`（英文登录页） |
+| `loginHost` | `''` | 登录页上游域名覆盖（默认 `chat.deepseek.com`） |
+| `embedLogin` | `true` | 设置页内嵌登录窗口（实验性，可回滚为系统浏览器） |
+| `saveLoginCredential` | `true` | 登录成功时本地加密保存邮箱+密码（供自动重填/重登） |
+| `probeIntervalMs` | `1800000` | 登录态主动探活间隔（30 分钟；0 关闭） |
+
+## 6. 环境变量（覆盖/调试）
+
+配置之外的运行时变量（多数在进程启动时读取）：
+
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `DSH_HOME` | `~/.dsh` | DSH 根目录；状态目录默认在其下 |
+| `DSH_DEEPSEEK_WEB_STATE` | `$DSH_HOME/storages/dsh-deepseek-web` | 状态目录覆盖（测试/多实例） |
+| `DEEPSEEK_BRIDGE_PORT` | `18081` | gate 端口（也是默认的 `port` 初始值） |
+| `DEEPSEEK_ENGINE_PORT` | gate+1 | 引擎端口覆盖 |
+| `DSH_DEEPSEEK_LOGIN_PORT` | `18090` | 登录辅助代理端口 |
+| `DSW_REFRESH_CHECK_MS` | `60000` | 续期调度检查间隔 |
+| `DSW_CONTEXT_WINDOW` | `131072` | 上下文窗口覆盖（usage 保护） |
+| `DSW_DEBUG_STREAM` / `DSW_DEBUG_RAW` / `DSW_DEBUG_JSON` / `DSW_DUMP_PROMPT` | 空 | 调试日志/落盘（见 DEVELOPMENT.md） |
+| `DSH_TZ` / `TZ` | 系统时区，纯 UTC 回退 `Asia/Shanghai` | 时区（夜间节律、日期键、请求头偏移） |
+| `NODE_ENV` | — | 未用于行为分支 |
+
+> 早期 `DS_*`（`DS_DAILY_MSGS`、`DS_HUMAN_RHYTHM`、`DS_NIGHT_QUIET`、`DS_WARMUP*`、`DS_EMBED_LOGIN`、`DS_SAVE_LOGIN_CREDENTIAL` 等）仅在首次初始化 `DEFAULTS` 时读取；已落盘到 `config.json` 的值优先，新部署请用配置文件/面板。
+
+## 7. 与代码/验证的联动
+
+- 新增/修改配置键：同步 `server/config.mjs#DEFAULTS`、`docs/CONFIGURATION.md`、`test/verify.mjs` 的 config 键清单（若有）、消费处（防封参数需同时映射到 `server/engine-http.mjs#abCfg` 与 `server/providers/manager.mjs#abConfig`）。
+- 配置与状态文件的关系、各状态文件写入方见 [ARCHITECTURE.md](ARCHITECTURE.md) §6；防封参数原理见 [ANTI-BAN.md](ANTI-BAN.md)。

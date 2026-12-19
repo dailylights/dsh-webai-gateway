@@ -1,0 +1,29 @@
+name: Feature request
+description: 新渠道、新协议、路由/防封/面板改进建议
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题
+      description: 当前哪里不方便或缺失？尽量描述使用场景而不是只说“加个功能”
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 可以引用 docs/ARCHITECTURE.md、docs/ADDING-A-PROVIDER.md 的扩展点
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案 / 同类项目参考
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: 约束确认（项目硬约束）
+      options:
+        - label: 方案不需要监听 0.0.0.0 / 不引入代理池 / 不伪造或随机化跨层指纹
+        - label: 新增机制可被 metrics / ledger / 面板观测
+        - label: 若涉及新渠道/模型，愿意同步 cordis.patch.yml 与 verify.mjs

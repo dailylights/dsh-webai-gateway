@@ -1,0 +1,198 @@
+# HTTP API 参考（API）
+
+面向客户端接入与维护者排障。所有监听均在本机回环：gate `127.0.0.1:18081`（`/v1/*` 代理到引擎、`/dsh-deepseek-web/*` 面板接口），引擎 `127.0.0.1:18082`（直接提供下列数据面与 admin 端点）。
+
+- Base URL（OpenAI/Anthropic/Responses 客户端）：`http://127.0.0.1:18081/v1`（或 DSH 设置页展示的地址）
+- 鉴权：本地网关**不校验密钥**；任意 `Authorization: Bearer <任意非空>` 即可（部分客户端要求非空）。不要暴露到公网。
+- 请求/响应均为 JSON（流式接口为 SSE）。编码 UTF-8。
+
+## 1. 通用请求头
+
+| 请求头 | 说明 |
+|---|---|
+| `Authorization` | 可选占位；内容不校验 |
+| `content-type: application/json` | 必须 |
+| `X-DSW-Request-Id` | 可选，≤64 字符；不传则网关生成 `req_<hex>`。会出现在响应头、metrics 最近流水与台账 |
+
+## 2. 通用响应头
+
+| 响应头 | 说明 |
+|---|---|
+| `X-DSW-Request-Id` | 本次请求链路 ID（贯穿 gate → 引擎 → provider → 台账 → metrics） |
+| `X-DSW-Strict-Model` | `true`/`false`（当前配置 `strictModel`） |
+| `X-DSW-Original-Model` | 客户端传入的原始模型（别名重写前） |
+| `X-DSV4-Routed-Channel` | 实际渠道：`deepseek`/`doubao`/`qwen`/`kimi`/`yuanbao`/`spark` |
+| `X-DSV4-Routed-Model` | 实际生效模型（别名/自动路由后的 id） |
+| `X-DSV4-Route-Engine` | 路由引擎：`rules`/`llm`/`explicit`/`cross` 等 |
+| `X-DSV4-Route-Rule` | 命中规则：`explicit`/`image`/`vision`/`search`/`complex`/`strict-reject` 等 |
+| `X-DSV4-Account` | 多渠道网关实际账号（id）；DeepSeek 路径见 `X-DSW-Account`（`accountRouterHeader` 开时） |
+| `Content-Type` | 流式：`text/event-stream; charset=utf-8`；普通：`application/json; charset=utf-8` |
+
+## 3. 数据面端点
+
+### 3.1 GET `/v1/models`
+
+返回统一模型目录（31 个模型/别名；含 `auto`）。字段：`id/object/name/owned_by/channel/capabilities[]/contextWindow/metadata{thinking,search,vision}`。
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "doubao/seedream", "object": "model", "name": "豆包 · 豆包 文生图(Seedream)",
+      "owned_by": "doubao-web", "channel": "doubao",
+      "capabilities": ["imageGen"], "contextWindow": 4096,
+      "metadata": { "thinking": false, "search": false, "vision": false }
+    }
+  ]
+}
+```
+
+### 3.2 POST `/v1/chat/completions`（亦 `/chat/completions`）
+
+OpenAI Chat Completions 兼容；支持流式/非流式、`messages`、`tools`（function calling）、`stream`、`search_enabled`。
+
+请求字段（本网关关心的）：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `model` | string | 省略默认 `deepseek-auto`；支持 `auto`、`deepseek-auto`、具体模型、别名 `modelAliases`、`模型@账号标签` |
+| `messages` | array | OpenAI messages；`content` 可为 string 或 parts（`text`/`image_url`） |
+| `tools` | array | OpenAI tools；DeepSeek 引擎完整支持 function calling（DSML/自然格式兜底） |
+| `stream` | boolean | 默认 `true`（与 OpenAI 默认 false 不同，注意） |
+| `search_enabled` | boolean | 覆盖联网开关（模型自带 `-search` 时始终开） |
+| `max_tokens` / `temperature` | number | 透传给 Responses/Anthropic 桥；聊天上游以 prompt 模式为主，非硬约束 |
+
+响应：
+
+- 非流式：标准 `chat.completion` 对象，`choices[0].message`（可能含 `reasoning_content`、`tool_calls`）、`usage{prompt_tokens,completion_tokens,total_tokens}`。
+- 流式：`data: {"id","object":"chat.completion.chunk","created","model","choices":[{"index":0,"delta":{...},"finish_reason":...}]}\n\n`，结束 `data: [DONE]\n\n`；末尾可能带一条 `choices:[]` 的 usage chunk。delta 可含 `content` / `reasoning_content` / `tool_calls`。
+- **SSE 心跳**：流式响应头发出后，若增量间隔超过 `streamHeartbeatMs`（默认 15000ms，0 关闭），服务器写入注释行 `: ping\n\n`（客户端应忽略非 `data:` 行）。
+
+示例：
+
+```bash
+curl -s http://127.0.0.1:18081/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"auto","stream":false,"messages":[{"role":"user","content":"你好"}]}'
+```
+
+### 3.3 POST `/v1/messages`（亦 `/messages`）— Anthropic Messages
+
+把 Anthropic 请求翻译成内部 chat completion 回环调用，再翻译回 Anthropic 响应/SSE。支持 `model`、`system`、`messages`、`max_tokens`、`stream`、`tools`。
+
+- 模型名：`claude-3-5-sonnet-*` 等会映射到 V4-Pro（见 `anthropic-bridge.mjs`）；也接受本插件模型 id。
+- 流式事件：`message_start`、`content_block_start`、`content_block_delta`（`text_delta` / `thinking_delta` / `input_json_delta`）、`content_block_stop`、`message_delta`、`message_stop`。
+- 非流式：`{type:'message', role:'assistant', content:[{type:'text', text}], usage:{input_tokens,output_tokens}}`。
+
+### 3.4 POST `/v1/responses`（亦 `/responses`）— OpenAI Responses API
+
+请求字段：
+
+| 字段 | 说明 |
+|---|---|
+| `model` | 默认 `auto`；或具体模型 |
+| `input` | 字符串，或 message/items 数组（`role`+`content`；content parts 支持 `input_text`/`text`、`input_image`、`image_url`）；支持 `function_call_output` / `function_call` |
+| `instructions` | system 指令（内部提升为最前 system 消息） |
+| `previous_response_id` | 取 `responses-map.json` 历史快照续聊（最多保留 100 条响应） |
+| `tools` | `{type:'function', name, description, parameters}`（自动转 chat tools） |
+| `stream` | `true` 时返回 SSE 事件流 |
+
+响应（非流式 / `response.completed.response`）：
+
+```json
+{
+  "id": "resp_xxxxxxxx",
+  "object": "response",
+  "created_at": 1760000000,
+  "status": "completed",
+  "model": "auto",
+  "output": [{ "id": "msg_xxx", "type": "message", "status": "completed", "role": "assistant",
+               "content": [{ "type": "output_text", "text": "你好", "annotations": [] }] }],
+  "output_text": "你好",
+  "usage": { "input_tokens": 11, "output_tokens": 7, "total_tokens": 18 },
+  "previous_response_id": null
+}
+```
+
+流式事件：`response.created`、`response.output_text.delta`（`delta`）、`response.output_text.done`、`response.completed`（或 `response.failed`），末尾 `data: [DONE]`。
+
+### 3.5 POST `/v1/images/generations`（亦 `/images/generations`）
+
+```json
+{ "model": "auto", "prompt": "画一只戴帽子的猫", "size": "1024x1024" }
+```
+
+`model` 为 `auto` 时按 `imageChannelOrder`（默认 doubao→yuanbao→qwen→spark）选第一个可用渠道；显式 `doubao/seedream` 等走对应渠道。响应标准 OpenAI images：`{created, data:[{url, revised_prompt}]}`。
+
+### 3.6 GET `/health`
+
+轻量：`{ok:true, busy, queued, uptime, engine:'http', channels:[...], accounts:[...]}`；`?deep=1` 额外返回 `loggedIn` 与浏览器 `detail`。
+
+## 4. 错误格式
+
+统一为：
+
+```json
+{ "error": { "message": "人类可读原因", "type": "invalid_request_error|server_error|model_unavailable|rate_limit", "code": "STRICT_MODEL|AB_QUOTA|..." } }
+```
+
+常见状态/码：
+
+| 状态 | code / 场景 | 说明 |
+|---|---|---|
+| 400 | 参数/未知渠道（非 strict） | 请求体不合法、未知模型（非 strict 时未必报错） |
+| 401 | 无可用账号 / 凭证失效 | 例：`kimi 无可用账号（请先在面板添加该渠道账号）`；DeepSeek 登录失效 |
+| 429 | `AB_QUOTA` / 限流 / 冷却 | 本地防封配额阻止或上游限流；面板/指标可查原因 |
+| 502 | 上游错误 / 内部调用失败 | 协议桥内部回环失败等 |
+| 503 | `STRICT_MODEL` | `strictModel=true` 且显式模型不可用/未知/渠道停用：不静默降级 |
+
+> 流式请求若在响应头已发出后出错：DeepSeek 路径写错误内容并结束；多渠道路径写一条 `content: "[错误] ..."` 的 chunk（`finish_reason:'error'`）后发 `[DONE]`，不挂起连接。
+
+## 5. 引擎 Admin 端点（默认 `http://127.0.0.1:18082`）
+
+| 方法 | 路径 | 返回摘要 |
+|---|---|---|
+| GET | `/admin/overview` | 总览：`meta`（version/gateway/engineOnline/port）、`summary`（渠道/账号/请求/成功率/延迟/Token/deviceCoverage/strictRejections/refresh/openCircuits）、`resource`（内存/CPU/PID/负载）、`metrics`（byChannel/byModel/byRule/byKind/latency/recent/riskSignals/refresh/strictModelRejections/circuitStates/deviceAudit）、`routing`（开关/预设/strictModel/ruleStats）、`channels[]`（就绪度/模型/流量）、`capabilityMatrix[]`（flags + protocols）、`modelCatalog[]`、`antiban`（冷却/疑似/指纹审计/设备审计/熔断三态）、`features`、`highlights` |
+| GET | `/admin/metrics` | 原始指标快照（同上 metrics + circuitStates/deviceAudit） |
+| POST | `/admin/metrics/reset` | `{ok:true}` 清空内存指标 |
+| GET | `/admin/routing` | 路由状态：`modelRouter/accountRouter/crossRouter/channels/accounts`（含 health/failures/cooldown/budget） |
+| GET | `/admin/channels` | 渠道 + 账号额度总览（`mode/accounts/quotaTotal/quotaUnit/cooldownUntil` 等；不含 token） |
+| GET | `/admin/antiban` | 防封状态：`enabled/defaults/accounts{s...}/fingerprintAudit/builtinAudit` |
+| POST | `/admin/antiban/reset` | body `{accountId?}`（缺省/空 = 全部重置） |
+| POST | `/admin/refresh-tokens` | 手动跑一次 token 续期 tick；返回 `{ok, skipped?, checked, refreshed, failed}` |
+| GET | `/admin/usage` | `usage.json` 内容（DeepSeek 用量累计） |
+| GET | `/admin/sessions` / POST `/admin/sessions/purge` | 浏览器登录会话列表 / 清理痕迹 |
+| GET | `/admin/state` | 浏览器引擎状态（browser 模式用；http 引擎返回轻量状态） |
+
+所有 admin 返回**不含 token/cookie/密码**。
+
+## 6. 面板后端端点（DSH 宿主前缀 `/dsh-deepseek-web`，同源）
+
+面板 `lib/client.js` 全部通过 `api('/xxx')` 请求；JSON `{ok, ...}` 或业务对象，失败 `{ok:false, message}` / HTTP 4xx-5xx。
+
+| 类别 | 端点（GET 除标注 POST 外） |
+|---|---|
+| 状态/总览 | `/state`、`/overview`（引擎在线取实时，休眠本地降级）、`POST /metrics/reset`、`/runtime`、`/ledger?hours=24`、`/diagnostics?verify=1` |
+| 路由/渠道 | `/routing`、`/channels`、`POST /channels/account/add`（`{channel,token,label,cookie?}`）、`POST /channels/account/update`（`{id,quotaTotal?,quotaUnit?,label?}`）、`/antiban`、`POST /antiban/reset` |
+| 账号/分组 | `/groups`、`POST /groups/create|rename|delete`、`POST /accounts/export|import|purge|check-all|bulk|reorder|duplicates/merge`、`/accounts/duplicates` |
+| 登录 | `POST /login/embed|browser|password|password/batch|email|verify|token|token/batch|mfa/send|mfa/verify|apple`、`/login/sessions`、`POST /login/restore|sessions/forget`、`/apple` |
+| 引擎/运行 | `POST /engine/start|stop`、`/browser/engine`、`POST /browser/engine/install|remove`、`POST /transport/probe|probe-native` |
+| 配置/维护 | `POST /config`（合并 patch 写 `config.json`）、`POST /config/reset`、`POST /usage/reset`、`POST /reset-trace`、`POST /factory-reset`、`/update/check`、`POST /update/install` |
+
+> `/config` 是整体合并写：面板发 `{...cfg, ...patch}`；外部脚本调用建议先 GET `/state` 取 `config` 再合并后 POST。
+
+## 7. 面板与外部客户端示例
+
+```bash
+# 查看路由/号池健康
+curl -s http://127.0.0.1:18081/dsh-deepseek-web/routing | head -c 400
+
+# 查看总览摘要
+curl -s http://127.0.0.1:18081/dsh-deepseek-web/overview | head -c 400
+
+# 手动触发一次 token 续期检查
+curl -s -X POST http://127.0.0.1:18081/dsh-deepseek-web/refresh-tokens
+```
+
+OpenAI SDK / Cursor / Cline 等把 Base URL 设为 `http://127.0.0.1:18081/v1`，API Key 填任意非空字符串即可。详见 [OVERVIEW.md](OVERVIEW.md) 的路由与客户端接入章节。

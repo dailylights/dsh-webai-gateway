@@ -155,16 +155,27 @@ curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/
 
 Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；模型名可用 `claude-3-5-sonnet-*` 自动映射 V4-Pro，或在面板配置 `modelAliases`。
 
-## 开发 / 发布 / 验证
+## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 114 项单测/协议/网关（207 项断言）
-node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查
-npm pack                      # 生成 dsh-deepseek-web-v4-4.1.0.tgz
+node test/verify.mjs          # 静态 + 119 项单测/协议/网关（234 项断言，无需安装依赖）
+node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
+npm pack                      # 生成 dsh-deepseek-web-v4-4.1.0.tgz（prepublishOnly 会再跑 verify）
 ```
 
+**新开发者阅读顺序**
+
+1. [CONTRIBUTING.md](CONTRIBUTING.md)：环境、代码地图、硬约束、常见改动步骤、编码/测试/PR 规范
+2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：进程模型、模块分层、请求链路、路由/防封状态机、状态文件、DSH 集成
+3. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)：本地起引擎、调试环境变量、真实 DSH web + 无头浏览器验证、测试写法、历史踩坑
+4. [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md)：Provider 契约、新增渠道/模型的 8 步与硬编码同步清单
+5. [docs/API.md](docs/API.md) · [docs/CONFIGURATION.md](docs/CONFIGURATION.md)：HTTP API/错误码/响应头 · 全部配置项与环境变量
+6. 完整文档索引：[docs/README.md](docs/README.md)
+
+**改动约束（摘要）**：只监听回环；不伪造/随机化跨层指纹、不内置代理池；不静默降级（`strictModel` 明确 503）；新机制必须可被 metrics/ledger/面板观测；状态只写 `$DSH_HOME/storages/dsh-deepseek-web/`。详见 CONTRIBUTING。
+
 - CI：`.github/workflows/test.yml`（push/PR 全量验证）；`.github/workflows/release.yml`（tag `v*`：校验版本/提交 → 测试 → pack+SHA256 → npm publish --provenance → GitHub Release）。**发版只走 CI，不本地手动 publish。**
-- 文档：[部署手册](docs/DEPLOYMENT.md) · [手机与 dsh-go](docs/MOBILE.md) · [侧边栏实现与验证](docs/SIDEBAR.md) · [防封机制与参数](docs/ANTI-BAN.md) · [功能与机制总览](docs/OVERVIEW.md) · [竞品对比](docs/COMPETITIVE-ANALYSIS.md)。
+- 问题反馈：Issue 模板（`.github/ISSUE_TEMPLATE/`）与 PR 模板（`.github/PULL_REQUEST_TEMPLATE.md`）；安全问题按 [SECURITY.md](SECURITY.md) 私下披露。
 
 ## 不做什么
 
