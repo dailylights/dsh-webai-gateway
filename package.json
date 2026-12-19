@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepseek-web-v4",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "DSH 插件：6 大网页版统一反代，OpenAI+Anthropic 双协议，跨渠道智能路由(判断模型可调)、双账号路由、文生图/识图、额度展示、高级防封引擎(三级配额/熔断/风控分级/指纹审计)、模型别名，随引擎启动，带管理面板",
   "type": "module",
   "main": "lib/index.js",

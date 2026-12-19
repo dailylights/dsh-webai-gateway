@@ -34,6 +34,15 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
   const images = [];
   let usage = null;
   let accountMeta = null;
+  try {
+    res._metric = Object.assign(res._metric || {}, {
+      channel,
+      model,
+      rule: decision?.rule || 'explicit',
+      engine: decision?.engine || 'explicit',
+      stream,
+    });
+  } catch {}
 
   // 非流式也回传路由可观测头（在 json() 写头之前设置）
   try {
@@ -75,6 +84,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
       switch (ev.type) {
         case 'meta':
           accountMeta = ev;
+          try { if (res._metric) res._metric.account = ev.accountLabel || ev.accountId || ''; } catch {}
           break;
         case 'delta':
           completed += ev.text || '';
@@ -93,6 +103,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
           break;
         case 'usage':
           usage = { prompt: ev.prompt, completion: ev.completion };
+          try { if (res._metric) { res._metric.promptTokens = ev.prompt || 0; res._metric.completionTokens = ev.completion || 0; } } catch {}
           break;
         case 'done':
           break;
@@ -103,6 +114,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
       }
     }
   } catch (e) {
+    try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
     log?.('[multi] ' + channel + ' 错误：' + String(e.message || e));
     if (!stream) return json(res, e?.status || 502, { error: errMsg(e) });
     if (!headersSent) {
@@ -137,6 +149,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
 export async function handleImageGeneration(req, res, { body, channel, model, log }) {
   const prompt = typeof body.prompt === 'string' ? body.prompt : (body.messages?.[0]?.content || '');
   if (!prompt) return json(res, 400, { error: { message: '缺少 prompt', type: 'invalid_request_error' } });
+  try { res._metric = Object.assign(res._metric || {}, { channel, model, rule: 'image', engine: 'explicit' }); } catch {}
   const rid = 'img-' + crypto.randomBytes(6).toString('hex');
   try {
     const urls = [];
@@ -147,6 +160,7 @@ export async function handleImageGeneration(req, res, { body, channel, model, lo
     if (!urls.length) throw new Error('未生成图片');
     return json(res, 200, { created: created(), data: urls });
   } catch (e) {
+    try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
     log?.('[image] ' + channel + ' 生图错误：' + String(e.message || e));
     return json(res, e?.status || 502, { error: errMsg(e) });
   }

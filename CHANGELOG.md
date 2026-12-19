@@ -2,6 +2,25 @@
 
 完整版本历史。装哪个版本看 [Releases](https://github.com/irerc/dsh-deepseek-web/releases)。
 
+### v3.2.0（dsh-deepseek-web-v4）
+**实时总览面板 + 请求指标 + 扩展对标（20+ 项目）**
+
+- **请求指标采集**（`server/metrics.mjs`，纯内存、固定上限）：
+  请求总数 / 成功 / 失败 / 成功率；分渠道、分模型、分路由规则、分请求类型统计；
+  延迟均值 / P50 / P95 / 最大值；Token 累计（prompt/completion）；
+  最近 40 条请求流水（时间、渠道、模型、规则、耗时、Token、账号标签、错误摘要，**不含正文与凭据**）；
+  进程资源（RSS / 堆 / CPU ms / Node / 平台 / PID / 负载）。
+- **总览聚合**（`server/overview.mjs`）：6 渠道就绪度与流量、渠道 × 6 能力矩阵、模型目录（31+ 模型与别名）、
+  路由配置与规则命中分布、防封摘要、4 组功能清单、4 项差异化亮点；引擎休眠时由 gate 本地降级生成（`engineOnline=false`）。
+- **新端点**：引擎 `/admin/overview`、`/admin/metrics`、`/admin/metrics/reset`；
+  gate `/dsh-deepseek-web/overview`（优先取引擎实时数据）、`/dsh-deepseek-web/metrics/reset`。
+  聊天/生图入口通过 `res.once('finish')` 自动记账，不侵入业务返回路径。
+- **面板「总览」页签**（默认首页）：核心指标卡、资源占用、渠道流量占比条、能力矩阵表、
+  路由规则命中、最近请求流水、模型目录芯片、能力清单、差异化亮点；支持「刷新」「重置统计」。
+  原有账号 / 登录 / 用量 / 模型·路由 / 防封 / 运行 页签保持不变。
+- **对标文档扩展**：`docs/COMPETITIVE-ANALYSIS.md` 重写为三层生态对比（网页版 free-api 系列、New API/One API/LiteLLM/Portkey 等网关中转站、GPT-Load/CLIProxyAPI/sub2api/OmniRoute/AxonHub 等凭据池），新增「面板可观测性对比」章节。
+- **验证**：新增 `test/overview.test.mjs`（5 项：指标聚合、trace 记账、响应头兜底、总览聚合、防封透传）；全量 `node test/verify.mjs --full` 通过。
+
 ### v3.1.0（dsh-deepseek-web-v4）
 **高级防封引擎（最高强度）+ 中转站功能补齐**（本轮最重要升级）
 

@@ -24,6 +24,12 @@ import { quotaOverview, getProviders, accountsFor } from './providers/manager.mj
 import { handleMultiChat, handleImageGeneration } from './multi-gateway.mjs';
 // 高级防封引擎：状态快照 / 指纹自洽审计 / 重置
 import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint, auditBuiltin as abAuditBuiltin, resetAntiban as abReset, AB_DEFAULTS as AB_DEF } from './anti-ban-engine.mjs';
+// 实时请求指标 + 总览聚合（管理面板「总览」页）
+import * as metrics from './metrics.mjs';
+import { buildOverview } from './overview.mjs';
+const PKG_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; }
+})();
 
 const USAGE_FILE = path.join(STATE_DIR, 'usage.json');
 function readUsage() {
@@ -674,6 +680,46 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/admin/state') {
       return json(res, 200, await browser.exclusive(() => browser.state()));
     }
+    // 总览：运行状态 + 请求指标 + 渠道能力矩阵 + 模型目录 + 功能清单（面板「总览」页）
+    if (req.method === 'GET' && url.pathname === '/admin/overview') {
+      const cfg = loadConfig();
+      const abSnaps = abAllSnapshots();
+      let abCooling = 0, abSuspected = 0;
+      for (const s of Object.values(abSnaps)) {
+        if (s && s.cooldownMs > 0) abCooling++;
+        if (s && s.suspectedBan) abSuspected++;
+      }
+      let fa = null;
+      try {
+        fa = abAuditFingerprint({
+          ua: cfg.fingerprintUA || '', platform: cfg.fingerprintPlatform || '',
+          secChUaPlatform: cfg.fingerprintSecChPlatform || '', secChUa: cfg.fingerprintSecChUa || '',
+          deviceMemory: cfg.fingerprintDeviceMemory || 0, timezone: cfg.fingerprintTimezone || '',
+          language: cfg.fingerprintLanguage || '',
+        });
+      } catch {}
+      return json(res, 200, buildOverview({
+        cfg,
+        accounts: accountStore.listAccounts(),
+        metrics: metrics.snapshot(),
+        antiban: {
+          enabled: cfg.antibanEngine !== false,
+          cooling: abCooling,
+          suspected: abSuspected,
+          fingerprintOk: fa ? !!fa.ok : true,
+          issues: (fa && fa.issues) || [],
+        },
+        extra: { version: PKG_VERSION, gateway: 'engine', engineOnline: true, port: PORT },
+      }));
+    }
+    // 实时请求指标（原始快照，供查询/自检）
+    if (req.method === 'GET' && url.pathname === '/admin/metrics') {
+      return json(res, 200, metrics.snapshot());
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/metrics/reset') {
+      metrics.reset();
+      return json(res, 200, { ok: true });
+    }
     // 账号级智能路由状态：策略、每个账号的健康分 / 可用状态 / 自适应预算水位。
     // 只回摘要，不回 token / cookie / 密码。面板「模型与路由」卡片用它展示号池健康。
     if (req.method === 'GET' && url.pathname === '/admin/routing') {
@@ -786,6 +832,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
     if (req.method === 'POST' && (url.pathname === '/v1/chat/completions' || url.pathname === '/chat/completions')) {
+      metrics.trace(req, res, 'chat');
       // ---- 多渠道分流：显式新渠道模型 / 全渠道 auto 走 multi-gateway；DeepSeek 走原路径 ----
       let bodyForRoute;
       try { bodyForRoute = await parseBodyOnce(req); } catch { bodyForRoute = {}; }
@@ -829,6 +876,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 文生图：OpenAI 兼容 /v1/images/generations
     if (req.method === 'POST' && (url.pathname === '/v1/images/generations' || url.pathname === '/images/generations')) {
+      metrics.trace(req, res, 'image');
       let bodyForImg;
       try { bodyForImg = await parseBodyOnce(req); } catch { bodyForImg = {}; }
       const m = String(bodyForImg.model || 'auto');
@@ -883,6 +931,14 @@ async function handleChat(req, res) {
     }
   }
   const model = modelFor(modelId);
+  try {
+    res._metric = Object.assign(res._metric || {}, {
+      channel: 'deepseek',
+      model: modelId,
+      rule: routeInfo?.rule || 'explicit',
+      engine: routeInfo?.judge ? 'llm' : 'rules',
+    });
+  } catch {}
   // 联网搜索：模型自带 search 语义，客户端也可用 search_enabled 覆盖
   const searchEnabled = model.search || body.search_enabled === true;
   // 多模态：提取 user 消息里的图片并上传到网页版，拿 file_id 供对话引用。
@@ -894,6 +950,7 @@ async function handleChat(req, res) {
     catch (e) { log('[vision] prepareImages 失败，降级纯文本：' + String(e.message || e)); }
   }
   const stream = body.stream !== false;
+  try { if (res._metric) res._metric.stream = stream; } catch {}
   // 工具 schema 表：参数校验与 DSML 解析都要用，提前建好
   const toolSchemas = new Map();
   for (const t of tools) {
@@ -1311,6 +1368,7 @@ async function handleChat(req, res) {
         log('[chat] upstream error: ' + JSON.stringify(upstreamError));
         const rate = /频繁|rate limit/i.test(upstreamError.message) || upstreamError.finish === 'rate_limit_reached';
         noteChat(false, rate ? 'RATE_LIMIT' : 'UPSTREAM');
+        try { if (res._metric) { res._metric.error = 'upstream: ' + upstreamError.message; res._metric.ok = false; } } catch {}
         if (!headersSent) {
           json(res, rate ? 429 : 502, {
             error: { message: '网页版返回错误：' + upstreamError.message, type: rate ? 'rate_limit' : 'upstream_error' },
@@ -1334,6 +1392,7 @@ async function handleChat(req, res) {
     }
 
 
+    try { if (res._metric) res._metric.account = (out && out.accountId) || prev?.accountId || accountLabel || ''; } catch {}
     const replyDigest = crypto.createHash('sha1').update(normText(textOut)).digest('hex');
     const recent = [replyDigest, ...(Array.isArray(prev?.recentReplies) ? prev.recentReplies : prev?.replyDigest ? [prev.replyDigest] : [])];
     const next = {
@@ -1349,6 +1408,7 @@ async function handleChat(req, res) {
     if (next.sessionId) { chatMap[convKey] = next; saveChatMap(); }
     log('[chat] done in ' + (Date.now() - t0) + 'ms chars=' + textOut.length + ' reasoning=' + reasoningOut.length + ' calls=' + calls.length + ' msgId=' + next.parentId);
   } catch (e) {
+    try { if (res._metric) { res._metric.error = String(e && e.message ? e.message : e).slice(0, 160); res._metric.ok = false; } } catch {}
     log('[chat] error: ' + (e.message || e));
     const msg = String(e && e.message ? e.message : e);
     noteChat(
@@ -1397,6 +1457,7 @@ async function handleChat(req, res) {
     contentToText,
   });
   const { promptTokens, completionTokens, cachedTokens } = usage;
+  try { if (res._metric) { res._metric.promptTokens = promptTokens; res._metric.completionTokens = completionTokens; } } catch {}
   if (chatMap[convKey]) { chatMap[convKey].promptTokens = promptTokens; saveChatMap(); }
   const usagePayload = usage.usagePayload;
   log(
