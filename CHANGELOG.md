@@ -1,6 +1,6 @@
 # 更新日志
 
-完整版本历史。装哪个版本看 [Releases](https://github.com/dsh-webai-gateway/dsh-webai-gateway/releases)。
+完整版本历史。装哪个版本看 [Releases](https://github.com/dailylights/dsh-webai-gateway/releases)。
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
@@ -14,7 +14,7 @@
 - **数据迁移**：首次启动若新状态目录为空，会自动从旧目录 `storages/dsh-deepseek-web`（或包内 `state/`）复制全部数据（账号、配置、台账、设备身份、AIMD、防封状态、chat/responses 映射等），不覆盖新目录已有内容；旧目录保留不删除。
 - **显示名与文案**：设置页分区「网页版 AI 网关」；侧边栏左栏图标与整页面板标题「网页版 AI 网关」（侧栏短标签 `AI 网关`，英文 `WebAI Gateway` / `WebAI`）；关于卡片、安装脚本提示、README/文档/截图同步；DeepSeek 渠道显示名改为「DeepSeek 网页版」。
 - **刻意保持不变（兼容）**：对外协议路径与 31 个模型 id、响应头 `X-DSV4-*` 与 `X-DSW-*`、面板 `PANEL_ID`/locale 命名空间与 CSS 类 `dswx-*`、DeepSeek 上游请求体模型名 `deepseek-web`、`/v1` 端口默认值（18081/18082）。
-- **仓库与更新**：`repository`、面板「关于」链接、更新检查与一键安装地址统一指向新仓库占位 `github.com/dsh-webai-gateway/dsh-webai-gateway`（如实际仓库路径不同，改 `package.json`、`lib/index.js#fetchLatestRelease`、`lib/client.js#REPO_URL`）。
+- **仓库与更新**：`repository`、面板「关于」链接、更新检查与一键安装地址统一指向真实仓库 `github.com/dailylights/dsh-webai-gateway`。
 - **测试**：新增 `test/rename-migration.test.mjs`（4 项），覆盖旧状态目录自动迁移、新目录非空不覆盖、旧环境变量回退与 provider/包名静态断言；全量 `node test/verify.mjs --full` **238 通过 / 0 失败**（123 项测试）。
 
 ### 未发布 · 开发者文档与维护体验

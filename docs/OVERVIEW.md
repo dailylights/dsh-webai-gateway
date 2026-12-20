@@ -21,7 +21,7 @@
 - **自动迁移**：`server/config.mjs#ensureStateDir` 在新状态目录为空时，按「旧默认目录 → 包内 `state/`」顺序复制数据（账号/配置/台账/设备/AIMD/防封/映射），不覆盖新目录已有内容，旧目录保留。
 - **兼容回退**：旧环境变量在新变量未设置时继续生效；`lib/index.js` 的 `llm/stream` 预热同时识别新 provider id 与旧 `deepseek-web*`。
 - **刻意不改**：`/v1/*` 路径与 31 个模型 id、响应头 `X-DSV4-*`/`X-DSW-*`、`PANEL_ID='dsw-v4-panel'`、locale 命名空间 `dswV4`、CSS 类 `dswx-*`、DeepSeek 上游请求体 `model: 'deepseek-web'`。
-- **仓库占位**：统一使用 `github.com/dsh-webai-gateway/dsh-webai-gateway`；实际地址不同则改 `package.json#repository`、`lib/index.js#fetchLatestRelease`、`lib/client.js#REPO_URL`。
+- **仓库地址**：统一使用 `github.com/dailylights/dsh-webai-gateway`（owner `dailylights`）；相关引用集中在 `package.json#repository`、`lib/index.js#fetchLatestRelease`、`lib/client.js#REPO_URL`、Issue 模板与工作流。
 
 ## v4.1 升级要点（分发 / 部署 / 移动端 / 侧边栏）
 

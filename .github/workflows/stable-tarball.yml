@@ -2,7 +2,7 @@ name: stable tarball
 
 # 每次发版都额外挂一份「名字不带版本号」的安装包，
 # 这样外部列表（如 awesome-dsh-plugin）用
-#   https://github.com/dsh-webai-gateway/dsh-webai-gateway/releases/latest/download/dsh-webai-gateway.tgz
+#   https://github.com/dailylights/dsh-webai-gateway/releases/latest/download/dsh-webai-gateway.tgz
 # 永远指向最新的包，不会在下次发版后 404。
 on:
   release:
