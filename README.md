@@ -3,6 +3,8 @@
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
 >
 > **v4.2 项目更名**：原 `dsh-deepseek-web-v4` → `dsh-webai-gateway`，面板显示名改为「网页版 AI 网关」；首次启动会自动把旧状态目录 `~/.dsh/storages/dsh-deepseek-web` 迁移到 `~/.dsh/storages/dsh-webai-gateway`，旧环境变量仍兼容（见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#从-v41-旧包名升级)）。
+>
+> 主仓库：<https://gitee.com/daylights/dsh-webai-gateway>
 
 ![总览页](assets/overview.png)
 
@@ -50,10 +52,12 @@ dsh plugin --profile web add dsh-webai-gateway
 dsh --profile web
 ```
 
-### 路径 C · 从 GitHub / 本地包安装
+### 路径 C · 从 Gitee / 本地包安装
 
 ```bash
-dsh plugin --profile web add github:<user>/dsh-webai-gateway       # GitHub 直装
+# 主仓库：https://gitee.com/daylights/dsh-webai-gateway
+git clone https://gitee.com/daylights/dsh-webai-gateway.git
+dsh plugin --profile web add ./dsh-webai-gateway
 # 或：dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway.tgz
 ```
 

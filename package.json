@@ -81,7 +81,7 @@
   "author": "dsh-webai-gateway contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dailylights/dsh-webai-gateway.git"
+    "url": "https://gitee.com/daylights/dsh-webai-gateway.git"
   },
   "publishConfig": {
     "access": "public"
