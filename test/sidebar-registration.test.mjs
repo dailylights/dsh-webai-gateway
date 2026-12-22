@@ -114,7 +114,7 @@ test('apply() 在缺少 layout/sidebar 槽的旧宿主下不会抛错（降级�
 });
 
 test('package.json v4.2 发布字段完整（files 含 cordis.patch.yml / 客户端注入 / engines）', () => {
-  assert.equal(pkg.version, '4.4.1');
+  assert.equal(pkg.version, '4.5.0');
   assert.equal(pkg.main, 'index.js');
   assert.ok(pkg.files.includes('cordis.patch.yml'));
   assert.ok(pkg.files.includes('index.js'));

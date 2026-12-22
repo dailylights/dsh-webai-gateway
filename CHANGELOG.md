@@ -4,6 +4,13 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.5.0 · 移除 GPL 衍生代码，全仓库统一 MITNC-1.0
+
+- **移除 GPL 衍生目录**：删除 `vendor/keb/`（`tool-parser.mjs`、`anthropic.mjs`、`models.mjs`、`vision.mjs`、`LICENSE`）。这些文件来自 GPL-3.0 的 `ds-free-api` 与 `dsh-web-proxy`，与 MITNC-1.0 不兼容；此前 `THIRD-PARTY-NOTICES.md` 将 `dsh-web-proxy` 误标为 MIT，现一并更正。
+- **净室重写**：新增 `server/tool-call-parser.mjs`（工具调用标记解析：JSON 数组/单对象/XML invoke、DSML 归一、代码块防误判、JSON 容错修复、stripMarkers）与 `server/anthropic-protocol.mjs`（Anthropic Messages 协议翻译、非流式 message 构造、SSE 事件流），均依据公开协议与行为契约独立实现，不复制上游源码；`server/anthropic-bridge.mjs` 与测试改为引用新模块。
+- **行为兼容与修正**：对旧实现做了差异基线比对（46 组固定语料 + 16 万轮随机差分，输出全部一致）；唯一有意修正是旧实现在单个 `<invoke>` 含多个 `<parameter>` 时会漏掉间隔参数，新实现完整保留全部参数（重复参数名以最后一个为准）。
+- **文档与测试**：重写 `THIRD-PARTY-NOTICES.md`（组件清单、净室重写记录、更正许可标注）；同步 `AGENTS.md`、`CONTRIBUTING.md`、README / README.en、`docs/ANTI-BAN-RESEARCH.md`；新增 `test/tool-parser.test.mjs`（13 项）与 `test/anthropic-protocol.test.mjs`（8 项），`node test/verify.mjs` 为 **338 通过 / 0 失败**（185 项单测）。
+
 ### v4.4.1 · 许可证改为 MIT + NO CLAUDE（MITNC-1.0）
 
 - **许可证变更**：`LICENSE` 由 GPL-3.0 替换为 **MIT + NO CLAUDE License（MITNC-1.0）**，版权行改为 `Copyright (c) 2026 dailylights`。对所有人保留 MIT 式免费使用、修改、分发与商用授权，唯独将 Anthropic, PBC 及其关联方、代表其行事的员工/外包，以及 Claude、Claude Code、ClaudeBot 等产品、爬虫与内部研究模型排除在授权之外，并明确保留文本与数据挖掘权（含欧盟 DSM 指令第 4(3) 条 opt-out）。该协议属 source-available（源码可用），因含特定主体限制而不符合 OSI 开源定义。

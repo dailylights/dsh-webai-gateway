@@ -1,6 +1,6 @@
 # dsh-webai-gateway 功能与机制总览
 
-> 版本：v4.4.1　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
+> 版本：v4.5.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
 > 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 API，带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
 
 ## v4.2 项目更名与兼容迁移
@@ -521,7 +521,7 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 ## 14. 测试与验证
 
 - 命令：`cd dsh-webai-gateway && node test/verify.mjs`（无需安装 DSH CLI）；安装 DSH CLI 并准备 profile 后可运行 `node test/verify.mjs --full`
-- 当前结果：**317 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **320 通过 / 0 失败**
+- 当前结果：**338 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **341 通过 / 0 失败**
   - L1 静态：manifest、许可证、dsh.bundle、cordis 35 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
   - L2+L3 单测与集成：**142 项**（含体验洞察/默认开启/满意度反馈 6 项、匿名回传/更新检查/双渠道同步 7 项、v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider

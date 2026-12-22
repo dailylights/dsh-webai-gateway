@@ -2,17 +2,17 @@
 
 本插件 `dsh-webai-gateway` 以 **MIT + NO CLAUDE License（MITNC-1.0）** 发布（见 [LICENSE](LICENSE)）：对所有人保留 MIT 式宽松授权，唯独排除 Anthropic, PBC 及其关联方与 Claude 系列产品/爬虫/研究模型。
 
-> **注意**：仓库中 `vendor/keb/tool-parser.mjs` 是从 GPL-3.0 项目 1:1 移植的衍生文件，其原始 GPL-3.0 声明继续有效；在移除或重写该文件前，这部分代码不适用 MITNC-1.0，分发时需继续履行其 GPL-3.0 义务。
+> **v4.5.0 许可清理**：此前 `vendor/keb/` 下的 4 个文件（`tool-parser.mjs`、`anthropic.mjs`、`models.mjs`、`vision.mjs`）来自 GPL-3.0 项目，与 MITNC-1.0 不兼容，已全部删除；其中被使用的两项能力已由本项目**净室重写**为 `server/tool-call-parser.mjs` 与 `server/anthropic-protocol.mjs`。当前仓库不再包含 GPL 衍生代码。
 
 ## 组件清单
 
 | 组件 | 来源 | 许可证 | 在本项目中的用途 |
 |---|---|---|---|
 | dsh-deepseek-web | https://github.com/irerc/dsh-deepseek-web | MIT | 主干：引擎、PoW、传输层、防风控、账号池、设置面板骨架 |
-| dsh-web-proxy | https://github.com/keb-ght/dsh-web-proxy | MIT（其 tool-parser.mjs 为 GPL-3.0） | `vendor/keb/anthropic.mjs`（Anthropic 协议层）、`vendor/keb/vision.mjs`（参考）、`vendor/keb/models.mjs`（参考）、`vendor/keb/tool-parser.mjs` |
-| ds-free-api | https://github.com/NIyueeE/ds-free-api | GPL-3.0 | `vendor/keb/tool-parser.mjs` 的原始来源（工具调用解析，1:1 移植为 JS） |
 
-### v3.0 新增的多渠道组件/参考
+> 注：`dsh-deepseek-web` 为 MIT 许可，允许在保留版权与许可声明的前提下再分发与演绎。
+
+### 多渠道组件 / 参考实现
 
 | 组件 | 来源 | 许可证 | 用途 |
 |---|---|---|---|
@@ -23,15 +23,19 @@
 
 > 说明：多渠道协议适配器（`server/providers/*.mjs`、`server/cross-router.mjs`）均为本项目独立编写，
 > 仅参考上述开源项目公开的协议文档与实测端点，未复制其源码。QIMEI 签名模块为原样搬迁的第三方组件，
-> 其许可与版权归上游所有；使用时请遵守相应上游条款。
+> 其许可与版权归上游所有（上游仓库未声明标准许可证）；使用时请遵守相应上游条款，后续版本会评估替换为独立实现。
 
-## 上游衍生文件义务履行（GPL-3.0）
+## 净室重写记录（v4.5.0）
 
-- 本项目完整源码（含上述衍生文件）随分发一并提供。
-- 保留了原始版权与许可证声明（`vendor/keb/LICENSE`）。
-- 衍生文件头部保留了来源与许可证说明。
-- 修改处已在文件注释中标注。
+| 已移除文件 | 原来源 / 许可 | 替代实现 | 依据 |
+|---|---|---|---|
+| `vendor/keb/tool-parser.mjs` | ds-free-api（GPL-3.0）`tool_parser.rs` → dsh-web-proxy（GPL-3.0） | `server/tool-call-parser.mjs` | 模型公开的工具调用标记格式与既有行为契约 |
+| `vendor/keb/anthropic.mjs` | dsh-web-proxy（GPL-3.0）`dsp/anthropic.mjs` | `server/anthropic-protocol.mjs` | Anthropic Messages API 公开规范（2023-06-01） |
+| `vendor/keb/models.mjs`、`vision.mjs` | dsh-web-proxy（GPL-3.0），未被引用 | 无（直接删除） | — |
+| `vendor/keb/LICENSE` | GPL-3.0 文本 | 无（直接删除） | — |
+
+重写原则：只依据公开协议与行为契约（输入/输出样例），不复制上游源码、注释与内部结构；新模块头部均已标注独立实现来源。行为差异仅有一处有意修正：旧实现在单个 `<invoke>` 含多个 `<parameter>` 时会漏掉间隔参数，新实现完整保留全部参数（重复参数名以最后一个为准）。
 
 ## MIT 组件声明
 
-MIT 许可的 `dsh-deepseek-web`（Copyright (c) 2026 irerc）与 `dsh-web-proxy`（Copyright (c) keb-ght）的原始许可文本随其代码保留。MIT 许可允许在保留版权声明的前提下并入 GPL 作品并以 GPL 发布，符合双方条款。
+MIT 许可的 `dsh-deepseek-web`（Copyright (c) 2026 irerc）的原始许可文本随其代码保留，MIT 条款允许在保留版权声明的前提下再分发。

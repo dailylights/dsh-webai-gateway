@@ -8,7 +8,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
 - 备用仓库（双渠道同步）：<https://gitee.com/dailylights/dsh-webai-gateway>
-- 版本：v4.4.1 · 许可：MITNC-1.0（MIT + NO CLAUDE） · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
+- 版本：v4.5.0 · 许可：MITNC-1.0（MIT + NO CLAUDE） · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
 
 ## 目录地图
 
@@ -29,7 +29,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 | `server/telemetry.mjs` / `server/update-check.mjs` | 匿名错误日志定时回传（默认开启/脱敏/去重/回传/诊断包）/ 检查更新（GitHub 主、Gitee 备） |
 | `scripts/sync-remotes.sh` | GitHub 主仓库 + Gitee 备用仓库双渠道同步与 SHA 一致性校验 |
 | `server/insights.mjs` | 使用体验洞察（默认开启：脱敏聚合/健康度/自动建议/满意度反馈/体验报告） |
-| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（164 项单测，317 项断言） |
+| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（185 项单测，338 项断言） |
 | `docs/` | 用户与维护者文档（见 `docs/README.md` 权威来源表） |
 
 ## 硬约束（改动前必读）
@@ -41,7 +41,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 5. **不静默降级**：显式模型不可用时 `strictModel=true` 必须返回 `503 code=STRICT_MODEL`；空流按软限流处理，不伪装成功。
 6. **可观测**：新机制必须能在 `metrics` / `ledger` / `overview` / 面板中查到；指标与日志不得包含 token、cookie 或请求正文。
 7. **单账号并发固定 1**：不提供调大入口。
-8. **许可一致**：项目采用 MITNC-1.0（MIT + NO CLAUDE License，source-available），对所有人 MIT 式授权但排除 Anthropic 及其关联方/Claude 系列；不得改回 GPL/Apache，也不得移除 LICENSE 中的 Section 2 排除条款。上游 GPL 衍生文件（`vendor/keb/tool-parser.mjs`）保留其原始 GPL-3.0 声明。
+8. **许可一致**：项目采用 MITNC-1.0（MIT + NO CLAUDE License，source-available），对所有人 MIT 式授权但排除 Anthropic 及其关联方/Claude 系列；不得改回 GPL/Apache，也不得移除 LICENSE 中的 Section 2 排除条款。旧 GPL 衍生目录 `vendor/keb/` 已删除，协议层与工具解析为 `server/anthropic-protocol.mjs`、`server/tool-call-parser.mjs` 的净室实现，不得重新引入 GPL/Apache 源码。
 9. **双渠道同步（强制）**：GitHub 是主仓库（`origin`），Gitee 是备用仓库（`gitee`）。**每一项更改（提交、标签、发版）都必须同时同步到两个渠道**，禁止只推一边。提交后运行 `bash scripts/sync-remotes.sh`（或 `npm run sync`，需 `GITHUB_TOKEN` / `GITEE_TOKEN` 环境变量），脚本会推 `origin main` 与 `gitee main`/`gitee master` + 全部标签并逐项校验 SHA 一致。Gitee 历史默认分支为 `master`，始终与 `main` 保持同一提交。
 
 ## 常用命令

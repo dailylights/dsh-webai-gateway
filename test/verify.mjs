@@ -243,7 +243,7 @@ const abSrc = fs.readFileSync(path.join(ROOT, 'server', 'anti-ban-engine.mjs'), 
 fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-standalone.cjs')) && fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-modules.json.gz'))
   ? ok('元宝 QIMEI 签名模块齐全') : no('元宝 QIMEI 模块缺失');
 // 所有 JS 语法
-for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/telemetry.mjs', 'server/insights.mjs', 'server/update-check.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
+for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/telemetry.mjs', 'server/insights.mjs', 'server/update-check.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'server/anthropic-protocol.mjs', 'server/tool-call-parser.mjs']) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
   r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
 }
@@ -268,6 +268,8 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'capabilities.test.mjs'),
   path.join(ROOT, 'test', 'v430.test.mjs'),
   path.join(ROOT, 'test', 'checkin.test.mjs'),
+  path.join(ROOT, 'test', 'tool-parser.test.mjs'),
+  path.join(ROOT, 'test', 'anthropic-protocol.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

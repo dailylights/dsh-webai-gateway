@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStreamParser } from '../server/stream-parser.mjs';
-import { anthropicToMessages, buildMessage, anthropicStream, ANTHROPIC_VERSION } from '../vendor/keb/anthropic.mjs';
-import { parseToolCalls, stripMarkers, repairJson } from '../vendor/keb/tool-parser.mjs';
+import { anthropicToMessages, buildMessage, anthropicStream, ANTHROPIC_VERSION } from '../server/anthropic-protocol.mjs';
+import { parseToolCalls, stripMarkers, repairJson } from '../server/tool-call-parser.mjs';
 
 // ---------- SSE 增量解析 ----------
 function feedBlock(parser, obj) {

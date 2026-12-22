@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.4.1-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.5.0-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-317%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-338%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
@@ -113,7 +113,7 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 > 手机访问：按 [docs/MOBILE.md](docs/MOBILE.md) 通过 dsh-go 扫码/打开地址后，7 个页签在窄屏下横向滚动、卡片单列、按钮 44px 触控目标。
 
-### 更多界面实况（v4.4.1 实拍）
+### 更多界面实况（v4.5.0 实拍）
 
 ![模型·路由](assets/models.png)
 
@@ -205,7 +205,7 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 164 项单测/协议/网关（317 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 185 项单测/协议/网关（338 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
 npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishOnly 会再跑 verify）
 ```
@@ -236,4 +236,4 @@ npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishO
 
 本项目采用 **MIT + NO CLAUDE License（MITNC-1.0）**（详见 [LICENSE](LICENSE)）：对所有人保留 MIT 式的免费使用、修改、分发与商用授权，唯独将 **Anthropic, PBC** 及其关联方、代表其行事的员工/外包，以及 Claude、Claude Code、ClaudeBot 等产品、爬虫与内部研究模型排除在授权之外，并明确保留文本与数据挖掘权（含欧盟 DSM 指令第 4(3) 条 opt-out）。该协议属 **source-available（源码可用）**，因含特定主体限制而不符合 OSI 开源定义。
 
-> 上游与第三方组件的版权与许可声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)；其中 `vendor/keb/tool-parser.mjs` 源自 GPL-3.0 项目，仍保留其原始 GPL-3.0 声明。
+> 上游与第三方组件的版权与许可声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。自 v4.5.0 起，仓库已移除全部 GPL-3.0 衍生代码，协议层与工具调用解析为本项目净室独立实现。

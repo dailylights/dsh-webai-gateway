@@ -2,7 +2,7 @@
 // 设计：把 Anthropic /v1/messages 请求翻译成 OpenAI /v1/chat/completions，
 // 通过回环地址调用本进程内的网关，再把 OpenAI 响应翻译回 Anthropic 事件。
 // 这样不用改动 handleChat 的任何一行，稳定性与 OpenAI 通道完全一致。
-import { anthropicToMessages, buildMessage, anthropicStream, ANTHROPIC_VERSION } from '../vendor/keb/anthropic.mjs';
+import { anthropicToMessages, buildMessage, anthropicStream, ANTHROPIC_VERSION } from './anthropic-protocol.mjs';
 
 /**
  * 读取请求 body（JSON）

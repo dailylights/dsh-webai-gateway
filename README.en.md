@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.4.1-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.5.0-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-317%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-338%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
@@ -72,7 +72,7 @@ Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-a
 
 ![Mobile panel](assets/mobile.png)
 
-### More screenshots (v4.4.1)
+### More screenshots (v4.5.0)
 
 ![Models & Routing](assets/models.png)
 
@@ -145,4 +145,4 @@ Releases go through CI only: `.github/workflows/release.yml` (tag `v*` → verif
 
 ## 8. License
 
-Licensed under **MIT + NO CLAUDE License (MITNC-1.0)** ([LICENSE](LICENSE)): MIT-style permissive terms for everyone — copy, modify, distribute, sell — except **Anthropic, PBC** and its affiliates, personnel acting on its behalf, and Claude / Claude Code / ClaudeBot / internal research models, which are excluded from any license grant with an express text-and-data-mining opt-out. This is a **source-available** license (not OSI open source) because it targets a specific entity. Upstream and third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); `vendor/keb/tool-parser.mjs` remains under its original GPL-3.0 terms.
+Licensed under **MIT + NO CLAUDE License (MITNC-1.0)** ([LICENSE](LICENSE)): MIT-style permissive terms for everyone — copy, modify, distribute, sell — except **Anthropic, PBC** and its affiliates, personnel acting on its behalf, and Claude / Claude Code / ClaudeBot / internal research models, which are excluded from any license grant with an express text-and-data-mining opt-out. This is a **source-available** license (not OSI open source) because it targets a specific entity. Upstream and third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Since v4.5.0 all GPL-3.0 derived code has been removed; the protocol layer and tool-call parser are clean-room implementations of this project.

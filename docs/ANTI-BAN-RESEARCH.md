@@ -46,7 +46,7 @@
 | **DeepEtherProxy**（ANTIBAN 设计） | MaiBot 网页通道，Python | token 池轮换（二期） | 三级配额 + AIMD 自适应 + 夜间节律 + 风控信号分类 + 会话复用 20 次 + 失败不重试 | ✅ 三级配额、AIMD、夜间、风控分类、会话复用均已实现；token 池轮换 → 本插件的**账号级智能路由**（更完整） |
 | **DeepSeek Browser Bridge**（djt889） | Chrome 真浏览器反代，OpenAI/Anthropic/Responses 三协议 | 空闲最久优先 + 失败摘号 + 自动复活 + 会话归属 | headed 静默窗口、每号独立 Chrome、空流三层防线、`biz_code 5/429` 长冷却 | ✅ 空闲最久优先（默认策略）、会话归属、失败/冷却避让、空流防线、长冷却均已实现 |
 | **DS-Free-API / ds-free-proxy** | Rust/Node 网页反代，双协议 | 账号池 | device_id 一号一指纹、PoW、业务码分类 | ✅ 独立设备身份、PoW、指纹头自洽（真实浏览器传输） |
-| **keb-ght/dsh-web-proxy** | DSH 插件，实验性 | 基础账号池 | 双协议 + 工具 6 格式兜底 + 多模态 | ✅ 已并入主干（vendor/keb），并补齐工程化防封 |
+| **keb-ght/dsh-web-proxy** | DSH 插件，实验性 | 基础账号池 | 双协议 + 工具 6 格式兜底 + 多模态 | ✅ 双协议与工具调用解析为参考后独立实现（server/anthropic-protocol.mjs / server/tool-call-parser.mjs），并补齐工程化防封 |
 | **irerc/dsh-deepseek-web** | DSH 插件，工程化主干 | 轮询 + 冷却避让 | 随机间隔、滚动限速、人类节律、429 退避、401 重登、指纹隔离 | ✅ 本插件直接 fork 它作为主干，保留全部防封能力并升级 |
 
 **综合定位**：本插件 = irerc 的工程化主干 + keb 的双协议/工具/多模态 + DeepEtherProxy 的 AIMD/风控分类 + browser-bridge 的账号级智能路由/会话归属。在「防封维度覆盖度」上达到同类最全之一。
