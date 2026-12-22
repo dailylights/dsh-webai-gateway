@@ -555,9 +555,10 @@ dsh-webai-gateway/
 │  ├─ engine-http.mjs    DeepSeek HTTP 引擎；http/native/browser transport
 │  ├─ providers/         base / registry / manager / kimi / qwen / spark / doubao / yuanbao
 │  ├─ login / relogin / credentials / token-check / device / groups / warmup
+│  ├─ anthropic-protocol / tool-call-parser  独立实现（净室重写，见 THIRD-PARTY-NOTICES）
 │  └─ stream-parser / json-stream / vision-adapter
-├─ vendor/               keb anthropic 桥、yuanbao QIMEI 签名器（gzip）
-├─ test/                 verify.mjs + 14 个 *.test.mjs 测试文件
+├─ vendor/               yuanbao QIMEI 签名器（gzip；GPL 衍生目录 vendor/keb 已于 v4.5.0 移除）
+├─ test/                 verify.mjs + 20 个 *.test.mjs 测试文件
 ├─ docs/                 OVERVIEW / COMPETITIVE-ANALYSIS / ANTI-BAN-RESEARCH 等
 ├─ scripts/              setup.sh / setup.ps1 / check-dsh.sh / sync-remotes.sh
 └─ cordis.patch.yml      DSH provider 模型注册（35 个）

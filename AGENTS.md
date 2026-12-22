@@ -47,7 +47,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 ## 常用命令
 
 ```bash
-node test/verify.mjs          # 静态 + 136 项单测/协议/网关（271 项断言，零外部依赖）
+node test/verify.mjs          # 静态 + 185 项单测/协议/网关（338 项断言，零外部依赖）
 npm test                      # 仅运行 node:test 单元测试
 node test/verify.mjs --full   # 额外 L4：需先装 DSH CLI 并准备 profile
 npm pack --dry-run            # 检查发布包内容（prepublishOnly 会跑 verify）

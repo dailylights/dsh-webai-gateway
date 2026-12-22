@@ -36,6 +36,34 @@
 
 重写原则：只依据公开协议与行为契约（输入/输出样例），不复制上游源码、注释与内部结构；新模块头部均已标注独立实现来源。行为差异仅有一处有意修正：旧实现在单个 `<invoke>` 含多个 `<parameter>` 时会漏掉间隔参数，新实现完整保留全部参数（重复参数名以最后一个为准）。
 
+> 许可结论：自 v4.5.0 起，本仓库全部源代码与文档均以 MITNC-1.0 单一许可发布，不再包含 GPL-3.0 或其他 copyleft 代码；旧标签（≤ v4.4.1）中的 `vendor/keb/` 仍属其原始 GPL-3.0 条款，仅作历史存档，不随新版本分发。
+
 ## MIT 组件声明
 
 MIT 许可的 `dsh-deepseek-web`（Copyright (c) 2026 irerc）的原始许可文本随其代码保留，MIT 条款允许在保留版权声明的前提下再分发。
+
+## 附：上游 MIT 许可原文（dsh-deepseek-web）
+
+```text
+MIT License
+
+Copyright (c) 2026 irerc
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

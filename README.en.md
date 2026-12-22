@@ -128,7 +128,7 @@ curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/
 ## 6. Development & release
 
 ```bash
-node test/verify.mjs          # static + 142 unit/protocol/gateway tests (282 assertions, no deps)
+node test/verify.mjs          # static + 185 unit/protocol/gateway tests (338 assertions, no deps)
 node test/verify.mjs --full   # + real dsh --dump-config load check (requires a prepared profile)
 npm pack                      # produces dsh-webai-gateway-4.2.0.tgz
 ```
