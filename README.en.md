@@ -1,7 +1,7 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.4.0-blue.svg)](package.json)
-[![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
+[![version](https://img.shields.io/badge/version-4.4.1-blue.svg)](package.json)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
 [![tests](https://img.shields.io/badge/verify-317%20passed-brightgreen.svg)](test/verify.mjs)
@@ -72,7 +72,7 @@ Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-a
 
 ![Mobile panel](assets/mobile.png)
 
-### More screenshots (v4.4.0)
+### More screenshots (v4.4.1)
 
 ![Models & Routing](assets/models.png)
 
@@ -145,4 +145,4 @@ Releases go through CI only: `.github/workflows/release.yml` (tag `v*` → verif
 
 ## 8. License
 
-Based on GPL-3.0 lineage (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)); licensed under **GPL-3.0-only** ([LICENSE](LICENSE)).
+Licensed under **MIT + NO CLAUDE License (MITNC-1.0)** ([LICENSE](LICENSE)): MIT-style permissive terms for everyone — copy, modify, distribute, sell — except **Anthropic, PBC** and its affiliates, personnel acting on its behalf, and Claude / Claude Code / ClaudeBot / internal research models, which are excluded from any license grant with an express text-and-data-mining opt-out. This is a **source-available** license (not OSI open source) because it targets a specific entity. Upstream and third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); `vendor/keb/tool-parser.mjs` remains under its original GPL-3.0 terms.

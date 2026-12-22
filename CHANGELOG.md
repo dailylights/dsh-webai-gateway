@@ -4,6 +4,13 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.4.1 · 许可证改为 MIT + NO CLAUDE（MITNC-1.0）
+
+- **许可证变更**：`LICENSE` 由 GPL-3.0 替换为 **MIT + NO CLAUDE License（MITNC-1.0）**，版权行改为 `Copyright (c) 2026 dailylights`。对所有人保留 MIT 式免费使用、修改、分发与商用授权，唯独将 Anthropic, PBC 及其关联方、代表其行事的员工/外包，以及 Claude、Claude Code、ClaudeBot 等产品、爬虫与内部研究模型排除在授权之外，并明确保留文本与数据挖掘权（含欧盟 DSM 指令第 4(3) 条 opt-out）。该协议属 source-available（源码可用），因含特定主体限制而不符合 OSI 开源定义。
+- **元数据与文档**：`package.json` 的 `license` 改为 `SEE LICENSE IN LICENSE`；README（中/英）徽章改为 MITNC-1.0 并更新「许可」章节；`AGENTS.md` 许可约束、`CONTRIBUTING.md`、`THIRD-PARTY-NOTICES.md` 同步；`test/community-standards.test.mjs` 与 `test/verify.mjs` 的许可断言同步更新。
+- **上游 GPL 衍生文件说明**：`vendor/keb/tool-parser.mjs` 源自 GPL-3.0 项目（1:1 移植），其原始 GPL-3.0 声明继续保留，分发该文件时仍需履行 GPL-3.0 义务；后续可重写为独立实现以彻底统一为 MITNC-1.0。
+- 测试：`node test/verify.mjs` 为 **317 通过 / 0 失败**（164 项单测）。
+
 ### v4.4.0 · 可选每日签到/余额领取与实况截图更新
 
 - **签到/余额领取能力调研**：核实六渠道网页端入口（详见 [docs/CHECKIN.md](docs/CHECKIN.md)）——讯飞星火（星辰 AStudio）有每日登录奖励且协议可用 Cookie 完成；豆包电脑版/网页版有每日签到（+200 额度，周一翻倍）但领取接口要求官方页面安全签名（`a_bogus`/`msToken`），纯 HTTP 直连会 `710010702` 且可能消耗当天资格；腾讯元宝仅 App「福利中心」有签到；千问 / Kimi / DeepSeek 无签到。

@@ -1,7 +1,7 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.4.0-blue.svg)](package.json)
-[![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
+[![version](https://img.shields.io/badge/version-4.4.1-blue.svg)](package.json)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
 [![tests](https://img.shields.io/badge/verify-317%20passed-brightgreen.svg)](test/verify.mjs)
@@ -113,7 +113,7 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 > 手机访问：按 [docs/MOBILE.md](docs/MOBILE.md) 通过 dsh-go 扫码/打开地址后，7 个页签在窄屏下横向滚动、卡片单列、按钮 44px 触控目标。
 
-### 更多界面实况（v4.4.0 实拍）
+### 更多界面实况（v4.4.1 实拍）
 
 ![模型·路由](assets/models.png)
 
@@ -234,4 +234,6 @@ npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishO
 
 ## 许可
 
-原主干与部分能力来自 GPL-3.0 系项目（见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)），本项目沿用 **GPL-3.0-only**（详见 [LICENSE](LICENSE)）；不改为 MIT/Apache 以避免与上游许可冲突。
+本项目采用 **MIT + NO CLAUDE License（MITNC-1.0）**（详见 [LICENSE](LICENSE)）：对所有人保留 MIT 式的免费使用、修改、分发与商用授权，唯独将 **Anthropic, PBC** 及其关联方、代表其行事的员工/外包，以及 Claude、Claude Code、ClaudeBot 等产品、爬虫与内部研究模型排除在授权之外，并明确保留文本与数据挖掘权（含欧盟 DSM 指令第 4(3) 条 opt-out）。该协议属 **source-available（源码可用）**，因含特定主体限制而不符合 OSI 开源定义。
+
+> 上游与第三方组件的版权与许可声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)；其中 `vendor/keb/tool-parser.mjs` 源自 GPL-3.0 项目，仍保留其原始 GPL-3.0 声明。

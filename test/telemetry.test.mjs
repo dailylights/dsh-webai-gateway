@@ -185,14 +185,14 @@ test('cmpVersion 与 fetchLatestRelease 双源回退', async () => {
       if (String(url).startsWith('https://api.github.com/')) return { ok: false, status: 403, json: async () => ({}) };
       return {
         ok: true,
-        json: async () => ({ tag_name: 'v4.4.0', html_url: 'https://gitee.com/dailylights/dsh-webai-gateway/releases/v4.4.0', assets: [] }),
+        json: async () => ({ tag_name: 'v4.4.1', html_url: 'https://gitee.com/dailylights/dsh-webai-gateway/releases/v4.4.1', assets: [] }),
       };
     };
     const rel = await fetchLatestRelease({ version: '4.2.0' });
     assert.equal(calls, 2);
-    assert.equal(rel.latest, '4.4.0');
+    assert.equal(rel.latest, '4.4.1');
     assert.equal(rel.source, 'gitee');
-    const checker = createUpdateChecker({ getConfig: () => ({ updateCheckEnabled: true, updateCheckIntervalMs: 3600000, updateIgnoredVersion: '4.4.0' }), version: '4.2.0' });
+    const checker = createUpdateChecker({ getConfig: () => ({ updateCheckEnabled: true, updateCheckIntervalMs: 3600000, updateIgnoredVersion: '4.4.1' }), version: '4.2.0' });
     const out = await checker.check(true);
     assert.equal(out.hasUpdate, true);
     assert.equal(out.ignored, true);

@@ -52,7 +52,7 @@ DSH_WEBAI_GATEWAY_STATE=/tmp/dsv4-dev DSH_WEBAI_GATEWAY_PORT=19181 node server/s
 4. **每个防封机制可观测**：新增限流/冷却/拒绝逻辑必须进入 `metrics`（`riskSignals` / `circuitStates` / `refresh` / `strictModelRejections` 等）或台账/面板。
 5. **状态目录**：运行时数据只写 `$DSH_HOME/storages/dsh-webai-gateway/`（可用 `DSH_WEBAI_GATEWAY_STATE` 覆盖，旧 `DSH_DEEPSEEK_WEB_STATE` 仍兼容）；不要写到包目录。
 6. **安全**：日志/指标/响应头绝不输出 token、cookie、密码、请求正文。
-7. **许可**：项目沿用 GPL-3.0-only（继承上游 GPL 代码）；不要引入不兼容许可的代码。
+7. **许可**：项目采用 MITNC-1.0（MIT + NO CLAUDE License）；不要引入不兼容许可的代码，也不要移除 LICENSE 中的 NO CLAUDE 排除条款。
 
 ## 4. 常见改动怎么做
 
@@ -128,4 +128,4 @@ node test/verify.mjs --full   # 当前基线：235 断言 / 123 测试
 
 ## 9. 安全披露
 
-不要用公开 Issue 贴 token/cookie/日志。按 [SECURITY.md](SECURITY.md) 私下披露。贡献代码即表示同意以项目许可（GPL-3.0-only）发布。
+不要用公开 Issue 贴 token/cookie/日志。按 [SECURITY.md](SECURITY.md) 私下披露。贡献代码即表示同意以项目许可（MITNC-1.0）发布。

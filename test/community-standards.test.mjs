@@ -13,7 +13,7 @@ test('package.json 符合 DSH 插件生态元数据约定', () => {
   assert.equal(pkg.name, 'dsh-webai-gateway');
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.main, 'index.js');
-  assert.equal(pkg.license, 'GPL-3.0-only');
+  assert.equal(pkg.license, 'SEE LICENSE IN LICENSE');
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
   assert.equal(pkg.repository.url, 'git+https://github.com/dailylights/dsh-webai-gateway.git');
   assert.ok(pkg.homepage.includes('github.com/dailylights/dsh-webai-gateway'));

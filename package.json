@@ -1,6 +1,6 @@
 {
   "name": "dsh-webai-gateway",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "description": "DSH 插件 dsh-webai-gateway：6 大网页版统一反代（DeepSeek/豆包/千问/Kimi/元宝/星火），OpenAI Chat + Anthropic Messages + Responses API 三协议，跨渠道智能路由、双账号路由+调度预设、v4 防封引擎（六类信号/熔断三态/账号RPM/指纹与设备审计）、严格模型模式、token 续期；带设置页 + 侧边栏常驻整页面板",
   "type": "module",
   "main": "index.js",
@@ -91,7 +91,7 @@
     "auto-router",
     "webai-gateway"
   ],
-  "license": "GPL-3.0-only",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "dsh-webai-gateway contributors",
   "homepage": "https://github.com/dailylights/dsh-webai-gateway#readme",
   "bugs": {

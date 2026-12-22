@@ -1,6 +1,6 @@
 # dsh-webai-gateway 功能与机制总览
 
-> 版本：v4.4.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
+> 版本：v4.4.1　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
 > 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 API，带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
 
 ## v4.2 项目更名与兼容迁移

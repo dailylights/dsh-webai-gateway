@@ -18,7 +18,7 @@ console.log('[L1] 静态检查');
 // manifest
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 pkg.name === 'dsh-webai-gateway' ? ok('package.json 名称正确') : no('package.json 名称');
-pkg.license === 'GPL-3.0-only' ? ok('许可证 GPL-3.0-only') : no('许可证');
+pkg.license === 'SEE LICENSE IN LICENSE' ? ok('许可证 MITNC-1.0（SEE LICENSE IN LICENSE）') : no('许可证');
 pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch === './cordis.patch.yml' ? ok('dsh.bundle.patch 声明正确') : no('dsh.bundle.patch 缺失或路径错误');
 fs.existsSync(path.join(ROOT, 'cordis.patch.yml')) ? ok('cordis.patch.yml 存在') : no('cordis.patch.yml 不存在');
 {
