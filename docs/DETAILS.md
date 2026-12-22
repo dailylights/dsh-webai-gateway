@@ -275,15 +275,16 @@ MIT License
 
 ## 与用户层 providers 共存
 
-插件的 `cordis.patch.yml` 往 `llm-pi-ai.config.providers` 里加 `webai-gateway`。如果你自己的 profile 里也写了 `providers:`，后应用的用户层会整段替换掉这一段，结果就是设置页有「网页版 AI 网关」但模型列表里没有模型。
-
-把下面这段并进你自己的 `cordis.patch.yml` 即可：
+v4.6.2 起，插件的 `cordis.patch.yml` 不再按 `- id: llm-pi-ai` 覆盖整个 `providers` 字典，而是 `insert` 一行独立的 provider：
 
 ```yaml
-- id: llm-pi-ai
-  config:
-    providers:
-      webai-gateway:
+- insert:
+    - id: webai-gateway
+      name: 'dsh-webai-gateway'
+    - id: llm-pi-ai-webai-gateway
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: webai-gateway
         displayName: 网页版 AI 网关（五渠道）
         api: openai-completions
         baseURL: http://127.0.0.1:18081/v1
@@ -293,16 +294,14 @@ MIT License
         defaultContextWindow: 131072
         defaultMaxTokens: 16384
         models:
-          - id: deepseek-chat
-            name: DeepSeek-V4(网页版·快速)
-            contextWindow: 131072
-            maxTokens: 16384
-            input:
-              - text
-          - id: deepseek-reasoner
-            name: DeepSeek-V4(网页版·深度思考)
-            contextWindow: 131072
-            maxTokens: 16384
-            input:
-              - text
+          - id: deepseek-auto
+            ...
 ```
+
+背景：DSH 的 patch 规则是「按 `id` 命中就整块替换该行 `config`，没有深合并」。此前本插件直接写 `llm-pi-ai.config.providers`，一旦你的 profile `cordis.patch.yml` 里也有 `- id: llm-pi-ai`（例如配置了 openai-codex、new-api 等自定义提供商），用户层会整段替换，结果就是设置页有「网页版 AI 网关」但模型列表里没有模型。
+
+改成独立 provider 行后：
+
+- 你的 `- id: llm-pi-ai` providers 配置原样保留，openai-codex / new-api 等继续可用；
+- 本插件的 `webai-gateway` 由独立行注册，不受用户层影响；
+- 无需再手工合并 providers 片段。若此前在 profile 里手工拷过旧的 `webai-gateway:` 片段，建议删除以免出现两份声明。

@@ -35,7 +35,7 @@ function runConfig(home, extraEnv = {}, body = '') {
 test('包名 / 命令 / 客户端模块 id / provider id / 显示名已统一为新品牌', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'dsh-webai-gateway');
-  assert.equal(pkg.version, '4.6.1');
+  assert.equal(pkg.version, '4.6.2');
   assert.ok(pkg.bin && pkg.bin['dsh-webai-gateway'] === 'bin/cli.mjs');
   assert.ok(pkg.repository.url.includes('dsh-webai-gateway'));
 
@@ -49,8 +49,9 @@ test('包名 / 命令 / 客户端模块 id / provider id / 显示名已统一为
   const cordis = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
   assert.ok(cordis.includes("name: 'dsh-webai-gateway'"));
   assert.ok(cordis.includes('- id: webai-gateway'));
-  assert.ok(cordis.includes('      webai-gateway:\n'));
-  assert.ok(cordis.includes('displayName: 网页版 AI 网关（六渠道）'));
+  assert.ok(cordis.includes('provider: webai-gateway'));
+  assert.ok(cordis.includes("name: '@deepseek-ai/dsh-llm-pi-ai/provider'"));
+  assert.ok(cordis.includes('displayName: 网页版 AI 网关（五渠道）'));
   assert.ok(cordis.includes('authorization: Bearer dsh-webai-gateway'));
   assert.ok(cordis.includes('apiKeyEnv: WEBAI_GATEWAY_API_KEY'));
 });

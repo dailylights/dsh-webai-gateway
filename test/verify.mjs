@@ -24,7 +24,7 @@ fs.existsSync(path.join(ROOT, 'cordis.patch.yml')) ? ok('cordis.patch.yml 存在
 {
   const patchText = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
   const ids = [...patchText.matchAll(/^\s*-\s+id:\s*(\S+)\s*$/gm)].map((m) => m[1]);
-  const modelIds = ids.filter((x) => x !== 'webai-gateway' && x !== 'llm-pi-ai' && x !== 'compaction-basic');
+  const modelIds = ids.filter((x) => x !== 'webai-gateway' && x !== 'llm-pi-ai' && x !== 'llm-pi-ai-webai-gateway' && x !== 'compaction-basic');
   const uniq = new Set(ids);
   ids.length === uniq.size ? ok('cordis.patch.yml 模型 id 全局唯一') : no('cordis.patch.yml 存在重复 id');
   modelIds.length === 29 ? ok('cordis.patch.yml 注册 29 个模型/别名（元宝 6 个已封禁移除）') : no('cordis.patch.yml 模型数=' + modelIds.length + '（期望 29）');
@@ -40,6 +40,10 @@ for (const id of ['auto', 'doubao/chat', 'doubao/search', 'doubao/seedream', 'do
 }
 // v4.6.0 元宝封禁：不再注册任何 yuanbao 模型
 !patch.includes('yuanbao/') ? ok('cordis.patch.yml 不再注册已封禁的元宝模型') : no('cordis.patch.yml 仍含 yuanbao 模型');
+// v4.6.2：provider 改用独立 row，不再按 id 覆盖 llm-pi-ai 的 providers 字典
+patch.includes("name: '@deepseek-ai/dsh-llm-pi-ai/provider'") && patch.includes('provider: webai-gateway') && !/^- id: llm-pi-ai\s*$/m.test(patch)
+  ? ok('cordis.patch.yml 使用独立 provider 行（不覆盖用户 llm-pi-ai 配置）')
+  : no('cordis.patch.yml 仍在按 id 改写 llm-pi-ai.config.providers');
 // 双路由开关与防封配置声明存在
 const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
 for (const key of ['accountRouter:', 'accountRouterStrategy:', 'routingPreset:', 'strictModel:', 'abPerAccountRpm:', 'hardRateCooldownMs:', 'refreshScheduler:', 'refreshLeadMs:', 'streamHeartbeatMs:', 'dailyProbe:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:', 'telemetryEnabled:', 'telemetryIntervalMs:', 'telemetryTarget:', 'telemetryEndpoint:', 'telemetryEndpoints:', 'telemetryFallbackEnabled:', 'telemetryToken:', 'telemetryGithubToken:', 'telemetryGiteeToken:', 'telemetryInstanceId:', 'uxInsightsEnabled:', 'uxFeedbackEnabled:', 'updateCheckEnabled:', 'updateCheckIntervalMs:', 'updateIgnoredVersion:']) {

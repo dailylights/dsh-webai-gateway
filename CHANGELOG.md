@@ -4,6 +4,13 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.6.2 · provider 改用独立行，修复用户 profile 的 providers 覆盖
+
+- **问题**：插件的 `cordis.patch.yml` 之前按 `- id: llm-pi-ai` 覆盖整个 `providers` 字典。DSH 的 patch 规则是「按 id 命中就整块替换 config，不做深合并」；只要用户 profile 的 `cordis.patch.yml` 里也有 `- id: llm-pi-ai`（例如自己配了 openai-codex / new-api），用户层就会后应用并整段替换，`webai-gateway` provider 随之消失（设置页有「网页版 AI 网关」，模型列表里却没有模型）。
+- **修复**：`cordis.patch.yml` 改为 `insert` 一行独立的 provider 行：`id: llm-pi-ai-webai-gateway`、`name: '@deepseek-ai/dsh-llm-pi-ai/provider'`、`config.provider: webai-gateway`，不再改写 `llm-pi-ai.config.providers`。该入口在 `@deepseek-ai/dsh-llm-pi-ai` 0.3.0-rc.2 起即已导出（`./provider`），与用户自己的 providers 完全并存。
+- **文档**：重写 `docs/DETAILS.md`「与用户层 providers 共存」章节，说明新机制与旧片段清理；`docs/ADDING-A-PROVIDER.md` 模型注册路径改为 provider 行的 `config.models`；`docs/DEPLOYMENT.md` 同步。
+- **测试**：`verify.mjs` 增加「不再按 id 覆盖 llm-pi-ai」与「使用独立 provider 行」断言，测试断言同步版本 4.6.2；`node test/verify.mjs` 为 **347 通过 / 0 失败**（193 项单测）。
+
 ### v4.6.1 · 兼容 DSH 0.3.0-rc.2
 
 - **放宽宿主范围**：`engines.dsh` 由 `>=0.3.0-rc.3 <0.4.0` 调整为 `>=0.3.0-rc.2 <0.4.0`。`0.3.0-rc.2 → rc.3` 上游只改了 Computer Use（CUA）默认启用/虚拟指针与若干修复，没有插件 API 变更；本插件不依赖任何 `@deepseek-ai/dsh*` npm 包，只使用 `webServer`、`slots`、`locale`、`sidebar` 等 0.2/0.3 通用宿主接口，因此 rc.2 可直接运行。

@@ -77,7 +77,7 @@ dsh --profile <profile> --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 - 首次启动新包时，状态目录会自动从 `$DSH_HOME/storages/dsh-deepseek-web` 复制到 `$DSH_HOME/storages/dsh-webai-gateway`（新目录已有数据则跳过，不覆盖）。
 - 旧环境变量仍兼容：`DSH_DEEPSEEK_WEB_STATE`、`DEEPSEEK_BRIDGE_PORT`、`DEEPSEEK_ENGINE_PORT`、`DEEPSEEK_BRIDGE_LOG`、`DSH_DEEPSEEK_LOGIN_PORT`（新变量未设置时回退）。
-- 手动写死旧 provider id `deepseek-web-v4` 的自定义 profile 片段需改成 `webai-gateway`（见 [DETAILS.md](DETAILS.md) 的 providers 共存示例）。
+- 手动写死旧 provider id `deepseek-web-v4` 的自定义 profile 片段需改成 `webai-gateway`（见 [DETAILS.md](DETAILS.md) 的 providers 共存说明）。
 
 ## 4. dsh-go（手机 / 局域网）
 

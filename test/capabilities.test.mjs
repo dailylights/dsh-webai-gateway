@@ -30,7 +30,7 @@ test('渠道注册表与 cordis.patch.yml 覆盖图生图与联网能力', () =>
   }
   assert.ok(!patch.includes('id: yuanbao/'), 'cordis.patch.yml 不应再注册已封禁的元宝模型');
   const ids = [...patch.matchAll(/^\s*-\s+id:\s*(\S+)\s*$/gm)].map((m) => m[1]);
-  const modelIds = ids.filter((x) => !['webai-gateway', 'llm-pi-ai', 'compaction-basic'].includes(x));
+  const modelIds = ids.filter((x) => !['webai-gateway', 'llm-pi-ai', 'llm-pi-ai-webai-gateway', 'compaction-basic'].includes(x));
   assert.equal(modelIds.length, 29, '注册模型/别名应为 29 个（元宝 6 个已封禁移除）');
   assert.equal(new Set(ids).size, ids.length, 'id 不应重复');
 });

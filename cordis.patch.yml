@@ -3,12 +3,13 @@
 - insert:
     - id: webai-gateway
       name: 'dsh-webai-gateway'
-
-- id: llm-pi-ai
-  config:
-    providers:
-      webai-gateway:
-        displayName: 网页版 AI 网关（六渠道）
+    # v4.6.2：provider 改用独立行（@deepseek-ai/dsh-llm-pi-ai/provider）。
+    # 不再改写 llm-pi-ai 的 providers 字典，避免被用户 profile 的 `- id: llm-pi-ai` 整块覆盖。
+    - id: llm-pi-ai-webai-gateway
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: webai-gateway
+        displayName: 网页版 AI 网关（五渠道）
         api: openai-completions
         baseURL: http://127.0.0.1:18081/v1
         apiKeyEnv: WEBAI_GATEWAY_API_KEY

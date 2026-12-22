@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.6.1-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.6.2-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-346%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-347%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
@@ -128,7 +128,7 @@ curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/
 ## 6. Development & release
 
 ```bash
-node test/verify.mjs          # static + 193 unit/protocol/gateway tests (346 assertions, no deps)
+node test/verify.mjs          # static + 193 unit/protocol/gateway tests (347 assertions, no deps)
 node test/verify.mjs --full   # + real dsh --dump-config load check (requires a prepared profile)
 npm pack                      # produces dsh-webai-gateway-4.2.0.tgz
 ```
