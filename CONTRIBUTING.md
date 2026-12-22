@@ -120,7 +120,7 @@ node test/verify.mjs --full   # 当前基线：235 断言 / 123 测试
 
 ## 8. 发布与双渠道同步（维护者）
 
-**仓库角色**：GitHub `https://github.com/dailylights/dsh-webai-gateway` 为**主仓库**，Gitee `https://gitee.com/daylights/dsh-webai-gateway` 为**备用仓库**。**每一项提交、标签、发版都必须同时同步到两个渠道**，不允许只更新一边。
+**仓库角色**：GitHub `https://github.com/dailylights/dsh-webai-gateway` 为**主仓库**，Gitee `https://gitee.com/dailylights/dsh-webai-gateway` 为**备用仓库**。**每一项提交、标签、发版都必须同时同步到两个渠道**，不允许只更新一边。
 
 - 每次提交后执行 `bash scripts/sync-remotes.sh`（或 `npm run sync`），提供 `GITHUB_TOKEN` 与 `GITEE_TOKEN` 环境变量；脚本推送 `origin main` 与 `gitee main`/`gitee master` + 全部标签，并校验双端 SHA 一致。令牌不要写入仓库或提交信息。
 - Gitee 历史默认分支为 `master`（OpenAPI 暂不支持改默认分支），脚本会同时更新 `main` 与 `master`，确保与 GitHub `main` 同提交。

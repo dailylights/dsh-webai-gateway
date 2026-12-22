@@ -30,12 +30,12 @@ case "$GH_REMOTE" in
   *) echo "错误：origin 不是 GitHub 主仓库：$GH_REMOTE" >&2; exit 1 ;;
 esac
 case "$GITEE_REMOTE" in
-  *gitee.com/daylights/dsh-webai-gateway*) ;;
+  *gitee.com/dailylights/dsh-webai-gateway*) ;;
   *) echo "错误：gitee 不是 Gitee 备用仓库：$GITEE_REMOTE" >&2; exit 1 ;;
 esac
 
 GH_AUTH="$(printf 'dailylights:%s' "$GITHUB_TOKEN" | base64 -w0)"
-GITEE_AUTH="$(printf 'daylights:%s' "$GITEE_TOKEN" | base64 -w0)"
+GITEE_AUTH="$(printf 'dailylights:%s' "$GITEE_TOKEN" | base64 -w0)"
 unset GITHUB_TOKEN GITEE_TOKEN
 
 push_with_auth() {

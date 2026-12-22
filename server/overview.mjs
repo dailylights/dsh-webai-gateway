@@ -47,7 +47,7 @@ export const FEATURES = [
   {
     group: '渠道与模型',
     items: [
-      { name: '6 大网页版统一反代', desc: 'DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火', badge: '31 模型' },
+      { name: '6 大网页版统一反代', desc: 'DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火', badge: '35 模型' },
       { name: 'OpenAI + Anthropic 双协议', desc: '/v1/chat/completions 与 /v1/messages 同端口可用', badge: '双协议' },
       { name: 'Responses API + 续聊快照', desc: '/v1/responses，previous_response_id 映射历史会话', badge: 'v4.0' },
       { name: '严格模型模式', desc: 'strictModel：模型不可用返回 503 而非静默降级', badge: '可开关' },

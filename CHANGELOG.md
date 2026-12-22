@@ -1,8 +1,16 @@
 # 更新日志
 
-完整版本历史。装哪个版本看 [GitHub Releases](https://github.com/dailylights/dsh-webai-gateway/releases)（[Gitee 备用仓库 Releases](https://gitee.com/daylights/dsh-webai-gateway/releases)）。
+完整版本历史。装哪个版本看 [GitHub Releases](https://github.com/dailylights/dsh-webai-gateway/releases)（[Gitee 备用仓库 Releases](https://gitee.com/dailylights/dsh-webai-gateway/releases)）。
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
+
+### v4.2.2 · Gitee 空间地址统一与实况截图更新
+
+- **Gitee 路径统一**：Gitee 个人空间地址由 `daylights` 迁移为 `dailylights` 后，仓库内全部链接、更新检查 `GITEE_OWNER`、遥测 `REPO.gitee`、同步脚本的路径校验与 Basic 认证用户名、面板「Gitee 备用仓库 / 反馈」入口及测试断言全部改为 `dailylights`；git `gitee` 远端同步更新。
+- **实况截图更新**：使用仓库真实面板组件与演示数据重新生成 `assets/overview.png`、`assets/sidebar.png`、`assets/mobile.png`，展示 v4.2.2 Hero 品牌条、分段导航、35 模型能力矩阵（含豆包联网 / 图生图）与活跃运行指标；`screenshots.json` 与 README 同步引用。
+- **文案一致性**：总览「已具备能力清单」徽章由 `31 模型` 更新为 `35 模型`。
+- **体验洞察首屏与主按钮对比度**：修正首次进入「运行」页时「使用体验·洞察」误显示「暂无数据（0/100）」的问题（`/state` 扁平摘要与 `/insights` 的 `{summary}` 双兼容）；主按钮改为实色渐变 + 白色文字，浅色主题下更清晰。
+- **验证**：`node test/verify.mjs` 为 **301 通过 / 0 失败**（148 项单测）。
 
 ### v4.2.1 · 备用回传通道、渠道能力补齐、AI 安装提示词与界面美化
 
@@ -25,12 +33,12 @@
 - **仓库角色与双渠道同步**：明确 GitHub 为主仓库、Gitee 为备用仓库；约定**每一项更改（提交、标签、发版）都同时同步两个渠道**。新增 `scripts/sync-remotes.sh` 与 `npm run sync`（推送 `origin main` 与 `gitee main`/`gitee master` + 全部标签并校验双端 SHA 一致）；`AGENTS.md`、`CONTRIBUTING.md`、`docs/OVERVIEW.md`、`docs/TELEMETRY.md` 同步记录该约定，Gitee 默认分支 `master` 与 `main` 保持一致。
 - **匿名错误日志定时回传（opt-in）**：新增 `server/telemetry.mjs`，采集 gate 与引擎的脱敏错误摘要（分类/错误码/渠道/模型/状态码/短消息），强脱敏抹除 token、cookie、邮箱、IP、路径、URL、凭据与用户内容；5 分钟同指纹去重计数，队列上限 500 条、单批 30 条，失败指数退避并保留队列。支持 `auto / github / gitee / webhook / offline` 五种目标（初版默认 `telemetryEnabled=false`，后续已改为默认开启，见上方条目；无回传凭据时始终不联网）。
 - **诊断与透明度**：面板「运行 → 诊断·回传与检查更新」新增回传总开关、目标、周期、Webhook、凭据、匿名安装 ID 开关，以及「预览回传内容」「立即回传」「清空队列」「导出脱敏诊断包」与状态行；新增 `/telemetry/status|preview|upload|clear`、`/support/bundle`。
-- **检查更新增强**：抽出 `server/update-check.mjs`，修正 GitHub 主仓库 owner 为 `dailylights`（Gitee 为 `daylights`）；新增 `updateCheckEnabled`（默认开）、`updateCheckIntervalMs`、`updateIgnoredVersion`，启动与定时自动检查、5 分钟结果缓存、连续失败退避，并新增 `/update/status`；面板展示自动检查开关、周期、忽略版本、上次检查时间与手动「检查更新」。
+- **检查更新增强**：抽出 `server/update-check.mjs`，统一 GitHub 主仓库与 Gitee 备用仓库 owner 为 `dailylights`（Gitee 空间地址后由 `daylights` 迁移）；新增 `updateCheckEnabled`（默认开）、`updateCheckIntervalMs`、`updateIgnoredVersion`，启动与定时自动检查、5 分钟结果缓存、连续失败退避，并新增 `/update/status`；面板展示自动检查开关、周期、忽略版本、上次检查时间与手动「检查更新」。
 - **文档与测试**：新增 `docs/TELEMETRY.md`，更新 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/OVERVIEW.md`、`docs/README.md`、README/README.en 与 `test/telemetry.test.mjs`；`node test/verify.mjs` 现为 **271 通过 / 0 失败**（136 项单测，CI `--full` 为 274）。
 
 ### v4.2.1 · 社区标准化、双仓库与安全加固
 
-- **双仓库与包元数据**：主仓库迁至 GitHub `dailylights/dsh-webai-gateway`，Gitee `daylights/dsh-webai-gateway` 保留为镜像；`package.json` 补齐 `homepage`、`bugs` 与 `deepseek-harness`/`cordis`/`llm-gateway`/`model-router` 等生态关键词；面板「关于」与更新检查改为 GitHub Releases 优先、Gitee OpenAPI 回退。
+- **双仓库与包元数据**：主仓库迁至 GitHub `dailylights/dsh-webai-gateway`，Gitee `dailylights/dsh-webai-gateway` 保留为镜像；`package.json` 补齐 `homepage`、`bugs` 与 `deepseek-harness`/`cordis`/`llm-gateway`/`model-router` 等生态关键词；面板「关于」与更新检查改为 GitHub Releases 优先、Gitee OpenAPI 回退。
 - **社区约定对齐**：新增 `AGENTS.md`、`CODE_OF_CONDUCT.md`、`README.en.md`、`icon.svg`、`screenshots.json`、`locale/{zh,en}.json`（DSH 插件市场元数据）、`.gitattributes`；`package.json#files` 同步覆盖以上文件；README 增加徽章与英文入口。
 - **安全加固**：面板 `/dsh-webai-gateway/*` 增加同源/回环 Origin 守卫（非回环来源返回 403），CORS 白名单从全路由收窄到仅 `POST /login/token` 书签脚本回填，避免外部网页借浏览器调用 `/config`、`/accounts/export`、`/factory-reset` 等敏感端点。
 - **一致性修复**：面板「模型·路由」页签文案与全部文档统一；修正 `docs/OVERVIEW.md` 中硬编码的本机路径；`docs/DEPLOYMENT.md` 给出 GitHub/Gitee 直装命令。
@@ -46,7 +54,7 @@
 - **数据迁移**：首次启动若新状态目录为空，会自动从旧目录 `storages/dsh-deepseek-web`（或包内 `state/`）复制全部数据（账号、配置、台账、设备身份、AIMD、防封状态、chat/responses 映射等），不覆盖新目录已有内容；旧目录保留不删除。
 - **显示名与文案**：设置页分区「网页版 AI 网关」；侧边栏左栏图标与整页面板标题「网页版 AI 网关」（侧栏短标签 `AI 网关`，英文 `WebAI Gateway` / `WebAI`）；关于卡片、安装脚本提示、README/文档/截图同步；DeepSeek 渠道显示名改为「DeepSeek 网页版」。
 - **刻意保持不变（兼容）**：对外协议路径与 31 个模型 id、响应头 `X-DSV4-*` 与 `X-DSW-*`、面板 `PANEL_ID`/locale 命名空间与 CSS 类 `dswx-*`、DeepSeek 上游请求体模型名 `deepseek-web`、`/v1` 端口默认值（18081/18082）。
-- **仓库与更新**：`repository`、面板「关于」链接、更新检查与一键安装地址统一指向当前主仓库 `https://gitee.com/daylights/dsh-webai-gateway`（GitHub 镜像/CI 模板保留在 `.github/`，待 GitHub 仓库创建后再切换）。
+- **仓库与更新**：`repository`、面板「关于」链接、更新检查与一键安装地址统一指向当前主仓库 `https://gitee.com/dailylights/dsh-webai-gateway`（GitHub 镜像/CI 模板保留在 `.github/`，待 GitHub 仓库创建后再切换）。
 - **测试**：新增 `test/rename-migration.test.mjs`（4 项），覆盖旧状态目录自动迁移、新目录非空不覆盖、旧环境变量回退与 provider/包名静态断言；全量 `node test/verify.mjs --full` **238 通过 / 0 失败**（123 项测试）。
 
 ### 未发布 · 开发者文档与维护体验

@@ -7,8 +7,8 @@
 DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火 **6 家网页版**统一反代为 OpenAI Chat / Anthropic Messages / Responses / Images 兼容接口，带三层路由、号池调度、v4 防封引擎和 7 页签实时总览面板。
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
-- 备用仓库（双渠道同步）：<https://gitee.com/daylights/dsh-webai-gateway>
-- 版本：v4.2.1 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
+- 备用仓库（双渠道同步）：<https://gitee.com/dailylights/dsh-webai-gateway>
+- 版本：v4.2.2 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
 
 ## 目录地图
 

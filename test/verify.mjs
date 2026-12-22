@@ -215,9 +215,9 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
   wfRel.includes('npm publish --provenance') && wfRel.includes('sha256sum') && wfRel.includes('gh release create') && wfRel.includes("tags: ['v*']")
     ? ok('release.yml：tag 触发校验 → 测试 → pack+SHA256 → npm publish --provenance → Release')
     : no('release.yml 不完整');
-  const assetsReq = ['assets/overview.png', 'assets/mobile.png', 'assets/sidebar.png'];
+  const assetsReq = ['assets/overview.png', 'assets/mobile.png', 'assets/sidebar.png', 'assets/models.png', 'assets/diagnostics.png', 'assets/insights.png'];
   assetsReq.every((f) => fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 2000)
-    ? ok('README 截图资源齐全（overview / mobile / sidebar）')
+    ? ok('README 截图资源齐全（overview / sidebar / mobile / models / diagnostics / insights）')
     : no('assets 截图缺失');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   readme.includes('--profile desktop') && readme.includes('--profile web') && readme.includes('dsh-go') && readme.includes('assets/overview.png') && readme.includes('出问题怎么办')

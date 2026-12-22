@@ -24,7 +24,7 @@ export const TELEMETRY_VERSION = 1;
 export const TARGETS = ['auto', 'github', 'gitee', 'webhook', 'offline'];
 export const REPO = {
   github: 'dailylights/dsh-webai-gateway',
-  gitee: 'daylights/dsh-webai-gateway',
+  gitee: 'dailylights/dsh-webai-gateway',
 };
 export const ENDPOINTS = {
   github: 'https://api.github.com/repos/' + REPO.github + '/issues',

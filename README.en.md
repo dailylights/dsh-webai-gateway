@@ -1,6 +1,6 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.2.1-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.2.2-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
@@ -10,7 +10,7 @@
 >
 > **v4.2 rename**: `dsh-deepseek-web-v4` → `dsh-webai-gateway` (display name "WebAI Gateway"). On first launch the old state directory `~/.dsh/storages/dsh-deepseek-web` is migrated to `~/.dsh/storages/dsh-webai-gateway`, and legacy environment variables remain supported (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 >
-> Primary repo: <https://github.com/dailylights/dsh-webai-gateway> · Backup repo (dual-channel sync): <https://gitee.com/daylights/dsh-webai-gateway>
+> Primary repo: <https://github.com/dailylights/dsh-webai-gateway> · Backup repo (dual-channel sync): <https://gitee.com/dailylights/dsh-webai-gateway>
 
 ![Overview](assets/overview.png)
 
@@ -47,7 +47,7 @@
 ```bash
 # Primary: https://github.com/dailylights/dsh-webai-gateway
 git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
-# Backup: git clone --depth 1 https://gitee.com/daylights/dsh-webai-gateway.git
+# Backup: git clone --depth 1 https://gitee.com/dailylights/dsh-webai-gateway.git
 cd dsh-webai-gateway
 dsh plugin --profile web add ./              # Desktop: --profile desktop
 ```
@@ -68,6 +68,20 @@ Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-a
 4. Pick `auto` (cross-channel) or any specific model in the DSH model picker, then watch the **Overview** tab.
 
 ![Mobile panel](assets/mobile.png)
+
+### More screenshots (v4.2.2)
+
+![Models & Routing](assets/models.png)
+
+*Models · Routing: six-channel model matrix, dual routing switches, protocol endpoints and pool health.*
+
+![Run · Diagnostics, telemetry and update check](assets/diagnostics.png)
+
+*Run: telemetry failover chain (GitHub → Gitee → multiple HTTPS webhooks), update check and AI install prompt.*
+
+![Run · UX insights](assets/insights.png)
+
+*Run: UX health score, anonymized aggregates, satisfaction feedback and one-click report.*
 
 ## 5. Capability matrix
 

@@ -6,7 +6,7 @@
  * - 支持忽略指定版本；不自动安装（安装仍需用户点击「安装」）。
  */
 export const GITHUB_OWNER = 'dailylights';
-export const GITEE_OWNER = 'daylights';
+export const GITEE_OWNER = 'dailylights';
 export const REPO_NAME = 'dsh-webai-gateway';
 export const REPO_URL = 'https://github.com/' + GITHUB_OWNER + '/' + REPO_NAME;
 export const GITEE_REPO_URL = 'https://gitee.com/' + GITEE_OWNER + '/' + REPO_NAME;

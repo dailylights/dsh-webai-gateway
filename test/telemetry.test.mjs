@@ -173,7 +173,7 @@ test('resolveTargets 与 uploadReport：GitHub → Gitee → 多 Webhook 备用�
 
 test('cmpVersion 与 fetchLatestRelease 双源回退', async () => {
   assert.equal(REPO_URL, 'https://github.com/dailylights/dsh-webai-gateway');
-  assert.equal(GITEE_REPO_URL, 'https://gitee.com/daylights/dsh-webai-gateway');
+  assert.equal(GITEE_REPO_URL, 'https://gitee.com/dailylights/dsh-webai-gateway');
   assert.ok(cmpVersion('4.2.1', '4.2.0') > 0);
   assert.equal(cmpVersion('v4.2.0', '4.2.0'), 0);
   assert.ok(cmpVersion('4.1.9', '4.2.0') < 0);
@@ -185,7 +185,7 @@ test('cmpVersion 与 fetchLatestRelease 双源回退', async () => {
       if (String(url).startsWith('https://api.github.com/')) return { ok: false, status: 403, json: async () => ({}) };
       return {
         ok: true,
-        json: async () => ({ tag_name: 'v4.3.0', html_url: 'https://gitee.com/daylights/dsh-webai-gateway/releases/v4.3.0', assets: [] }),
+        json: async () => ({ tag_name: 'v4.3.0', html_url: 'https://gitee.com/dailylights/dsh-webai-gateway/releases/v4.3.0', assets: [] }),
       };
     };
     const rel = await fetchLatestRelease({ version: '4.2.0' });

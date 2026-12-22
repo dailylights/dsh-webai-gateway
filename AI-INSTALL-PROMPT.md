@@ -9,9 +9,9 @@
 【项目信息】
 - 名称：dsh-webai-gateway（网页版 AI 网关：DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火六渠道统一反代）
 - 主仓库（GitHub）：https://github.com/dailylights/dsh-webai-gateway
-- 备用仓库（Gitee）：https://gitee.com/daylights/dsh-webai-gateway
+- 备用仓库（Gitee）：https://gitee.com/dailylights/dsh-webai-gateway
 - 要求：Node.js >= 22；DSH 0.3.x（>=0.3.0-rc.3 <0.4.0）；仅监听 127.0.0.1
-- 发布包：优先使用 Release 中的 dsh-webai-gateway-4.2.1.tgz 或 dsh-webai-gateway.tgz
+- 发布包：优先使用 Release 中的 dsh-webai-gateway-4.2.2.tgz 或 dsh-webai-gateway.tgz
 
 【步骤 1：环境探测】
 1. 运行 node -v 与 dsh --version，确认 Node >= 22、DSH 0.3.x。
@@ -22,8 +22,8 @@
 1. 选择一个临时/工作目录，执行：
    git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
 2. 若 GitHub 不可达，改用：
-   git clone --depth 1 https://gitee.com/daylights/dsh-webai-gateway.git
-3. 进入目录后确认 package.json 的 name=dsh-webai-gateway、cordis.patch.yml 存在、version >= 4.2.1。
+   git clone --depth 1 https://gitee.com/dailylights/dsh-webai-gateway.git
+3. 进入目录后确认 package.json 的 name=dsh-webai-gateway、cordis.patch.yml 存在、version >= 4.2.2。
 
 【步骤 3：安装插件】
 1. 优先使用官方插件命令（把 <profile> 换成 desktop 或 web）：

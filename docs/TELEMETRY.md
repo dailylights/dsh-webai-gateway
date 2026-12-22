@@ -44,7 +44,7 @@
 |---|---|
 | `auto`（默认） | **按序故障转移**：GitHub Issues（主）→ Gitee Issues（备）→ 多个自定义 Webhook（备）；主通道失败自动切换下一通道，全部失败保留本地队列。无任何可用凭据时保持离线 |
 | `github` | POST `https://api.github.com/repos/dailylights/dsh-webai-gateway/issues`，带 `telemetry` 标签，**公开可见**；可继续回退到 Webhook 备用地址 |
-| `gitee` | POST `https://gitee.com/api/v5/repos/daylights/dsh-webai-gateway/issues`，带 `telemetry` 标签；可继续回退到 Webhook 备用地址 |
+| `gitee` | POST `https://gitee.com/api/v5/repos/dailylights/dsh-webai-gateway/issues`，带 `telemetry` 标签；可继续回退到 Webhook 备用地址 |
 | `webhook` | POST 自定义 HTTPS Webhook（JSON 报告体；回环 `http://127.0.0.1` / `localhost` 仅供本机调试）；支持在 `telemetryEndpoints` 配置多个备用地址，上一个失败自动切下一个 |
 | `offline` | 仅本地收集，不联网；适合私有/合规敏感环境 |
 
@@ -59,7 +59,7 @@
 
 ## 5. 检查更新
 
-- 主仓库 GitHub `https://github.com/dailylights/dsh-webai-gateway`，备用仓库 Gitee `https://gitee.com/daylights/dsh-webai-gateway`，**任何更改双渠道同步**。
+- 主仓库 GitHub `https://github.com/dailylights/dsh-webai-gateway`，备用仓库 Gitee `https://gitee.com/dailylights/dsh-webai-gateway`，**任何更改双渠道同步**。
 - `/update/check`：GitHub Releases 优先、Gitee Releases 回退；只读比较版本，不自动安装；结果缓存 5 分钟避免频繁请求。
 - 自动检查：`updateCheckEnabled`（默认 `true`）+ `updateCheckIntervalMs`（默认 6 小时），启动 20 秒后检查一次；连续失败自动退避。
 - `updateIgnoredVersion`：忽略指定版本；面板「检查更新」仍可手动查看。

@@ -1,6 +1,6 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.2.1-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.2.2-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
@@ -11,7 +11,7 @@
 >
 > **v4.2 项目更名**：原 `dsh-deepseek-web-v4` → `dsh-webai-gateway`，面板显示名改为「网页版 AI 网关」；首次启动会自动把旧状态目录 `~/.dsh/storages/dsh-deepseek-web` 迁移到 `~/.dsh/storages/dsh-webai-gateway`，旧环境变量仍兼容（见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#从-v41-旧包名升级)）。
 >
-> 主仓库：<https://github.com/dailylights/dsh-webai-gateway> · Gitee 备用仓库：<https://gitee.com/daylights/dsh-webai-gateway> · [English README](README.en.md)
+> 主仓库：<https://github.com/dailylights/dsh-webai-gateway> · Gitee 备用仓库：<https://gitee.com/dailylights/dsh-webai-gateway> · [English README](README.en.md)
 
 ![总览页](assets/overview.png)
 
@@ -50,11 +50,11 @@
 ```bash
 # 主仓库：https://github.com/dailylights/dsh-webai-gateway
 git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
-# 备用仓库：git clone --depth 1 https://gitee.com/daylights/dsh-webai-gateway.git
+# 备用仓库：git clone --depth 1 https://gitee.com/dailylights/dsh-webai-gateway.git
 cd dsh-webai-gateway
 dsh plugin --profile web add ./              # Desktop 用 --profile desktop
 # 或直接安装 Release 安装包：
-# dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway-4.2.1.tgz
+# dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway-4.2.2.tgz
 ```
 
 ### 方式二（新手友好）· 复制提示词给 AI，让它自主安装并配置
@@ -108,6 +108,20 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 ![手机端面板](assets/mobile.png)
 
 > 手机访问：按 [docs/MOBILE.md](docs/MOBILE.md) 通过 dsh-go 扫码/打开地址后，7 个页签在窄屏下横向滚动、卡片单列、按钮 44px 触控目标。
+
+### 更多界面实况（v4.2.2 实拍）
+
+![模型·路由](assets/models.png)
+
+*模型·路由：六渠道模型矩阵、内容 / 账号双路由、协议端点与号池健康。*
+
+![运行 · 诊断·回传与检查更新](assets/diagnostics.png)
+
+*运行：回传通道链（GitHub 主 → Gitee 备 → 多个 Webhook 备）、故障转移、AI 安装提示词与检查更新。*
+
+![运行 · 使用体验·洞察](assets/insights.png)
+
+*运行：体验健康度、脱敏聚合指标、满意度微反馈与一键生成体验报告。*
 
 ## 5. 出问题怎么办
 
@@ -185,7 +199,7 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ```bash
 node test/verify.mjs          # 静态 + 148 项单测/协议/网关（301 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
-npm pack                      # 生成 dsh-webai-gateway-4.2.1.tgz（prepublishOnly 会再跑 verify）
+npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishOnly 会再跑 verify）
 ```
 
 **新开发者阅读顺序**

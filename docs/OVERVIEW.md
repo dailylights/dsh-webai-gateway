@@ -1,6 +1,6 @@
 # dsh-webai-gateway 功能与机制总览
 
-> 版本：v4.2.1　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
+> 版本：v4.2.2　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
 > 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 API，带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
 
 ## v4.2 项目更名与兼容迁移
@@ -21,7 +21,7 @@
 - **自动迁移**：`server/config.mjs#ensureStateDir` 在新状态目录为空时，按「旧默认目录 → 包内 `state/`」顺序复制数据（账号/配置/台账/设备/AIMD/防封/映射），不覆盖新目录已有内容，旧目录保留。
 - **兼容回退**：旧环境变量在新变量未设置时继续生效；`lib/index.js` 的 `llm/stream` 预热同时识别新 provider id 与旧 `deepseek-web*`。
 - **刻意不改**：`/v1/*` 路径与既有模型 id（v4.2.1 扩展至 35 个）、响应头 `X-DSV4-*`/`X-DSW-*`、`PANEL_ID='dsw-v4-panel'`、locale 命名空间 `dswV4`、CSS 类 `dswx-*`、DeepSeek 上游请求体 `model: 'deepseek-web'`。
-- **仓库地址与双渠道同步**：主仓库为 GitHub `https://github.com/dailylights/dsh-webai-gateway`，备用仓库为 Gitee `https://gitee.com/daylights/dsh-webai-gateway`（owner `daylights`）。**每一项更改（提交、标签、发版）都同时推送到两个渠道**，用 `bash scripts/sync-remotes.sh`（`npm run sync`）执行并校验双端 SHA 一致；Gitee 历史默认分支 `master` 与 `main` 始终同提交。`package.json#repository/homepage/bugs`、`lib/index.js#fetchLatestRelease`（GitHub Releases 优先、Gitee OpenAPI 回退）、`lib/client.js#REPO_URL` 指向主仓库，面板同时展示 Gitee 备用仓库入口。`.github/` 工作流与 Issue/PR 模板用于主仓库。
+- **仓库地址与双渠道同步**：主仓库为 GitHub `https://github.com/dailylights/dsh-webai-gateway`，备用仓库为 Gitee `https://gitee.com/dailylights/dsh-webai-gateway`（owner `dailylights`）。**每一项更改（提交、标签、发版）都同时推送到两个渠道**，用 `bash scripts/sync-remotes.sh`（`npm run sync`）执行并校验双端 SHA 一致；Gitee 历史默认分支 `master` 与 `main` 始终同提交。`package.json#repository/homepage/bugs`、`lib/index.js#fetchLatestRelease`（GitHub Releases 优先、Gitee OpenAPI 回退）、`lib/client.js#REPO_URL` 指向主仓库，面板同时展示 Gitee 备用仓库入口。`.github/` 工作流与 Issue/PR 模板用于主仓库。
 
 ## v4.1 升级要点（分发 / 部署 / 移动端 / 侧边栏）
 

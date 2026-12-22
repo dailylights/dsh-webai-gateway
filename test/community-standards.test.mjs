@@ -54,12 +54,12 @@ test('双仓库地址一致：主仓库 GitHub、镜像 Gitee', () => {
   const updater = read('server/update-check.mjs');
   const readme = read('README.md');
   assert.ok(client.includes('https://github.com/dailylights/dsh-webai-gateway'));
-  assert.ok(client.includes('https://gitee.com/daylights/dsh-webai-gateway'));
+  assert.ok(client.includes('https://gitee.com/dailylights/dsh-webai-gateway'));
   assert.ok(updater.includes("const REPO_URL = 'https://github.com/'"));
   assert.ok(updater.includes("const GITEE_REPO_URL = 'https://gitee.com/'"));
   assert.ok(gate.includes("from '../server/update-check.mjs'"));
   assert.ok(readme.includes('https://github.com/dailylights/dsh-webai-gateway'));
-  assert.ok(readme.includes('https://gitee.com/daylights/dsh-webai-gateway'));
+  assert.ok(readme.includes('https://gitee.com/dailylights/dsh-webai-gateway'));
 });
 
 test('面板 Origin 守卫与 CORS 收窄', () => {

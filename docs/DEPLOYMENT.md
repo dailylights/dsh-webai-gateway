@@ -53,7 +53,7 @@ dsh --profile web
 # GitHub（未发布 npm 或想跟 main）
 dsh plugin --profile web add github:dailylights/dsh-webai-gateway
 # Gitee 备用仓库
-dsh plugin --profile web add https://gitee.com/daylights/dsh-webai-gateway.git
+dsh plugin --profile web add https://gitee.com/dailylights/dsh-webai-gateway.git
 
 # 本地目录 / tarball
 dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway
