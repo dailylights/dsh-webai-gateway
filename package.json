@@ -66,6 +66,7 @@
     "verify": "node test/verify.mjs",
     "verify:full": "node test/verify.mjs --full",
     "check": "node test/verify.mjs --full",
+    "sync": "bash scripts/sync-remotes.sh",
     "prepublishOnly": "node test/verify.mjs"
   },
   "keywords": [

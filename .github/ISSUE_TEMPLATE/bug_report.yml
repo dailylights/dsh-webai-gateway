@@ -64,8 +64,8 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: 脱敏日志 / 报错
-      description: 可附 `X-DSW-Request-Id`、面板「总览」最近流水摘要、`engine.log` 相关行（务必删掉凭据）
+      label: 脱敏日志 / 诊断包
+      description: 推荐在「运行 → 诊断·回传与检查更新」点「导出诊断包」并附上内容（已自动脱敏）；也可附 `X-DSW-Request-Id`、面板「总览」最近流水摘要、`engine.log` 相关行（务必删掉凭据）
       render: text
   - type: checkboxes
     id: checks

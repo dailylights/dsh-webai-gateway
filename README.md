@@ -4,14 +4,14 @@
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-248%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-271%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
 >
 > **v4.2 项目更名**：原 `dsh-deepseek-web-v4` → `dsh-webai-gateway`，面板显示名改为「网页版 AI 网关」；首次启动会自动把旧状态目录 `~/.dsh/storages/dsh-deepseek-web` 迁移到 `~/.dsh/storages/dsh-webai-gateway`，旧环境变量仍兼容（见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#从-v41-旧包名升级)）。
 >
-> 主仓库：<https://github.com/dailylights/dsh-webai-gateway> · Gitee 镜像：<https://gitee.com/daylights/dsh-webai-gateway> · [English README](README.en.md)
+> 主仓库：<https://github.com/dailylights/dsh-webai-gateway> · Gitee 备用仓库：<https://gitee.com/daylights/dsh-webai-gateway> · [English README](README.en.md)
 
 ![总览页](assets/overview.png)
 
@@ -26,6 +26,7 @@
 - **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
 - **可观测**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵（含协议覆盖）/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝；每个机制都有指标可查。
+- **匿名诊断与检查更新**：可选开启「错误日志定时回传」（默认关闭、强脱敏、可预览、支持 GitHub/Gitee Issues 与自定义 Webhook），自动检查最新 release（GitHub 主仓库优先、Gitee 备用回退）；开关集中展示在「运行 → 诊断·回传与检查更新」，详见 [docs/TELEMETRY.md](docs/TELEMETRY.md)。
 - **两个入口**：设置 →「网页版 AI 网关」；以及左栏「插件」组的 **AI 网关** 常驻图标（整页面板）。
 
 ## 2. 我需要什么
@@ -64,7 +65,7 @@ dsh --profile web
 ```bash
 # 主仓库：https://github.com/dailylights/dsh-webai-gateway
 git clone https://github.com/dailylights/dsh-webai-gateway.git
-# 或 Gitee 镜像：git clone https://gitee.com/daylights/dsh-webai-gateway.git
+# 或 Gitee 备用仓库：git clone https://gitee.com/daylights/dsh-webai-gateway.git
 dsh plugin --profile web add ./dsh-webai-gateway
 # 或：dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway.tgz
 ```
@@ -172,7 +173,7 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 129 项单测/协议/网关（248 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 136 项单测/协议/网关（271 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
 npm pack                      # 生成 dsh-webai-gateway-4.2.0.tgz（prepublishOnly 会再跑 verify）
 ```
@@ -183,11 +184,12 @@ npm pack                      # 生成 dsh-webai-gateway-4.2.0.tgz（prepublishO
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：进程模型、模块分层、请求链路、路由/防封状态机、状态文件、DSH 集成
 3. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)：本地起引擎、调试环境变量、真实 DSH web + 无头浏览器验证、测试写法、历史踩坑
 4. [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md)：Provider 契约、新增渠道/模型的 8 步与硬编码同步清单
-5. [docs/API.md](docs/API.md) · [docs/CONFIGURATION.md](docs/CONFIGURATION.md)：HTTP API/错误码/响应头 · 全部配置项与环境变量
+5. [docs/API.md](docs/API.md) · [docs/CONFIGURATION.md](docs/CONFIGURATION.md) · [docs/TELEMETRY.md](docs/TELEMETRY.md)：HTTP API/错误码/响应头 · 全部配置项与环境变量 · 匿名回传与检查更新
 6. 完整文档索引：[docs/README.md](docs/README.md)
 
 **改动约束（摘要）**：只监听回环；不伪造/随机化跨层指纹、不内置代理池；不静默降级（`strictModel` 明确 503）；新机制必须可被 metrics/ledger/面板观测；状态只写 `$DSH_HOME/storages/dsh-webai-gateway/`。详见 CONTRIBUTING。
 
+- **双渠道同步**：GitHub 为主仓库、Gitee 为备用仓库，任何提交/标签都同时推送两边：`npm run sync`（需 `GITHUB_TOKEN` / `GITEE_TOKEN` 环境变量）。
 - CI：`.github/workflows/test.yml`（push/PR 全量验证）；`.github/workflows/release.yml`（tag `v*`：校验版本/提交 → 测试 → pack+SHA256 → npm publish --provenance → GitHub Release）。**发版只走 CI，不本地手动 publish。**
 - 问题反馈：Issue 模板（`.github/ISSUE_TEMPLATE/`）与 PR 模板（`.github/PULL_REQUEST_TEMPLATE.md`）；安全问题按 [SECURITY.md](SECURITY.md) 私下披露。
 

@@ -26,6 +26,7 @@ import { handleMultiChat, handleImageGeneration } from './multi-gateway.mjs';
 import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint, auditBuiltin as abAuditBuiltin, resetAntiban as abReset, AB_DEFAULTS as AB_DEF } from './anti-ban-engine.mjs';
 // 实时请求指标 + 总览聚合（管理面板「总览」页）
 import * as metrics from './metrics.mjs';
+import { recordEvent } from './telemetry.mjs';
 import { buildOverview } from './overview.mjs';
 // v4.0：Responses API 桥 / 流式心跳 / 续期调度 / 设备身份审计
 import { handleResponses } from './responses-bridge.mjs';
@@ -71,6 +72,11 @@ const LOG_FILE = process.env.DSH_WEBAI_GATEWAY_LOG || process.env.DEEPSEEK_BRIDG
 const log = (...a) => {
   const line = new Date().toISOString() + ' ' + a.join(' ');
   console.log(line);
+  // 匿名错误回传采集：只记录脱敏后的错误摘要（不上报时仅落本地队列，不联网）
+  const text = a.join(' ');
+  if (/\b(error|failed|失败|异常|超时|限流|401|403|429|500|502|503|ECONN|ETIMEDOUT|upstream)\b/i.test(text)) {
+    recordEvent({ source: 'engine', message: text }, STATE_DIR);
+  }
 };
 
 const browser = new DeepSeekHttp(log);

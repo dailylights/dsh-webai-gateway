@@ -4,13 +4,13 @@
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-248%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-271%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
 > **v4.2 rename**: `dsh-deepseek-web-v4` → `dsh-webai-gateway` (display name "WebAI Gateway"). On first launch the old state directory `~/.dsh/storages/dsh-deepseek-web` is migrated to `~/.dsh/storages/dsh-webai-gateway`, and legacy environment variables remain supported (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 >
-> Primary repo: <https://github.com/dailylights/dsh-webai-gateway> · Mirror: <https://gitee.com/daylights/dsh-webai-gateway>
+> Primary repo: <https://github.com/dailylights/dsh-webai-gateway> · Backup repo (dual-channel sync): <https://gitee.com/daylights/dsh-webai-gateway>
 
 ![Overview](assets/overview.png)
 
@@ -104,7 +104,7 @@ curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/
 ## 6. Development & release
 
 ```bash
-node test/verify.mjs          # static + 129 unit/protocol/gateway tests (248 assertions, no deps)
+node test/verify.mjs          # static + 136 unit/protocol/gateway tests (271 assertions, no deps)
 node test/verify.mjs --full   # + real dsh --dump-config load check (requires a prepared profile)
 npm pack                      # produces dsh-webai-gateway-4.2.0.tgz
 ```

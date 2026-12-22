@@ -1,8 +1,16 @@
 # 更新日志
 
-完整版本历史。装哪个版本看 [GitHub Releases](https://github.com/dailylights/dsh-webai-gateway/releases)（[Gitee 镜像](https://gitee.com/daylights/dsh-webai-gateway/releases)）。
+完整版本历史。装哪个版本看 [GitHub Releases](https://github.com/dailylights/dsh-webai-gateway/releases)（[Gitee 备用仓库 Releases](https://gitee.com/daylights/dsh-webai-gateway/releases)）。
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
+
+### 未发布 · 匿名错误日志定时回传、检查更新与双渠道同步
+
+- **仓库角色与双渠道同步**：明确 GitHub 为主仓库、Gitee 为备用仓库；约定**每一项更改（提交、标签、发版）都同时同步两个渠道**。新增 `scripts/sync-remotes.sh` 与 `npm run sync`（推送 `origin main` 与 `gitee main`/`gitee master` + 全部标签并校验双端 SHA 一致）；`AGENTS.md`、`CONTRIBUTING.md`、`docs/OVERVIEW.md`、`docs/TELEMETRY.md` 同步记录该约定，Gitee 默认分支 `master` 与 `main` 保持一致。
+- **匿名错误日志定时回传（opt-in）**：新增 `server/telemetry.mjs`，采集 gate 与引擎的脱敏错误摘要（分类/错误码/渠道/模型/状态码/短消息），强脱敏抹除 token、cookie、邮箱、IP、路径、URL、凭据与用户内容；5 分钟同指纹去重计数，队列上限 500 条、单批 30 条，失败指数退避并保留队列。支持 `auto / github / gitee / webhook / offline` 五种目标，默认 `telemetryEnabled=false` 不联网。
+- **诊断与透明度**：面板「运行 → 诊断·回传与检查更新」新增回传总开关、目标、周期、Webhook、凭据、匿名安装 ID 开关，以及「预览回传内容」「立即回传」「清空队列」「导出脱敏诊断包」与状态行；新增 `/telemetry/status|preview|upload|clear`、`/support/bundle`。
+- **检查更新增强**：抽出 `server/update-check.mjs`，修正 GitHub 主仓库 owner 为 `dailylights`（Gitee 为 `daylights`）；新增 `updateCheckEnabled`（默认开）、`updateCheckIntervalMs`、`updateIgnoredVersion`，启动与定时自动检查、5 分钟结果缓存、连续失败退避，并新增 `/update/status`；面板展示自动检查开关、周期、忽略版本、上次检查时间与手动「检查更新」。
+- **文档与测试**：新增 `docs/TELEMETRY.md`，更新 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/OVERVIEW.md`、`docs/README.md`、README/README.en 与 `test/telemetry.test.mjs`；`node test/verify.mjs` 现为 **271 通过 / 0 失败**（136 项单测，CI `--full` 为 274）。
 
 ### 未发布 · 社区标准化、双仓库与安全加固
 

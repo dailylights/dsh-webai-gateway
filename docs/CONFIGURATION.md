@@ -122,6 +122,22 @@
 | `saveLoginCredential` | `true` | 登录成功时本地加密保存邮箱+密码（供自动重填/重登） |
 | `probeIntervalMs` | `1800000` | 登录态主动探活间隔（30 分钟；0 关闭） |
 
+### 5.1 匿名错误日志定时回传与检查更新
+
+面板入口：**「运行」→「诊断·回传与检查更新」**。默认不联网，详见 [TELEMETRY.md](TELEMETRY.md)。
+
+| 键 | 默认 | 作用 |
+|---|---|---|
+| `telemetryEnabled` | `false` | 是否开启错误日志定时回传（opt-in，默认关闭）；关闭时仅本地采集，不联网 |
+| `telemetryIntervalMs` | `21600000`（6 小时） | 回传周期；下限 `300000`（5 分钟），失败自动指数退避（上限 24 小时） |
+| `telemetryTarget` | `'auto'` | `auto` / `github`（GitHub Issues 主仓库）/ `gitee`（Gitee Issues 备用仓库）/ `webhook`（自定义 HTTPS Webhook）/ `offline`（仅本地收集） |
+| `telemetryEndpoint` | `''` | 自定义 Webhook 地址（仅 HTTPS，回环调试允许 `http://127.0.0.1` / `localhost`） |
+| `telemetryToken` | `''` | 可选回传凭据；留空则读取环境变量 `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN` / `GITHUB_TOKEN` / `GITEE_TOKEN`；仅存本机 `config.json`（0600） |
+| `telemetryInstanceId` | `true` | 是否附带匿名随机 UUID（不含设备/网络标识），便于合并同一安装的重复反馈 |
+| `updateCheckEnabled` | `true` | 启动时与按周期自动检查最新 release（GitHub 主仓库优先、Gitee 备用仓库回退） |
+| `updateCheckIntervalMs` | `21600000`（6 小时） | 自动检查周期；下限 30 分钟，连续失败自动退避 |
+| `updateIgnoredVersion` | `''` | 忽略某个版本号（如 `4.3.0`），仍可在面板手动检查 |
+
 ## 6. 环境变量（覆盖/调试）
 
 配置之外的运行时变量（多数在进程启动时读取）：
@@ -134,6 +150,7 @@
 | `DSH_WEBAI_GATEWAY_ENGINE_PORT` | gate+1 | 引擎端口覆盖 |
 | `DSH_WEBAI_GATEWAY_LOGIN_PORT` | `18090` | 登录辅助代理端口 |
 | `DSH_WEBAI_GATEWAY_LOG` | `/tmp/webai-gateway.log` | 引擎日志路径 |
+| `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN` / `GITHUB_TOKEN` / `GITEE_TOKEN` | 空 | 匿名错误回传凭据（仅 `telemetryEnabled=true` 时使用；不会写入回传内容） |
 | `DSW_REFRESH_CHECK_MS` | `60000` | 续期调度检查间隔 |
 | 旧变量（v4.2 前） | — | `DSH_DEEPSEEK_WEB_STATE` / `DEEPSEEK_BRIDGE_PORT` / `DEEPSEEK_ENGINE_PORT` / `DSH_DEEPSEEK_LOGIN_PORT` / `DEEPSEEK_BRIDGE_LOG` 仍兼容（新变量未设置时生效） |
 | `DSW_CONTEXT_WINDOW` | `131072` | 上下文窗口覆盖（usage 保护） |

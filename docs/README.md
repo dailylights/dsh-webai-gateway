@@ -12,6 +12,7 @@
 | 4 | [MOBILE.md](MOBILE.md) | 手机与 dsh-go 适配、安全边界、验收清单 |
 | 5 | [SIDEBAR.md](SIDEBAR.md) | 侧边栏常驻入口实现与手动验证步骤 |
 | 6 | [ANTI-BAN.md](ANTI-BAN.md) | 防封六类信号、熔断三态、全部参数与不采用清单 |
+| 7 | [TELEMETRY.md](TELEMETRY.md) | 匿名错误日志定时回传、脱敏边界、检查更新与双渠道同步约定 |
 | — | [../SECURITY.md](../SECURITY.md) · [../CHANGELOG.md](../CHANGELOG.md) | 风险/披露渠道 · 版本变化 |
 
 ## 我是开发者 / 维护者
@@ -51,7 +52,7 @@ curl -s http://127.0.0.1:19181/health
 
 - `cordis.patch.yml`：DSH provider 与 31 个模型注册（改模型必须同步）。
 - `test/verify.mjs`：一键验证；`test/*.test.mjs`：单元/协议/网关/侧边栏测试。
-- `scripts/`：`setup.sh`、`setup.ps1`、`check-dsh.sh`。
+- `scripts/`：`setup.sh`、`setup.ps1`、`check-dsh.sh`、`sync-remotes.sh`（GitHub 主仓库 + Gitee 备用仓库双渠道同步）。
 - `.github/`：`workflows/{test,release,stable-tarball}.yml`、Issue 模板、PR 模板。
 - `vendor/`：第三方/搬迁代码与许可（见 `THIRD-PARTY-NOTICES.md`）。
 - `locale/{zh,en}.json` · `icon.svg` · `screenshots.json`：DSH 插件市场元数据、图标与截图清单。

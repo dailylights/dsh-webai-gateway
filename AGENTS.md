@@ -7,7 +7,7 @@
 DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火 **6 家网页版**统一反代为 OpenAI Chat / Anthropic Messages / Responses / Images 兼容接口，带三层路由、号池调度、v4 防封引擎和 7 页签实时总览面板。
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
-- 镜像仓库：<https://gitee.com/daylights/dsh-webai-gateway>
+- 备用仓库（双渠道同步）：<https://gitee.com/daylights/dsh-webai-gateway>
 - 版本：v4.2.0 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
 
 ## 目录地图
@@ -24,8 +24,11 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 | `server/anti-ban-engine.mjs` 等 | 六类风控信号、熔断三态、账号 RPM、三级配额、AIMD、指纹/设备审计、夜间节律、续期/探活 |
 | `cordis.patch.yml` | DSH provider 与 **31 个模型/别名**注册；改模型必须同步此文件 |
 | `locale/{zh,en}.json` | 插件市场元数据（`meta.title/description/detail`） |
+| `docs/TELEMETRY.md` | 匿名回传、脱敏边界、检查更新与双渠道同步约定 |
 | `icon.svg` / `screenshots.json` / `assets/` | 图标与面板截图 |
-| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（129 项单测，248 项断言） |
+| `server/telemetry.mjs` / `server/update-check.mjs` | 匿名错误日志定时回传（脱敏/去重/回传/诊断包）/ 检查更新（GitHub 主、Gitee 备） |
+| `scripts/sync-remotes.sh` | GitHub 主仓库 + Gitee 备用仓库双渠道同步与 SHA 一致性校验 |
+| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（136 项单测，271 项断言） |
 | `docs/` | 用户与维护者文档（见 `docs/README.md` 权威来源表） |
 
 ## 硬约束（改动前必读）
@@ -38,15 +41,17 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 6. **可观测**：新机制必须能在 `metrics` / `ledger` / `overview` / 面板中查到；指标与日志不得包含 token、cookie 或请求正文。
 7. **单账号并发固定 1**：不提供调大入口。
 8. **许可一致**：沿用 GPL-3.0-only，与上游保持一致，不改为 MIT/Apache。
+9. **双渠道同步（强制）**：GitHub 是主仓库（`origin`），Gitee 是备用仓库（`gitee`）。**每一项更改（提交、标签、发版）都必须同时同步到两个渠道**，禁止只推一边。提交后运行 `bash scripts/sync-remotes.sh`（或 `npm run sync`，需 `GITHUB_TOKEN` / `GITEE_TOKEN` 环境变量），脚本会推 `origin main` 与 `gitee main`/`gitee master` + 全部标签并逐项校验 SHA 一致。Gitee 历史默认分支为 `master`，始终与 `main` 保持同一提交。
 
 ## 常用命令
 
 ```bash
-node test/verify.mjs          # 静态 + 129 项单测/协议/网关（248 项断言，零外部依赖）
+node test/verify.mjs          # 静态 + 136 项单测/协议/网关（271 项断言，零外部依赖）
 npm test                      # 仅运行 node:test 单元测试
 node test/verify.mjs --full   # 额外 L4：需先装 DSH CLI 并准备 profile
 npm pack --dry-run            # 检查发布包内容（prepublishOnly 会跑 verify）
 bash scripts/check-dsh.sh     # 检查本机 DSH 与 profile 环境
+npm run sync                  # 双渠道同步（GitHub 主仓库 + Gitee 备用仓库，需两个令牌环境变量）
 ```
 
 ## 改动检查清单

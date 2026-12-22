@@ -21,7 +21,7 @@
 - **自动迁移**：`server/config.mjs#ensureStateDir` 在新状态目录为空时，按「旧默认目录 → 包内 `state/`」顺序复制数据（账号/配置/台账/设备/AIMD/防封/映射），不覆盖新目录已有内容，旧目录保留。
 - **兼容回退**：旧环境变量在新变量未设置时继续生效；`lib/index.js` 的 `llm/stream` 预热同时识别新 provider id 与旧 `deepseek-web*`。
 - **刻意不改**：`/v1/*` 路径与 31 个模型 id、响应头 `X-DSV4-*`/`X-DSW-*`、`PANEL_ID='dsw-v4-panel'`、locale 命名空间 `dswV4`、CSS 类 `dswx-*`、DeepSeek 上游请求体 `model: 'deepseek-web'`。
-- **仓库地址**：主仓库为 GitHub `https://github.com/dailylights/dsh-webai-gateway`，Gitee 镜像为 `https://gitee.com/daylights/dsh-webai-gateway`（owner `daylights`）；`package.json#repository/homepage/bugs`、`lib/index.js#fetchLatestRelease`（GitHub Releases 优先、Gitee OpenAPI 回退）、`lib/client.js#REPO_URL` 指向主仓库，面板同时展示 Gitee 镜像入口。`.github/` 工作流与 Issue/PR 模板用于主仓库。
+- **仓库地址与双渠道同步**：主仓库为 GitHub `https://github.com/dailylights/dsh-webai-gateway`，备用仓库为 Gitee `https://gitee.com/daylights/dsh-webai-gateway`（owner `daylights`）。**每一项更改（提交、标签、发版）都同时推送到两个渠道**，用 `bash scripts/sync-remotes.sh`（`npm run sync`）执行并校验双端 SHA 一致；Gitee 历史默认分支 `master` 与 `main` 始终同提交。`package.json#repository/homepage/bugs`、`lib/index.js#fetchLatestRelease`（GitHub Releases 优先、Gitee OpenAPI 回退）、`lib/client.js#REPO_URL` 指向主仓库，面板同时展示 Gitee 备用仓库入口。`.github/` 工作流与 Issue/PR 模板用于主仓库。
 
 ## v4.1 升级要点（分发 / 部署 / 移动端 / 侧边栏）
 
@@ -479,6 +479,7 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 | 登录 | `/login/embed`、`/login/browser`、`/login/password`、`/login/password/batch`、`/login/email`、`/login/verify`、`/login/token`、`/login/token/batch`、`/login/mfa/send`、`/login/mfa/verify`、`/login/apple`、`/login/sessions`、`/login/restore`、`/login/sessions/forget`、`/apple` |
 | 引擎与运行 | `/engine/start`、`/engine/stop`、`/browser/engine`、`/browser/engine/install`、`/browser/engine/remove`、`/transport/probe`、`/transport/probe-native` |
 | 配置与维护 | `/config`、`/config/reset`、`/usage/reset`、`/reset-trace`、`/factory-reset`、`/update/check`、`/update/install` |
+| 诊断回传与检查更新 | `/telemetry/status`、`/telemetry/preview`、`POST /telemetry/upload`、`POST /telemetry/clear`、`/support/bundle`、`/update/status` |
 
 ---
 
@@ -509,6 +510,7 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 
 - 所有监听均为 `127.0.0.1`；面板接口做同源/回环 Origin 守卫（非回环来源返回 403），仅 `POST /login/token` 对 `https://chat.deepseek.com` 书签脚本开放受控 CORS，不对外暴露。
 - 凭据仅保存在本地状态目录（目录权限 0700），响应/指标/日志不含 token、cookie、请求正文。
+- 匿名错误回传默认关闭（opt-in）；只上报脱敏错误摘要（分类/错误码/渠道/模型/状态码），绝不含凭据、提示词、账号或用户身份；面板可预览回传内容并导出脱敏诊断包，详见 [TELEMETRY.md](TELEMETRY.md)。
 - 网页版登录态自动化处于各平台服务条款边缘，**可能触发限流、禁言或封号**：请只用小号验证、不要绑定主账号、不要公网暴露、避免频繁切换网络/IP。
 - 防封机制只能降低概率、不能消除风险；长期稳定使用请使用官方 API。
 
@@ -517,9 +519,9 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 ## 14. 测试与验证
 
 - 命令：`cd dsh-webai-gateway && node test/verify.mjs`（无需安装 DSH CLI）；安装 DSH CLI 并准备 profile 后可运行 `node test/verify.mjs --full`
-- 当前结果：**248 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **251 通过 / 0 失败**
+- 当前结果：**271 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **274 通过 / 0 失败**
   - L1 静态：manifest、许可证、dsh.bundle、cordis 31 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
-  - L2+L3 单测与集成：**129 项**（含 v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
+  - L2+L3 单测与集成：**136 项**（含匿名回传/更新检查/双渠道同步 7 项、v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider
   - 引擎 e2e：`/health`、`/admin/overview` 结构、失败请求指标记账
 - 待用户完成：各渠道真实 token 的 L5 端到端实测（用小号）。
@@ -545,13 +547,16 @@ dsh-webai-gateway/
 │  ├─ request-mode.mjs   请求模式；usage.mjs token 口径；ledger.mjs 台账
 │  ├─ responses-bridge.mjs Responses API；sse-heartbeat.mjs 流式心跳
 │  ├─ token-refresh.mjs 续期调度；daily-probe.mjs 每日探活
+│  ├─ telemetry.mjs     匿名错误日志定时回传（脱敏/去重/队列/预览/诊断包）
+│  ├─ update-check.mjs  检查更新（GitHub 主仓库优先、Gitee 备用回退）
 │  ├─ engine-http.mjs    DeepSeek HTTP 引擎；http/native/browser transport
 │  ├─ providers/         base / registry / manager / kimi / qwen / spark / doubao / yuanbao
 │  ├─ login / relogin / credentials / token-check / device / groups / warmup
 │  └─ stream-parser / json-stream / vision-adapter
 ├─ vendor/               keb anthropic 桥、yuanbao QIMEI 签名器（gzip）
-├─ test/                 verify.mjs + 9 个测试文件
+├─ test/                 verify.mjs + 13 个 *.test.mjs 测试文件
 ├─ docs/                 OVERVIEW / COMPETITIVE-ANALYSIS / ANTI-BAN-RESEARCH 等
+├─ scripts/              setup.sh / setup.ps1 / check-dsh.sh / sync-remotes.sh
 └─ cordis.patch.yml      DSH provider 模型注册（31 个）
 ```
 

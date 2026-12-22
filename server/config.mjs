@@ -157,6 +157,18 @@ export const DEFAULTS = {
   switchIntervalMin: 0,
   defaultAccount: null, // 不指定时按账号池轮询
   port: Number(process.env.DSH_WEBAI_GATEWAY_PORT || process.env.DEEPSEEK_BRIDGE_PORT || 18081),
+  // ===== 匿名错误日志定时回传（opt-in，详见 server/telemetry.mjs）=====
+  // 默认关闭：用户需在插件页「运行 → 诊断·回传」显式开启；只上报脱敏错误摘要，绝不含凭据与提示词
+  telemetryEnabled: false,
+  telemetryIntervalMs: 6 * 60 * 60 * 1000, // 回传周期（毫秒），下限 5 分钟
+  telemetryTarget: 'auto', // auto | github | gitee | webhook | offline
+  telemetryEndpoint: '', // 自定义 HTTPS Webhook 地址（target=webhook 时必填）
+  telemetryToken: '', // 可选；留空则读取环境变量 DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN / GITHUB_TOKEN / GITEE_TOKEN
+  telemetryInstanceId: true, // 匿名随机 UUID，便于合并同一安装的重复反馈；可关闭
+  // ===== 自动检查更新 =====
+  updateCheckEnabled: true, // 启动时与定时自动检查最新 release
+  updateCheckIntervalMs: 6 * 60 * 60 * 1000,
+  updateIgnoredVersion: '', // 忽略指定版本（留空则不忽略）
   // 设置页卡片显示顺序（由设置页最下方的「页面设置」修改）
   sectionOrder: ['usage', 'ledger', 'models', 'antiban', 'engine', 'accounts', 'addAccount', 'sessions', 'diagnostics'],
 };
@@ -330,6 +342,16 @@ export function saveConfig(patch) {
   clean.embedLogin = clean.embedLogin !== false;
   clean.saveLoginCredential = clean.saveLoginCredential !== false;
   clean.sectionOrder = normalizeSectionOrder(clean.sectionOrder);
+  // 诊断回传与更新检查参数规整
+  clean.telemetryEnabled = clean.telemetryEnabled === true;
+  clean.telemetryIntervalMs = Math.max(5 * 60 * 1000, Math.min(24 * 3600 * 1000, Number(clean.telemetryIntervalMs) || DEFAULTS.telemetryIntervalMs));
+  clean.telemetryTarget = ['auto', 'github', 'gitee', 'webhook', 'offline'].includes(clean.telemetryTarget) ? clean.telemetryTarget : 'auto';
+  clean.telemetryEndpoint = String(clean.telemetryEndpoint || '').trim().slice(0, 300);
+  clean.telemetryToken = String(clean.telemetryToken || '').trim().slice(0, 300);
+  clean.telemetryInstanceId = clean.telemetryInstanceId !== false;
+  clean.updateCheckEnabled = clean.updateCheckEnabled !== false;
+  clean.updateCheckIntervalMs = Math.max(30 * 60 * 1000, Math.min(7 * 24 * 3600 * 1000, Number(clean.updateCheckIntervalMs) || DEFAULTS.updateCheckIntervalMs));
+  clean.updateIgnoredVersion = String(clean.updateIgnoredVersion || '').trim().replace(/^v/, '').slice(0, 24);
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(clean, null, 2), { mode: 0o600 });
   return clean;
 }
