@@ -8,7 +8,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
 - 备用仓库（双渠道同步）：<https://gitee.com/dailylights/dsh-webai-gateway>
-- 版本：v4.6.0 · 许可：MITNC-1.0（MIT + NO CLAUDE） · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
+- 版本：v4.6.1 · 许可：MITNC-1.0（MIT + NO CLAUDE） · Node >= 22 · DSH `>=0.3.0-rc.2 <0.4.0`
 
 ## 目录地图
 

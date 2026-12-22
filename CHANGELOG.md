@@ -4,6 +4,12 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.6.1 · 兼容 DSH 0.3.0-rc.2
+
+- **放宽宿主范围**：`engines.dsh` 由 `>=0.3.0-rc.3 <0.4.0` 调整为 `>=0.3.0-rc.2 <0.4.0`。`0.3.0-rc.2 → rc.3` 上游只改了 Computer Use（CUA）默认启用/虚拟指针与若干修复，没有插件 API 变更；本插件不依赖任何 `@deepseek-ai/dsh*` npm 包，只使用 `webServer`、`slots`、`locale`、`sidebar` 等 0.2/0.3 通用宿主接口，因此 rc.2 可直接运行。
+- **文档同步**：README / README.en、`docs/OVERVIEW.md`、`docs/DEPLOYMENT.md`、`AGENTS.md`、`AI-INSTALL-PROMPT.md`、`scripts/setup.sh`、`scripts/check-dsh.sh`、issue 模板与测试断言全部改为 `>=0.3.0-rc.2`。
+- 测试：`node test/verify.mjs` 仍为 **346 通过 / 0 失败**（193 项单测）。
+
 ### v4.6.0 · 元宝渠道全方位临时封禁
 
 - **封禁单一事实源**：新增 `server/channel-ban.mjs`（`BANNED_CHANNELS` 记录元宝的封禁版本 v4.6.0、日期与原因）；解封只需移除条目，同步 `cordis.patch.yml` 与测试后重新发布。

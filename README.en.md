@@ -1,6 +1,6 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.6.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.6.1-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
@@ -36,7 +36,7 @@
 | Item | Requirement |
 |---|---|
 | Node.js | **>= 22** |
-| DSH | **>= 0.3.0-rc.3 < 0.4.0** (`engines.dsh` in `package.json`) |
+| DSH | **>= 0.3.0-rc.2 < 0.4.0** (`engines.dsh` in `package.json`) |
 | OS | Linux / macOS / Windows; mobile via dsh-go Web panel |
 | Browser kernel | **Optional**. Transport defaults to `auto`: real Chromium → native (curl_cffi TLS) → node fallback |
 | dsh-go | Optional (only needed for LAN / mobile access); this plugin itself only binds `127.0.0.1` |

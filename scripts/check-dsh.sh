@@ -25,7 +25,7 @@ if ! command -v dsh >/dev/null 2>&1; then
   exit 1
 fi
 DSH_V="$(dsh --version 2>/dev/null | head -n 1 | tr -d '\r')"
-echo "[i] DSH 版本：$DSH_V（本插件要求 >=0.3.0-rc.3 <0.4.0）"
+echo "[i] DSH 版本：$DSH_V（本插件要求 >=0.3.0-rc.2 <0.4.0）"
 case "$DSH_V" in
   0.3.*) echo "[✓] DSH 版本在支持范围内" ;;
   *) echo "[!] 当前 DSH 版本不在声明范围（0.3.x）内；如安装被拒绝，请升级 DSH 或使用兼容版本" ;;

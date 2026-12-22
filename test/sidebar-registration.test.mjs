@@ -114,7 +114,7 @@ test('apply() 在缺少 layout/sidebar 槽的旧宿主下不会抛错（降级�
 });
 
 test('package.json v4.2 发布字段完整（files 含 cordis.patch.yml / 客户端注入 / engines）', () => {
-  assert.equal(pkg.version, '4.6.0');
+  assert.equal(pkg.version, '4.6.1');
   assert.equal(pkg.main, 'index.js');
   assert.ok(pkg.files.includes('cordis.patch.yml'));
   assert.ok(pkg.files.includes('index.js'));
@@ -130,7 +130,7 @@ test('package.json v4.2 发布字段完整（files 含 cordis.patch.yml / 客户
   }
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.match(pkg.engines.node, />=\s*22/);
-  assert.match(pkg.engines.dsh, />=0\.3\.0-rc\.3/);
+  assert.match(pkg.engines.dsh, />=0\.3\.0-rc\.2/);
 });
 
 test('面板 CSS 含移动端响应式与 44px 触控目标', () => {

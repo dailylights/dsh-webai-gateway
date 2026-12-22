@@ -1,6 +1,6 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.6.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.6.1-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
@@ -38,7 +38,7 @@
 | 项 | 要求 |
 |---|---|
 | Node.js | **>= 22** |
-| DSH | **>= 0.3.0-rc.3 < 0.4.0**（`package.json` 的 `engines.dsh`；不满足范围会被拒绝安装/激活） |
+| DSH | **>= 0.3.0-rc.2 < 0.4.0**（`package.json` 的 `engines.dsh`；不满足范围会被拒绝安装/激活） |
 | 操作系统 | Linux / macOS / Windows；手机端通过 dsh-go 访问 Web 面板 |
 | 浏览器内核 | **非必需**。传输层默认 `auto`：真实 Chromium → native（curl_cffi TLS）→ node 兜底；也可不装浏览器直接用原生/直连 |
 | dsh-go | 可选（仅手机/局域网访问需要）；本插件自身只监听 `127.0.0.1`，不监听 `0.0.0.0` |
@@ -137,7 +137,7 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 |---|---|
 | 装完界面没有本插件 | profile 装错：Desktop 用 `--profile desktop`，web/手机用 `--profile web`；装完要重启 DSH 或 Ctrl+R |
 | `dump-config` 看不到本插件/模型 | 检查 profile 的 `dsh.profile.bundles` 是否含 `dsh-webai-gateway`；检查 `package.json` 是否含 `cordis.patch.yml`（发布包 `files` 已包含） |
-| 安装被拒：版本不满足 | 升级/切换 DSH 到 `0.3.x`（`engines.dsh >=0.3.0-rc.3 <0.4.0`）；确认 `dsh --version` |
+| 安装被拒：版本不满足 | 升级/切换 DSH 到 `0.3.x`（`engines.dsh >=0.3.0-rc.2 <0.4.0`）；确认 `dsh --version` |
 | 节点启动失败 | 需要 Node.js >= 22；`node -v` 检查 |
 | 面板空白/接口 404 | 确认已重启 DSH；看「运行 → 日志」与 `$DSH_HOME/storages/dsh-webai-gateway/engine.log` |
 | 401/403 登录失效 | 「登录」页重新登录；账号会自动标记 `authExpired` 并尝试保存密码自动重登 |

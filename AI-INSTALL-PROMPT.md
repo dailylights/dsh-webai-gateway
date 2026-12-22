@@ -10,7 +10,7 @@
 - 名称：dsh-webai-gateway（网页版 AI 网关：DeepSeek / 豆包 / 千问 / Kimi / 讯飞星火五渠道统一反代；腾讯元宝自 v4.6.0 起临时封禁）
 - 主仓库（GitHub）：https://github.com/dailylights/dsh-webai-gateway
 - 备用仓库（Gitee）：https://gitee.com/dailylights/dsh-webai-gateway
-- 要求：Node.js >= 22；DSH 0.3.x（>=0.3.0-rc.3 <0.4.0）；仅监听 127.0.0.1
+- 要求：Node.js >= 22；DSH 0.3.x（>=0.3.0-rc.2 <0.4.0）；仅监听 127.0.0.1
 - 发布包：优先使用 Release 中的 dsh-webai-gateway-4.2.2.tgz 或 dsh-webai-gateway.tgz
 
 【步骤 1：环境探测】

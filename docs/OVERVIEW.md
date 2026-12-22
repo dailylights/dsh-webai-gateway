@@ -1,6 +1,6 @@
 # dsh-webai-gateway 功能与机制总览
 
-> 版本：v4.6.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
+> 版本：v4.6.1　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
 > 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 讯飞星火** 五家网页版统一反代成 API（腾讯元宝自 v4.6.0 起临时封禁），带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
 
 ## v4.2 项目更名与兼容迁移
@@ -28,7 +28,7 @@
 | 维度 | 内容 |
 |---|---|
 | 侧边栏入口 | `sidebar.panellist`（左栏「插件」组，id=`dsw-v4-panel`）+ `main`（整页面板，key 同名）双注册；关闭 `layout.selectPanel(null)`；保留设置页入口；locale 自有命名空间 `dswV4`，标题回退防原始 key |
-| 发布形态 | 根入口 `index.js` 转发 name/inject/apply；`files` 含 `cordis.patch.yml`/docs/scripts/assets；`engines.node>=22`、`engines.dsh>=0.3.0-rc.3 <0.4.0`；`dsh.client.inject` 声明 locale/ui-slots/ui-sidebar/ui-settings；客户端模块 id 对齐包名 |
+| 发布形态 | 根入口 `index.js` 转发 name/inject/apply；`files` 含 `cordis.patch.yml`/docs/scripts/assets；`engines.node>=22`、`engines.dsh>=0.3.0-rc.2 <0.4.0`；`dsh.client.inject` 声明 locale/ui-slots/ui-sidebar/ui-settings；客户端模块 id 对齐包名 |
 | 移动端 | ≤640px 页签横向滚动、卡片收窄、统计 2 列、矩阵横滚；coarse 指针按钮 44px；标题栏窄屏隐藏副标题；复制统一 `copyText` 降级；不依赖 `crypto.randomUUID` |
 | 文档/脚本 | README 五问速查（含真实截图）；SECURITY、DEPLOYMENT、MOBILE、SIDEBAR、ANTI-BAN；setup.sh / setup.ps1 / check-dsh.sh |
 | CI/CD | test.yml（push/PR → verify --full）；release.yml（tag → 校验 → 测试 → npm pack + SHA256 → npm publish --provenance → GitHub Release） |

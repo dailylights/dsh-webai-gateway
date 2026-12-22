@@ -38,7 +38,7 @@ DSH_V="$(dsh --version 2>/dev/null | head -n 1 | tr -d '\r')"
 echo "[i] Node $(node -v) · DSH $DSH_V"
 case "$DSH_V" in
   0.3.*) ;;
-  *) echo "[!] 当前 DSH 版本为 $DSH_V，本插件声明 engines.dsh 为 >=0.3.0-rc.3 <0.4.0；如被拒绝请升级/切换 DSH。" ;;
+  *) echo "[!] 当前 DSH 版本为 $DSH_V，本插件声明 engines.dsh 为 >=0.3.0-rc.2 <0.4.0；如被拒绝请升级/切换 DSH。" ;;
 esac
 
 if [ -f "$SPEC/package.json" ] && [ "$(basename "$SPEC")" != "dsh-webai-gateway" ]; then

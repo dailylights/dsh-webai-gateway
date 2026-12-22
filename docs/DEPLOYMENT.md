@@ -7,7 +7,7 @@
 ```bash
 bash scripts/check-dsh.sh     # 检查 Node>=22、dsh 版本、profiles 与本插件安装状态
 node -v                       # 需要 >= 22
-dsh --version                 # 需要 0.3.x（engines.dsh >=0.3.0-rc.3 <0.4.0）
+dsh --version                 # 需要 0.3.x（engines.dsh >=0.3.0-rc.2 <0.4.0）
 ```
 
 插件只监听回环地址：
@@ -111,7 +111,7 @@ ssh -N -L 18081:127.0.0.1:18081 -L 18082:127.0.0.1:18082 user@remote-host
 | 错误/现象 | 原因 | 处理 |
 |---|---|---|
 | 安装成功但界面无入口 | profile 不匹配（desktop vs web），或未重启/未重载 | 用正确 profile 重装；完全重启 DSH / Ctrl+R |
-| `engines.dsh` 不满足 / 安装被拒绝 | DSH 版本不在 `>=0.3.0-rc.3 <0.4.0` | 升级 DSH；或使用与当前 DSH 匹配的插件版本 |
+| `engines.dsh` 不满足 / 安装被拒绝 | DSH 版本不在 `>=0.3.0-rc.2 <0.4.0` | 升级 DSH；或使用与当前 DSH 匹配的插件版本 |
 | `dsh: command not found` | 未安装 DSH 或 PATH 不含 | 安装官方 DSH CLI，`which dsh` 确认 |
 | `dump-config` 无 `webai-gateway` | profile 的 `dsh.profile.bundles` 缺本包，或包缺 `cordis.patch.yml` | 重装插件；确认 `npm pack` 产物含 `cordis.patch.yml`（`files` 已声明） |
 | 面板接口 404 | 插件未激活或浏览器缓存旧 bundle | 重启 DSH；硬刷新；检查 `engine.log` |
