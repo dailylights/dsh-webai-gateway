@@ -12,6 +12,7 @@
  */
 
 import { CAP } from './base.mjs';
+import { isChannelBanned, channelBan } from '../channel-ban.mjs';
 
 /**
  * 各渠道静态定义。
@@ -119,6 +120,7 @@ export const AUTO_MODEL = {
 export function allModels() {
   const out = [];
   for (const ch of Object.values(CHANNELS)) {
+    if (isChannelBanned(ch.id)) continue;
     for (const m of ch.models) {
       out.push({
         id: m.id,
@@ -177,13 +179,19 @@ export function findModel(modelId) {
 /** 面板/API 用的渠道摘要（不含凭据） */
 export function channelSummaries(config = {}) {
   const enabled = config.channelsEnabled || {};
-  return Object.values(CHANNELS).map((ch) => ({
-    id: ch.id,
-    name: ch.name,
-    display: ch.display,
-    enabled: enabled[ch.id] !== false,
-    modelCount: ch.models.length,
-    capabilities: [...new Set(ch.models.flatMap((m) => m.caps))],
-    quotaNote: ch.quotaNote,
-  }));
+  return Object.values(CHANNELS).map((ch) => {
+    const ban = channelBan(ch.id);
+    return {
+      id: ch.id,
+      name: ch.name,
+      display: ch.display,
+      enabled: ban ? false : enabled[ch.id] !== false,
+      banned: !!ban,
+      banReason: ban ? ban.reason : '',
+      banSince: ban ? ban.since : '',
+      modelCount: ch.models.length,
+      capabilities: [...new Set(ch.models.flatMap((m) => m.caps))],
+      quotaNote: ch.quotaNote,
+    };
+  });
 }

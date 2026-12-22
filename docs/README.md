@@ -50,7 +50,7 @@ curl -s http://127.0.0.1:19181/health
 
 ## 仓库其他入口
 
-- `cordis.patch.yml`：DSH provider 与 35 个模型注册（改模型必须同步）。
+- `cordis.patch.yml`：DSH provider 与 29 个模型注册（改模型必须同步；元宝模型自 v4.6.0 移除）。
 - `test/verify.mjs`：一键验证；`test/*.test.mjs`：单元/协议/网关/侧边栏测试。
 - `scripts/`：`setup.sh`、`setup.ps1`、`check-dsh.sh`、`sync-remotes.sh`（GitHub 主仓库 + Gitee 备用仓库双渠道同步）。
 - `.github/`：`workflows/{test,release,stable-tarball}.yml`、Issue 模板、PR 模板。

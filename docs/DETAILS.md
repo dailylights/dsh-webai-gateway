@@ -284,7 +284,7 @@ MIT License
   config:
     providers:
       webai-gateway:
-        displayName: 网页版 AI 网关（六渠道）
+        displayName: 网页版 AI 网关（五渠道）
         api: openai-completions
         baseURL: http://127.0.0.1:18081/v1
         apiKeyEnv: WEBAI_GATEWAY_API_KEY

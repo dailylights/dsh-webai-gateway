@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.5.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.6.0-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-338%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-346%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
@@ -20,7 +20,7 @@
 
 ## 1. What it does
 
-- **6 channels, 35 models/aliases**: DeepSeek V4 family + Doubao + Qwen + Kimi + Yuanbao + Spark, all registered in the DSH model picker (including `auto` cross-channel routing). Includes Doubao web search (`doubao/search`), Seedream image-to-image (`doubao/seedream-edit`), Qwen image editing (`qwen/image-edit`), and Yuanbao image-to-image (`yuanbao/i2i`).
+- **5 channels, 29 models/aliases**: DeepSeek V4 family + Doubao + Qwen + Kimi + Spark, all registered in the DSH model picker (including `auto` cross-channel routing). Includes Doubao web search (`doubao/search`), Seedream image-to-image (`doubao/seedream-edit`), and Qwen image editing (`qwen/image-edit`). Yuanbao is temporarily banned since v4.6.0 (not registered, not routed, not callable).
 - **3 protocols, 1 local port**: `/v1/chat/completions` (OpenAI), `/v1/messages` (Anthropic), `/v1/responses` (Responses API with `previous_response_id`), `/v1/images/generations` (text-to-image, with optional `image` reference), `/v1/images/edits` (image-to-image, JSON or multipart/form-data).
 - **Anonymous telemetry with failover**: opt-out diagnostics default on; `auto` fails over GitHub Issues → Gitee Issues → multiple custom HTTPS Webhooks. See [docs/TELEMETRY.md](docs/TELEMETRY.md).
 - **Smart routing**: content-based channel/model selection (zero-cost rules or configurable LLM judge); account selection by health / RPM headroom / idle time (4 strategies + 3 scheduling presets), each independently switchable.
@@ -67,7 +67,7 @@ Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-a
 
 1. Open the panel: click **AI Gateway** in the left sidebar, or Settings → "WebAI Gateway". ![Sidebar](assets/sidebar.png)
 2. Log in to DeepSeek on the **Login** tab (embedded window / system browser / manual token).
-3. *(Optional)* Add other channels under **Models · Routing → Channels & Quota** (Kimi `kimi-auth`, Qwen `access_token`, Spark `ssoSessionId`, Yuanbao `hy_token`, Doubao `sessionid`). Doubao/Yuanbao can also use self-hosted `doubaoBridgeUrl` / `yuanbaoBridgeUrl`.
+3. *(Optional)* Add other channels under **Models · Routing → Channels & Quota** (Kimi `kimi-auth`, Qwen `access_token`, Spark `ssoSessionId`, Doubao `sessionid`). Yuanbao `hy_token` is unavailable while the channel is banned. Doubao can also use a self-hosted `doubaoBridgeUrl`.
 4. Pick `auto` (cross-channel) or any specific model in the DSH model picker, then watch the **Overview** tab.
 
 ![Mobile panel](assets/mobile.png)
@@ -94,7 +94,7 @@ Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-a
 
 | Capability | Details |
 |---|---|
-| 6 channels / 35 models | Registered via `cordis.patch.yml` |
+| 5 channels / 29 models | Registered via `cordis.patch.yml` (Yuanbao banned since v4.6.0) |
 | Routing (independent switches) | `crossRouter`, `autoRouter`, `accountRouter`; `routeJudge=rules/llm` with configurable `routeJudgeModel` |
 | Scheduling presets | `balanced` / `anti_ban_first` / `strict_interval` |
 | Anti-ban | Six signals, three-state circuit breaker, per-minute/hour/day quotas, per-account RPM, AIMD daily budget, fingerprint & device audit, night rhythm, token refresh, optional daily probe |
@@ -128,7 +128,7 @@ curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/
 ## 6. Development & release
 
 ```bash
-node test/verify.mjs          # static + 185 unit/protocol/gateway tests (338 assertions, no deps)
+node test/verify.mjs          # static + 193 unit/protocol/gateway tests (346 assertions, no deps)
 node test/verify.mjs --full   # + real dsh --dump-config load check (requires a prepared profile)
 npm pack                      # produces dsh-webai-gateway-4.2.0.tgz
 ```

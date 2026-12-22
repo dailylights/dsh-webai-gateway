@@ -23,6 +23,7 @@
 
 import { CHANNELS, AUTO_MODEL_ID, findModel, channelOf } from './providers/registry.mjs';
 import { CAP } from './providers/base.mjs';
+import { isChannelBanned } from './channel-ban.mjs';
 
 /** 生图意图（强信号） */
 const IMAGE_GEN_HINTS = [
@@ -105,6 +106,7 @@ export function decideByRules({ messages, tools, config = {}, unusableChannels =
   const weights = config.channelWeights || {};
   const candidates = [];
   for (const ch of Object.values(CHANNELS)) {
+    if (isChannelBanned(ch.id)) continue;
     if (enabled[ch.id] === false) continue;
     if (config.preferFreeQuota !== false && unusableChannels.has(ch.id)) continue;
     const s = scoreModel(ch, signals, weights);
@@ -140,7 +142,7 @@ export function decideByRules({ messages, tools, config = {}, unusableChannels =
 export async function decideByLLM({ messages, config, judgeFn, unusableChannels = new Set() }) {
   const brief = messages.slice(-6).map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content.slice(0, 500) : '[非文本]'}`).join('\n');
   const channelList = Object.values(CHANNELS)
-    .filter((c) => config.channelsEnabled?.[c.id] !== false && !unusableChannels.has(c.id))
+    .filter((c) => !isChannelBanned(c.id) && config.channelsEnabled?.[c.id] !== false && !unusableChannels.has(c.id))
     .map((c) => `${c.id}(${c.models.map((m) => m.id).join(',')})`)
     .join('\n');
   const prompt = `你是路由分类器。只输出一个 JSON，不要解释。\n可选渠道与模型：\n${channelList}\n\n用户对话：\n${brief}\n\n根据内容选择最合适的 channel 与 model。生图选带 image/t2i/draw/seedream 的模型；图片识别选 vision/omni；时效问题选支持 search 的；复杂推理选 reasoning 强的。输出格式：{"channel":"...","model":"...","reason":"..."}`;
@@ -150,6 +152,7 @@ export async function decideByLLM({ messages, config, judgeFn, unusableChannels 
   if (!m) throw new Error('LLM 路由未返回 JSON');
   const parsed = JSON.parse(m[0]);
   if (!parsed.channel || !parsed.model) throw new Error('LLM 路由字段不全');
+  if (isChannelBanned(parsed.channel)) throw new Error('LLM 路由选中了已封禁渠道：' + parsed.channel);
   return {
     channel: parsed.channel,
     model: parsed.model,

@@ -4,6 +4,15 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.6.0 · 元宝渠道全方位临时封禁
+
+- **封禁单一事实源**：新增 `server/channel-ban.mjs`（`BANNED_CHANNELS` 记录元宝的封禁版本 v4.6.0、日期与原因）；解封只需移除条目，同步 `cordis.patch.yml` 与测试后重新发布。
+- **配置与模型目录**：`loadConfig` / `saveConfig` 强制 `channelsEnabled.yuanbao=false`（磁盘、面板、环境变量写入 `true` 均会被归一化）；`allModels()` 与 `cordis.patch.yml` 不再暴露 6 个元宝模型（DSH 注册模型 35 → 29）；`channelSummaries` / 总览返回 `banned`、`banSince`、`banReason`，元宝模型数为 0。
+- **请求与路由**：显式请求元宝模型（chat / images / edits）返回 403 `CHANNEL_BANNED` 并给出原因，不静默降级；`server/providers/manager.mjs` 三个入口兜底拒绝；跨渠道路由（rules / LLM）、生图与图生图候选、`auto` 路由全部跳过元宝。
+- **调度与面板**：token 续期与每日签到跳过元宝账号（签到状态标记 `banned`）；`POST /channels/account/add` 拒绝元宝（403）；面板渠道卡片显示「已封禁」徽章与原因，开关禁用、账号显示「已冻结」、添加账号下拉移除元宝。
+- **数据保留**：`vendor/yuanbao/` 与既有元宝账号数据原样保留（只冻结、不删除）；元宝 `bridge` 配置项保留但当前版本不参与任何调度，等待后续独立评估。
+- **文档与测试**：新增 `test/channel-ban.test.mjs`（8 项：封禁表、模型目录、配置归一化、provider 兜底、续期/签到跳过），`node test/verify.mjs` 为 **346 通过 / 0 失败**（193 项单测）；同步 README / README.en、`docs/OVERVIEW.md`、`docs/API.md`、`docs/CONFIGURATION.md`、`docs/COMPETITIVE-ANALYSIS.md`、`AGENTS.md`、`THIRD-PARTY-NOTICES.md`。
+
 ### v4.5.0 · 移除 GPL 衍生代码，全仓库统一 MITNC-1.0
 
 - **移除 GPL 衍生目录**：删除 `vendor/keb/`（`tool-parser.mjs`、`anthropic.mjs`、`models.mjs`、`vision.mjs`、`LICENSE`）。这些文件来自 GPL-3.0 的 `ds-free-api` 与 `dsh-web-proxy`，与 MITNC-1.0 不兼容；此前 `THIRD-PARTY-NOTICES.md` 将 `dsh-web-proxy` 误标为 MIT，现一并更正。

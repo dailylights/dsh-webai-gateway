@@ -13,6 +13,14 @@ import { SparkProvider } from './spark.mjs';
 import { DoubaoProvider } from './doubao.mjs';
 import { YuanbaoProvider } from './yuanbao.mjs';
 import { failureKind, ProviderError, quotaSnapshot, CAP } from './base.mjs';
+import { isChannelBanned, bannedChannelMessage } from '../channel-ban.mjs';
+
+/** v4.6.0：被封禁渠道在 provider 层兜底拒绝（任何入口都绕不过） */
+function assertNotBanned(channel) {
+  if (isChannelBanned(channel)) {
+    throw new ProviderError(bannedChannelMessage(channel), { status: 403, code: 'CHANNEL_BANNED', channel });
+  }
+}
 // 高级防封引擎：新渠道也要受三级配额/熔断/退避/风控分级保护（与 DeepSeek pace 一致）
 import { acquire as abAcquire, onSend as abOnSend, noteFailure as abNoteFailure, noteSuccess as abNoteSuccess, classifySignal, antibanSnapshot, AB_DEFAULTS as AB_DEF } from '../anti-ban-engine.mjs';
 import { noteAdaptiveBudget } from '../adaptive-budget.mjs';
@@ -89,6 +97,7 @@ export function pickForChannel(channel, { exclude = new Set(), prefer = null } =
  * yield 统一事件；额外产出 { type:'meta', accountId, channel }。
  */
 export async function* routeChat({ channel, model, messages, search, convKey, signal, log }) {
+  assertNotBanned(channel);
   const provider = getProviders(log)[channel];
   if (!provider) throw new ProviderError(`未知渠道：${channel}`, { status: 400, channel });
   const tried = new Set();
@@ -168,6 +177,7 @@ export async function* routeChat({ channel, model, messages, search, convKey, si
 
 /** 统一文生图（带参考图时自动走图生图；支持联网生图 search） */
 export async function* routeImageGen({ channel, model, prompt, image, size, search, signal, log }) {
+  assertNotBanned(channel);
   const provider = getProviders(log)[channel];
   if (!provider || !provider.has('imageGen')) {
     throw new ProviderError(`渠道 ${channel} 不支持文生图`, { status: 400, channel });
@@ -179,6 +189,7 @@ export async function* routeImageGen({ channel, model, prompt, image, size, sear
 
 /** 统一图生图 / 图片编辑：支持 OpenAI /v1/images/edits */
 export async function* routeImageEdit({ channel, model, prompt, image, size, search, signal, log }) {
+  assertNotBanned(channel);
   const provider = getProviders(log)[channel];
   if (!provider || !provider.has(CAP.IMAGE_EDIT)) {
     throw new ProviderError(`渠道 ${channel} 不支持图生图（可用渠道：豆包 / 千问 / 元宝）`, { status: 400, channel });
@@ -200,7 +211,8 @@ export function quotaOverview() {
   for (const [id, provider] of Object.entries(providers)) {
     out.channels[id] = {
       name: provider.meta.name,
-      enabled: cfg.channelsEnabled?.[id] !== false,
+      enabled: isChannelBanned(id) ? false : cfg.channelsEnabled?.[id] !== false,
+      banned: isChannelBanned(id),
       mode: provider.mode || 'native',
     };
   }

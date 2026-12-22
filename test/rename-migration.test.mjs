@@ -35,7 +35,7 @@ function runConfig(home, extraEnv = {}, body = '') {
 test('包名 / 命令 / 客户端模块 id / provider id / 显示名已统一为新品牌', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'dsh-webai-gateway');
-  assert.equal(pkg.version, '4.5.0');
+  assert.equal(pkg.version, '4.6.0');
   assert.ok(pkg.bin && pkg.bin['dsh-webai-gateway'] === 'bin/cli.mjs');
   assert.ok(pkg.repository.url.includes('dsh-webai-gateway'));
 

@@ -21,7 +21,7 @@
 | `X-DSW-Request-Id` | 本次请求链路 ID（贯穿 gate → 引擎 → provider → 台账 → metrics） |
 | `X-DSW-Strict-Model` | `true`/`false`（当前配置 `strictModel`） |
 | `X-DSW-Original-Model` | 客户端传入的原始模型（别名重写前） |
-| `X-DSV4-Routed-Channel` | 实际渠道：`deepseek`/`doubao`/`qwen`/`kimi`/`yuanbao`/`spark` |
+| `X-DSV4-Routed-Channel` | 实际渠道：`deepseek`/`doubao`/`qwen`/`kimi`/`spark`（元宝自 v4.6.0 封禁，不再出现） |
 | `X-DSV4-Routed-Model` | 实际生效模型（别名/自动路由后的 id） |
 | `X-DSV4-Route-Engine` | 路由引擎：`rules`/`llm`/`explicit`/`cross` 等 |
 | `X-DSV4-Route-Rule` | 命中规则：`explicit`/`image`/`vision`/`search`/`complex`/`strict-reject` 等 |
@@ -32,7 +32,7 @@
 
 ### 3.1 GET `/v1/models`
 
-返回统一模型目录（35 个模型/别名；含 `auto`）。字段：`id/object/name/owned_by/channel/capabilities[]/contextWindow/metadata{thinking,search,vision}`。
+返回统一模型目录（29 个模型/别名；含 `auto`；元宝自 v4.6.0 封禁不再返回）。字段：`id/object/name/owned_by/channel/capabilities[]/contextWindow/metadata{thinking,search,vision}`。显式请求元宝模型会返回 `403 CHANNEL_BANNED`。
 
 ```json
 {

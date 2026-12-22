@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { STATE_DIR, loadConfig } from './config.mjs';
 import { tzOffsetMinutes } from './timezone.mjs';
+import { isChannelBanned } from './channel-ban.mjs';
 
 export const CHECKIN_FILE = path.join(STATE_DIR, 'checkin.json');
 
@@ -355,7 +356,8 @@ function publicAccountView(a, state, today) {
     label: a.label,
     channel: a.channel || 'deepseek',
     disabled: !!a.disabled,
-    supported: !!CHECKIN_ADAPTERS[a.channel || 'deepseek'],
+    supported: !isChannelBanned(a.channel || 'deepseek') && !!CHECKIN_ADAPTERS[a.channel || 'deepseek'],
+    banned: isChannelBanned(a.channel || 'deepseek'),
     capability: cap.label,
     mode: cap.mode,
     note: cap.note,
@@ -427,6 +429,7 @@ export async function runCheckin({
     if (!a || a.disabled || a.status === 'authExpired') return false;
     if (id && a.id !== id && a.label !== id) return false;
     if (channel && (a.channel || 'deepseek') !== channel) return false;
+    if (isChannelBanned(a.channel || 'deepseek')) return false;
     return !!CHECKIN_ADAPTERS[a.channel || 'deepseek'];
   });
   const gap = gapMs == null ? Math.max(0, Number(cfg.checkinGapMs ?? 1500)) : Math.max(0, Number(gapMs));

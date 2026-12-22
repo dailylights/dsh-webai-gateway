@@ -39,10 +39,10 @@
 | `routeJudge` | `'rules'` | 跨渠道判断引擎：`rules`（零成本规则）/ `llm`（用判断模型分类，失败回退规则） |
 | `routeJudgeModel` | `'deepseek-v4-flash'` | LLM 判断模式使用的模型（可调为任意已接入模型） |
 | `routeJudgeTemperature` | `0` | 判断模型温度 |
-| `channelsEnabled` | `{deepseek:true,doubao:true,qwen:true,kimi:true,yuanbao:true,spark:true}` | 各渠道启用开关；`false` 时渠道不参与路由、账号不调度 |
+| `channelsEnabled` | `{deepseek:true,doubao:true,qwen:true,kimi:true,yuanbao:false,spark:true}` | 各渠道启用开关；`false` 时渠道不参与路由、账号不调度。元宝自 v4.6.0 起被 `server/channel-ban.mjs` 封禁，写入 `true` 也会被归一化为 `false` |
 | `channelWeights` | `{}` | 渠道人工权重（数字越大越优先，叠加到路由打分） |
 | `preferFreeQuota` | `true` | 路由时跳过无可用账号/全部冷却中的渠道 |
-| `imageChannelOrder` | `['doubao','yuanbao','qwen','spark']` | `auto` 生图按顺序选第一个可用渠道 |
+| `imageChannelOrder` | `['doubao','yuanbao','qwen','spark']` | `auto` 生图按顺序选第一个可用渠道（封禁渠道自动跳过） |
 | `accountRouter` | `true` | 账号级自动路由开关（关闭回退简单轮询） |
 | `accountRouterStrategy` | `'idle-first'` | 选号策略：`idle-first` / `health-first` / `least-fail` / `round-robin` |
 | `routingPreset` | `'balanced'` | 调度预设：`balanced` / `anti_ban_first`（RPM 余量优先）/ `strict_interval`（最久未用优先） |
@@ -57,7 +57,7 @@
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `doubaoBridgeUrl` | `''` | 豆包 bridge 地址（自部署 doubao2api 的 `/v1`）；签名失效时优先用 bridge。**改后重启引擎生效** |
-| `yuanbaoBridgeUrl` | `''` | 元宝 bridge 地址（yuanbao-openai-api 的 `/v1`）。**改后重启引擎生效** |
+| `yuanbaoBridgeUrl` | `''` | 元宝 bridge 地址（yuanbao-openai-api 的 `/v1`）。**改后重启引擎生效**；元宝渠道自 v4.6.0 封禁，当前配置不生效 |
 | `kimiBase` | `''` | Kimi 上游 base 覆盖（协议改版/测试 mock） |
 | `qwenBase` | `''` | 千问上游 base 覆盖（同时用于 token 续期地址） |
 | `sparkBase` | `''` | 星火上游 base 覆盖 |

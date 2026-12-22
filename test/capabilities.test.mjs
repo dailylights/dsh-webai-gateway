@@ -19,17 +19,19 @@ test('渠道注册表与 cordis.patch.yml 覆盖图生图与联网能力', () =>
   assert.ok(byId['doubao/search'].capabilities.includes(CAP.SEARCH), '豆包联网模型应声明 SEARCH');
   assert.ok(byId['doubao/seedream-edit'].capabilities.includes(CAP.IMAGE_EDIT), '豆包图生图模型应声明 IMAGE_EDIT');
   assert.ok(byId['qwen/image-edit'].capabilities.includes(CAP.IMAGE_EDIT), '千问图生图模型应声明 IMAGE_EDIT');
-  assert.ok(byId['yuanbao/i2i'].capabilities.includes(CAP.IMAGE_EDIT), '元宝图生图模型应声明 IMAGE_EDIT');
+  assert.ok(!byId['yuanbao/i2i'], '元宝渠道已封禁，allModels 不应再暴露元宝模型');
+  assert.equal(findModel('yuanbao/i2i').caps.includes(CAP.IMAGE_EDIT), true, '元宝模型定义仍在注册表（仅封禁不暴露）');
   assert.equal(findModel('doubao/seedream-edit').channel, 'doubao');
   assert.equal(CHANNELS.doubao.models.length, 6);
 
   const patch = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
-  for (const id of ['doubao/search', 'doubao/seedream-edit', 'qwen/image-edit', 'yuanbao/i2i']) {
+  for (const id of ['doubao/search', 'doubao/seedream-edit', 'qwen/image-edit']) {
     assert.ok(patch.includes('id: ' + id), 'cordis.patch.yml 缺少 ' + id);
   }
+  assert.ok(!patch.includes('id: yuanbao/'), 'cordis.patch.yml 不应再注册已封禁的元宝模型');
   const ids = [...patch.matchAll(/^\s*-\s+id:\s*(\S+)\s*$/gm)].map((m) => m[1]);
   const modelIds = ids.filter((x) => !['webai-gateway', 'llm-pi-ai', 'compaction-basic'].includes(x));
-  assert.equal(modelIds.length, 35, '注册模型/别名应为 35 个');
+  assert.equal(modelIds.length, 29, '注册模型/别名应为 29 个（元宝 6 个已封禁移除）');
   assert.equal(new Set(ids).size, ids.length, 'id 不应重复');
 });
 

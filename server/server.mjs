@@ -19,6 +19,7 @@ import { healthScore, isAccountUsable, ROUTE_STRATEGIES } from './account-router
 import { budgetSnapshot } from './adaptive-budget.mjs';
 // 多渠道扩展：统一注册表 / 跨渠道路由 / 多渠道网关（DeepSeek 原路径不动）
 import { allModels, channelOf, findModel as findChannelModel, AUTO_MODEL_ID, channelSummaries } from './providers/registry.mjs';
+import { isChannelBanned, bannedChannelMessage } from './channel-ban.mjs';
 import { route as crossRoute } from './cross-router.mjs';
 import { quotaOverview, getProviders, accountsFor } from './providers/manager.mjs';
 import { handleMultiChat, handleImageGeneration, handleImageEdit } from './multi-gateway.mjs';
@@ -715,7 +716,7 @@ const server = http.createServer(async (req, res) => {
           queued: browser.pending,
           uptime: Math.round(process.uptime()),
           engine: 'http',
-          channels: ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark'],
+          channels: ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark'].filter((c) => !isChannelBanned(c)),
           accounts: accountStore.listAccounts(),
           backpressure: limiterSnapshot(),
         });
@@ -1019,6 +1020,16 @@ const server = http.createServer(async (req, res) => {
         bodyForRoute.model = rawModel;
       }
       const explicitChannel = channelOf(rawModel);
+      // v4.6.0：显式请求被封禁渠道的模型 → 403 CHANNEL_BANNED（不静默降级）
+      if (explicitChannel && isChannelBanned(explicitChannel)) {
+        log('[ban] 拒绝被封禁渠道模型 ' + rawModel);
+        try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'channel-banned', ok: false, error: 'CHANNEL_BANNED' }); } catch {}
+        return apiError(req, res, 403, {
+          type: 'channel_banned', code: 'CHANNEL_BANNED', channel: explicitChannel,
+          friendly: bannedChannelMessage(explicitChannel),
+          hint: '请改用其他渠道模型，或使用 auto 自动路由（会自动跳过已封禁渠道）',
+        });
+      }
       // v4.0 严格模型模式：显式请求的模型不可用时返回 503，而不是静默降级到别的模型/渠道
       if (cfgR.strictModel && rawModel && rawModel !== 'auto' && rawModel !== 'deepseek-auto' &&
           explicitChannel && explicitChannel !== 'deepseek' && explicitChannel !== 'auto') {
@@ -1074,13 +1085,20 @@ const server = http.createServer(async (req, res) => {
       try { bodyForImg = await parseImageBody(req); } catch { bodyForImg = {}; }
       const m = String(bodyForImg.model || 'auto');
       let ch = channelOf(m);
+      if (ch && isChannelBanned(ch)) {
+        return apiError(req, res, 403, {
+          type: 'channel_banned', code: 'CHANNEL_BANNED', channel: ch,
+          friendly: bannedChannelMessage(ch),
+          hint: '请改用其他生图渠道或 auto',
+        });
+      }
       if ((ch === 'auto' || ch === 'deepseek') && m === 'auto') {
         // 生图意图：优先有 imageGen 能力的渠道；带参考图时优先有 imageEdit 能力的渠道
         const cfgI = loadConfig();
-        const order = bodyForImg.image
+        const order = (bodyForImg.image
           ? ['doubao', 'yuanbao', 'qwen']
-          : (cfgI.imageChannelOrder || ['doubao', 'yuanbao', 'qwen', 'spark']);
-        ch = order.find((c) => cfgI.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0];
+          : (cfgI.imageChannelOrder || ['doubao', 'yuanbao', 'qwen', 'spark'])).filter((c) => !isChannelBanned(c));
+        ch = order.find((c) => cfgI.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0] || 'doubao';
       }
       const targetModel = m.includes('/') ? m : (ch + '/image');
       return await handleImageGeneration(req, res, { body: bodyForImg, channel: ch, model: targetModel, log });
@@ -1092,10 +1110,17 @@ const server = http.createServer(async (req, res) => {
       try { bodyForEdit = await parseImageBody(req); } catch { bodyForEdit = {}; }
       const m = String(bodyForEdit.model || 'auto');
       let ch = channelOf(m);
+      if (ch && isChannelBanned(ch)) {
+        return apiError(req, res, 403, {
+          type: 'channel_banned', code: 'CHANNEL_BANNED', channel: ch,
+          friendly: bannedChannelMessage(ch),
+          hint: '请改用其他图生图渠道或 auto',
+        });
+      }
       if ((ch === 'auto' || ch === 'deepseek' || ch === 'spark') && m === 'auto') {
         const cfgE = loadConfig();
-        const order = ['doubao', 'yuanbao', 'qwen'];
-        ch = order.find((c) => cfgE.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0];
+        const order = ['doubao', 'yuanbao', 'qwen'].filter((c) => !isChannelBanned(c));
+        ch = order.find((c) => cfgE.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0] || 'doubao';
       }
       const EDIT_MODELS = { doubao: 'doubao/seedream-edit', yuanbao: 'yuanbao/i2i', qwen: 'qwen/image-edit' };
       const targetModel = m.includes('/') ? m : (EDIT_MODELS[ch] || ch + '/image-edit');
@@ -2196,8 +2221,9 @@ function makeJudgeFn(port) {
   };
 }
 
-/** 渠道当前是否可用（有未冷却账号且未整体禁用） */
+/** 渠道当前是否可用（未被封禁、未整体禁用、有账号） */
 function usableChannel(channel) {
+  if (isChannelBanned(channel)) return false;
   const cfg = loadConfig();
   if (cfg.channelsEnabled?.[channel] === false) return false;
   try { return accountsFor(channel).length > 0; } catch { return false; }

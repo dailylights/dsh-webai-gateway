@@ -121,7 +121,12 @@ test('buildOverview：6 渠道就绪度、能力矩阵、模型目录、功能�
   assert.equal(ov.meta.version, '3.2.0');
   assert.equal(ov.meta.engineOnline, true);
   assert.equal(ov.summary.channelsTotal, 6);
-  assert.equal(ov.summary.channelsEnabled, 6);
+  // v4.6.0 起元宝被临时封禁：channelSummaries 中 enabled 恒为 false
+  assert.equal(ov.summary.channelsEnabled, 5);
+  assert.equal(ov.channels.find((c) => c.id === 'yuanbao').banned, true);
+  assert.equal(ov.channels.find((c) => c.id === 'yuanbao').enabled, false);
+  assert.equal(ov.channels.find((c) => c.id === 'yuanbao').models.length, 0);
+  assert.ok(!ov.modelCatalog.some((m) => m.channel === 'yuanbao'));
   assert.equal(ov.summary.channelsReady, 2); // deepseek + kimi
   assert.equal(ov.summary.accountsTotal, 4);
   assert.equal(ov.summary.accountsUsable, 2); // d1 + k1

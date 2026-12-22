@@ -16,7 +16,7 @@
 
 | 组件 | 来源 | 许可证 | 用途 |
 |---|---|---|---|
-| yuanbao-openai-api（QIMEI 签名模块） | https://github.com/Mao2973464622/yuanbao-openai-api | 见上游仓库 | `vendor/yuanbao/qimei-standalone.cjs` + `qimei-modules.json.gz`：元宝网页版 QIMEI 签名（jsvmp 模块搬迁），gzip 压缩存储、惰性解压加载 |
+| yuanbao-openai-api（QIMEI 签名模块） | https://github.com/Mao2973464622/yuanbao-openai-api | 见上游仓库 | `vendor/yuanbao/qimei-standalone.cjs` + `qimei-modules.json.gz`：元宝网页版 QIMEI 签名（jsvmp 模块搬迁），gzip 压缩存储、惰性解压加载。**v4.6.0 起元宝渠道临时封禁，模块仅随包保留、不加载也不参与任何路由**，等待后续许可与实现评估 |
 | webai2api | https://github.com/duruoxian/webai2api | MIT | 多渠道统一抽象、Connect/OpenWebUI 协议、跨渠道路由与防封设计的**参考实现**（思想借鉴，未复制代码） |
 | doubao2api | https://github.com/SoccerClub/doubao2api | Apache-2.0 | 豆包协议、生图、多模态能力的**参考实现**（思想借鉴） |
 | qwen2API / Kimi2API / spark-free-api | 见 docs/COMPETITIVE-ANALYSIS.md | 见各上游 | 千问/Kimi/星火协议端点与鉴权方式的**参考实现**（思想借鉴，适配器为独立编写） |

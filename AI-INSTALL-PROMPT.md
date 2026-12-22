@@ -7,7 +7,7 @@
 请帮我自主安装并配置 DSH 插件 dsh-webai-gateway，完整按下面步骤执行，每一步都先检查再操作，遇到错误先诊断再继续，最后给我一份结果清单。
 
 【项目信息】
-- 名称：dsh-webai-gateway（网页版 AI 网关：DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火六渠道统一反代）
+- 名称：dsh-webai-gateway（网页版 AI 网关：DeepSeek / 豆包 / 千问 / Kimi / 讯飞星火五渠道统一反代；腾讯元宝自 v4.6.0 起临时封禁）
 - 主仓库（GitHub）：https://github.com/dailylights/dsh-webai-gateway
 - 备用仓库（Gitee）：https://gitee.com/dailylights/dsh-webai-gateway
 - 要求：Node.js >= 22；DSH 0.3.x（>=0.3.0-rc.3 <0.4.0）；仅监听 127.0.0.1

@@ -20,9 +20,10 @@ const imageMsg = [{ role: 'user', content: [
 test('注册表：6 渠道 + auto，模型 id 带渠道前缀', () => {
   assert.equal(Object.keys(CHANNELS).length, 6);
   const ids = allModels().map((m) => m.id);
-  for (const id of ['auto', 'deepseek-v4-flash', 'doubao/chat', 'qwen/max', 'kimi/k3', 'yuanbao/t2i', 'spark/vision']) {
+  for (const id of ['auto', 'deepseek-v4-flash', 'doubao/chat', 'qwen/plus', 'kimi/k3', 'spark/vision']) {
     assert.ok(ids.includes(id), '缺少模型 ' + id);
   }
+  assert.ok(!ids.includes('yuanbao/t2i'), '元宝已封禁，allModels 不应含元宝模型');
 });
 
 test('channelOf 正确推断渠道', () => {

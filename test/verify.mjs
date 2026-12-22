@@ -27,7 +27,7 @@ fs.existsSync(path.join(ROOT, 'cordis.patch.yml')) ? ok('cordis.patch.yml 存在
   const modelIds = ids.filter((x) => x !== 'webai-gateway' && x !== 'llm-pi-ai' && x !== 'compaction-basic');
   const uniq = new Set(ids);
   ids.length === uniq.size ? ok('cordis.patch.yml 模型 id 全局唯一') : no('cordis.patch.yml 存在重复 id');
-  modelIds.length === 35 ? ok('cordis.patch.yml 注册 35 个模型/别名') : no('cordis.patch.yml 模型数=' + modelIds.length + '（期望 35）');
+  modelIds.length === 29 ? ok('cordis.patch.yml 注册 29 个模型/别名（元宝 6 个已封禁移除）') : no('cordis.patch.yml 模型数=' + modelIds.length + '（期望 29）');
 }
 // cordis patch 含全部模型
 const patch = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
@@ -35,9 +35,11 @@ for (const id of ['deepseek-auto', 'deepseek-v4-flash', 'deepseek-v4-pro', 'deep
   patch.includes('id: ' + id) ? ok('cordis.patch.yml 含模型 ' + id) : no('缺少模型 ' + id);
 }
 // 多渠道模型进 DSH provider
-for (const id of ['auto', 'doubao/chat', 'doubao/search', 'doubao/seedream', 'doubao/seedream-edit', 'qwen/max', 'qwen/image', 'qwen/image-edit', 'kimi/k2', 'kimi/k3', 'yuanbao/t2i', 'yuanbao/i2i', 'yuanbao/vision', 'spark/chat', 'spark/draw', 'spark/vision']) {
+for (const id of ['auto', 'doubao/chat', 'doubao/search', 'doubao/seedream', 'doubao/seedream-edit', 'qwen/plus', 'qwen/max', 'qwen/image', 'qwen/image-edit', 'kimi/k2', 'kimi/k3', 'spark/chat', 'spark/draw', 'spark/vision']) {
   patch.includes('id: ' + id) ? ok('cordis.patch.yml 含渠道模型 ' + id) : no('缺少渠道模型 ' + id);
 }
+// v4.6.0 元宝封禁：不再注册任何 yuanbao 模型
+!patch.includes('yuanbao/') ? ok('cordis.patch.yml 不再注册已封禁的元宝模型') : no('cordis.patch.yml 仍含 yuanbao 模型');
 // 双路由开关与防封配置声明存在
 const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
 for (const key of ['accountRouter:', 'accountRouterStrategy:', 'routingPreset:', 'strictModel:', 'abPerAccountRpm:', 'hardRateCooldownMs:', 'refreshScheduler:', 'refreshLeadMs:', 'streamHeartbeatMs:', 'dailyProbe:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:', 'telemetryEnabled:', 'telemetryIntervalMs:', 'telemetryTarget:', 'telemetryEndpoint:', 'telemetryEndpoints:', 'telemetryFallbackEnabled:', 'telemetryToken:', 'telemetryGithubToken:', 'telemetryGiteeToken:', 'telemetryInstanceId:', 'uxInsightsEnabled:', 'uxFeedbackEnabled:', 'updateCheckEnabled:', 'updateCheckIntervalMs:', 'updateIgnoredVersion:']) {
@@ -243,7 +245,7 @@ const abSrc = fs.readFileSync(path.join(ROOT, 'server', 'anti-ban-engine.mjs'), 
 fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-standalone.cjs')) && fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-modules.json.gz'))
   ? ok('元宝 QIMEI 签名模块齐全') : no('元宝 QIMEI 模块缺失');
 // 所有 JS 语法
-for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/telemetry.mjs', 'server/insights.mjs', 'server/update-check.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'server/anthropic-protocol.mjs', 'server/tool-call-parser.mjs']) {
+for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/channel-ban.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/telemetry.mjs', 'server/insights.mjs', 'server/update-check.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'server/anthropic-protocol.mjs', 'server/tool-call-parser.mjs']) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
   r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
 }
@@ -270,6 +272,8 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'checkin.test.mjs'),
   path.join(ROOT, 'test', 'tool-parser.test.mjs'),
   path.join(ROOT, 'test', 'anthropic-protocol.test.mjs'),
+  path.join(ROOT, 'test', 'channel-ban.test.mjs'),
+
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

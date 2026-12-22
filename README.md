@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.5.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.6.0-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-338%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-346%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
@@ -23,7 +23,7 @@
 
 ## 1. 这是什么
 
-- **6 个渠道、35 个模型/别名**：DeepSeek V4 全族 + 豆包 + 千问 + Kimi + 腾讯元宝 + 讯飞星火，一次安装全部注册进 DSH 模型选择器（含 `auto` 全渠道自动路由）。补齐豆包联网与图生图、千问图生图、元宝图生图等能力。
+- **5 个渠道、29 个模型/别名**：DeepSeek V4 全族 + 豆包 + 千问 + Kimi + 讯飞星火，一次安装全部注册进 DSH 模型选择器（含 `auto` 全渠道自动路由）。补齐豆包联网与图生图、千问图生图等能力。腾讯元宝自 v4.6.0 起临时封禁（不注册、不路由、不可调用）。
 - **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（文生图 / 带参考图生图）、`/v1/images/edits`（图生图，支持 JSON 与 multipart）。
 - **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
@@ -95,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web   # Wind
 dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 ```
 
-应看到插件 `dsh-webai-gateway` 以及模型 `deepseek-auto` 等 35 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-webai-gateway`。
+应看到插件 `dsh-webai-gateway` 以及模型 `deepseek-auto` 等 29 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-webai-gateway`。
 
 **手机 / dsh-go**：先按方式一或方式二安装本插件，再由独立插件 dsh-go 负责局域网暴露（本插件不改监听地址）。完整步骤与安全边界见 [docs/MOBILE.md](docs/MOBILE.md)。
 
@@ -117,7 +117,7 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 ![模型·路由](assets/models.png)
 
-*模型·路由：六渠道模型矩阵、内容 / 账号双路由、协议端点与号池健康。*
+*模型·路由：渠道模型矩阵、内容 / 账号双路由、协议端点与号池健康。*
 
 ![运行 · 每日签到与余额领取](assets/checkin.png)
 
@@ -154,7 +154,7 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 | 能力 | 说明 |
 |---|---|
-| 6 渠道 35 模型 | `deepseek-auto`、`deepseek-v4-*`、`doubao/*`（含联网/图生图）、`qwen/*`（含图生图）、`kimi/*`、`yuanbao/*`（含图生图）、`spark/*`，全部经 `cordis.patch.yml` 注册 |
+| 5 渠道 29 模型 | `deepseek-auto`、`deepseek-v4-*`、`doubao/*`（含联网/图生图）、`qwen/*`（含图生图）、`kimi/*`、`spark/*`，全部经 `cordis.patch.yml` 注册（元宝自 v4.6.0 起封禁） |
 | 路由（独立开关） | `crossRouter` 跨渠道内容路由、`autoRouter` 内容选模型、`accountRouter` 账号路由；`routeJudge=rules/llm`，`routeJudgeModel` 可调 |
 | 调度预设 | `balanced`（默认）/ `anti_ban_first`（RPM 余量）/ `strict_interval`（最久未用优先） |
 | 防封 | 六类信号、熔断三态、三级配额（分/时/日）、账号 RPM、AIMD 日预算、指纹与设备身份审计、夜间节律、token 续期、每日探活（可选） |
@@ -205,7 +205,7 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 185 项单测/协议/网关（338 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 193 项单测/协议/网关（346 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
 npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishOnly 会再跑 verify）
 ```

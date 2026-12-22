@@ -12,7 +12,7 @@
 
 | 项目 | 定位 | 语言 | 协议/形态 | 说明 |
 |---|---|---|---|---|
-| **dsh-webai-gateway**（本插件） | DSH 插件，6 渠道统一反代 | Node / DSH cordis | OpenAI + Anthropic，随引擎启动 | 跨渠道路由 + 双账号路由 + 防封引擎 + 原生面板 |
+| **dsh-webai-gateway**（本插件） | DSH 插件，5 渠道统一反代（元宝 v4.6.0 起封禁） | Node / DSH cordis | OpenAI + Anthropic，随引擎启动 | 跨渠道路由 + 双账号路由 + 防封引擎 + 原生面板 |
 | LLM-Red-Team **free-api 系列**（deepseek / kimi / qwen / glm / spark / metaso / hailuo / step / emohaa 等） | 单平台网页版逆向 | TypeScript | OpenAI 兼容，Docker 独立部署 | 多 token 拼接（`TOKEN1,TOKEN2`）轮询；会话痕迹清理；流式/联网/识图 |
 | **doubao-free-api / doubao2api** | 豆包全功能逆向 | Python | OpenAI 兼容 | 含生图/生视频/识图；部分渠道需专门签名 |
 | **doubao-web2api** | 豆包网页 Playwright 驱动 | Python | OpenAI 兼容 | 浏览器自动化，资源重 |
@@ -120,7 +120,7 @@
 | 分模型统计 | 部分 | ✅ byModel 统计（接口 `/admin/metrics`） |
 | 路由规则命中 | ❌ 多数没有 | ✅ 规则命中次数与成功率 |
 | 最近请求流水 | GPT-Load 请求日志 | ✅ 最近 40 条（时间/渠道/模型/规则/耗时/Token/错误），面板显示前 20 条 |
-| 渠道能力矩阵 | ❌ | ✅ 6 渠道 × 6 能力（对话/思考/联网/视觉/生图/图生图） |
+| 渠道能力矩阵 | ❌ | ✅ 5 渠道 × 6 能力（对话/思考/联网/视觉/生图/图生图） |
 | 模型目录 | New API 模型页 | ✅ 模型芯片列表 + 能力标签 + 上下文 tooltip |
 | 资源占用 | GPT-Load 运行观测有限 | ✅ RSS/堆内存/CPU ms/Node/平台/PID/负载 |
 | 号池健康 | GPT-Load 凭据健康 | ✅ 已有「模型·路由」号池健康 + 每号额度 |

@@ -76,7 +76,7 @@
             maxTokens: 16384
             input:
               - text
-          # ===== 多渠道（豆包/千问/Kimi/元宝/星火）+ 全渠道自动路由 =====
+          # ===== 多渠道（豆包/千问/Kimi/星火；元宝自 v4.6.0 起封禁，不注册）+ 全渠道自动路由 =====
           - id: auto
             name: 全渠道自动路由(推荐)
             contextWindow: 262144
@@ -176,44 +176,6 @@
             name: Kimi 识图
             contextWindow: 262144
             maxTokens: 32768
-            input:
-              - text
-              - image
-          - id: yuanbao/hy4
-            name: 元宝 Hunyuan-4
-            contextWindow: 131072
-            maxTokens: 16384
-            input:
-              - text
-          - id: yuanbao/deepseek
-            name: 元宝 DeepSeek
-            contextWindow: 131072
-            maxTokens: 16384
-            input:
-              - text
-          - id: yuanbao/search
-            name: 元宝 联网
-            contextWindow: 131072
-            maxTokens: 16384
-            input:
-              - text
-          - id: yuanbao/vision
-            name: 元宝 识图
-            contextWindow: 131072
-            maxTokens: 16384
-            input:
-              - text
-              - image
-          - id: yuanbao/t2i
-            name: 元宝 文生图
-            contextWindow: 4096
-            maxTokens: 1024
-            input:
-              - text
-          - id: yuanbao/i2i
-            name: 元宝 图生图
-            contextWindow: 4096
-            maxTokens: 1024
             input:
               - text
               - image

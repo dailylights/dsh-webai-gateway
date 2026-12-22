@@ -16,6 +16,7 @@ import { loadConfig, STATE_DIR } from './config.mjs';
 import * as accounts from './accounts.mjs';
 import { noteRefresh } from './metrics.mjs';
 import { tzOffsetMinutes } from './timezone.mjs';
+import { isChannelBanned } from './channel-ban.mjs';
 
 /** 当前支持静默续期的渠道实现（qwen：GET /api/v2/auths/refresh，cookie 鉴权） */
 export async function refreshQwen(account, { cfg = {}, fetchImpl = fetch, now = Date.now() } = {}) {
@@ -102,6 +103,7 @@ export function selectRefreshable(accountsList = [], { cfg = {}, now = Date.now(
   return (Array.isArray(accountsList) ? accountsList : []).filter((a) => {
     if (!a || a.disabled || a.status === 'authExpired') return false;
     const ch = a.channel || 'deepseek';
+    if (isChannelBanned(ch)) return false;
     if (!REFRESHERS[ch]) return false;
     if (!a.token && !a.refreshToken) return false;
     // Kimi：只有保存了 refresh_token 才参与自动续期（按周期保活，access_token 寿命约 10 分钟）

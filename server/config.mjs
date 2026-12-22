@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BANNED_CHANNEL_IDS, isChannelBanned } from './channel-ban.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 状态目录放在 DSH 用户目录下，而不是插件包内：升级/重装插件包时数据不会跟着被替换掉。
@@ -36,8 +37,8 @@ export const DEFAULTS = {
   routeJudge: 'rules',
   routeJudgeModel: 'deepseek-v4-flash', // llm 模式使用的判断模型（可调）
   routeJudgeTemperature: 0,
-  // 渠道开关（false = 该渠道不参与路由、账号不调度）
-  channelsEnabled: { deepseek: true, doubao: true, qwen: true, kimi: true, yuanbao: true, spark: true },
+  // 渠道开关（false = 该渠道不参与路由、账号不调度）。v4.6.0 起元宝被 channel-ban.mjs 临时封禁，恒为 false
+  channelsEnabled: { deepseek: true, doubao: true, qwen: true, kimi: true, yuanbao: false, spark: true },
   // 渠道人工偏好权重（数字越大越优先），路由打分时叠加
   channelWeights: {},
   preferFreeQuota: true, // 路由时避开无账号/冷却中的渠道
@@ -277,6 +278,9 @@ export function loadConfig() {
   if (process.env.DS_AUTO_SWITCH === '1') cfg.autoSwitch = true;
   if (process.env.DS_AUTO_SWITCH === '0') cfg.autoSwitch = false;
     if (process.env.DS_ACCOUNT_ROUTE_STRATEGY) cfg.accountRouterStrategy = String(process.env.DS_ACCOUNT_ROUTE_STRATEGY);
+  // v4.6.0：被封禁渠道强制关闭（不信任磁盘/面板/环境变量写入的 true）
+  if (!cfg.channelsEnabled || typeof cfg.channelsEnabled !== 'object') cfg.channelsEnabled = {};
+  for (const ch of BANNED_CHANNEL_IDS) cfg.channelsEnabled[ch] = false;
   return cfg;
 }
 
@@ -351,7 +355,7 @@ export function saveConfig(patch) {
   clean.routeJudgeTemperature = Math.max(0, Math.min(2, Number(clean.routeJudgeTemperature) || 0));
   clean.channelsEnabled = clean.channelsEnabled && typeof clean.channelsEnabled === 'object' ? clean.channelsEnabled : {};
   for (const ch of ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark']) {
-    clean.channelsEnabled[ch] = clean.channelsEnabled[ch] !== false;
+    clean.channelsEnabled[ch] = isChannelBanned(ch) ? false : clean.channelsEnabled[ch] !== false;
   }
   clean.channelWeights = clean.channelWeights && typeof clean.channelWeights === 'object'
     ? Object.fromEntries(Object.entries(clean.channelWeights).map(([k, v]) => [k, Math.max(-10, Math.min(10, Number(v) || 0))]))
