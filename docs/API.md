@@ -191,6 +191,7 @@ curl -s http://127.0.0.1:18081/v1/chat/completions \
 | 登录 | `POST /login/embed|browser|password|password/batch|email|verify|token|token/batch|mfa/send|mfa/verify|apple`、`/login/sessions`、`POST /login/restore|sessions/forget`、`/apple` |
 | 引擎/运行 | `POST /engine/start|stop`、`/browser/engine`、`POST /browser/engine/install|remove`、`POST /transport/probe|probe-native` |
 | 配置/维护 | `POST /config`（合并 patch 写 `config.json`）、`POST /config/reset`、`POST /usage/reset`、`POST /reset-trace`、`POST /factory-reset`、`/update/check`、`POST /update/install` |
+| 签到（v4.4） | `GET /checkin/status`（能力矩阵 + 各账号今日状态 + 最近记录）、`POST /checkin/run`（立即执行，可带 `{id}` 或 `{channel}`；需先在配置开启 `autoCheckinEnabled`） |
 | 接入与诊断（v4.3） | `GET /connect/snippets?model=`（客户端接入片段）、`GET /traces?q=&channel=&ok=`、`GET /traces/<id>`、`POST /traces/clear`、`GET /transport/health`、`GET /backpressure`、`GET /compliance`、`POST /compliance/ack`、`GET /auth/status`、`POST /auth/refresh`（可带 `{id}` 单账号）、`GET /security/audit`、`POST /security/harden`、`GET /strategies` |
 | 诊断回传 | `/telemetry/status`（回传与更新检查状态、通道链与故障转移开关）、`/telemetry/preview`（待回传脱敏报告预览，含 `ux` 聚合）、`POST /telemetry/upload`（立即回传；可传 `{"target":"github\|gitee\|webhook"}` 指定单通道）、`POST /telemetry/clear`（清空待回传队列）、`/support/bundle`（下载脱敏诊断包）、`GET /ai-install-prompt`（获取 AI 自主安装提示词） |
 | 体验洞察与反馈 | `/insights?window=day\|week\|all`（健康度/成功率/延迟/渠道/功能使用/Markdown 报告）、`/insights/report`（下载报告）、`POST /insights/reset`（清空洞察）、`POST /feedback`（提交 1–5 星脱敏反馈）、`POST /feedback/clear`（清空反馈） |

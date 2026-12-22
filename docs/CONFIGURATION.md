@@ -140,6 +140,19 @@
 | `refreshCheckMs` | `60000` | 续期调度检查间隔 |
 | `refreshScheduler` | `true` | 是否启用自动续期调度（夜间 01:00–07:00 自动跳过） |
 
+### v4.4 每日签到与余额领取（可选，默认关闭）
+
+| 键 | 默认 | 作用 |
+|---|---|---|
+| `autoCheckinEnabled` | `false` | 是否开启每日签到调度；**默认关闭**，开启后每天到 `checkinHour` 起串行处理支持渠道，每账号每天最多一次 |
+| `checkinHour` | `9` | 本地时间几点后允许自动签到（0–23）；凌晨 01:00–07:00 始终静默跳过 |
+| `checkinCheckMs` | `600000` | 调度器检查间隔（下限 60 秒） |
+| `checkinGapMs` | `1500` | 多账号之间的串行间隔，降低请求突发特征 |
+| `sparkCheckinBase` | `` | 讯飞星辰签到基地址覆盖（默认 `https://agent.xfyun.cn/xingchen-studio`） |
+| `doubaoCheckinBase` | `` | 豆包活动探测基地址覆盖（默认 `https://www.doubao.com`） |
+
+面板入口：**「运行」→「每日签到与余额领取」**；详见 [CHECKIN.md](CHECKIN.md)。
+
 面板入口：**「运行」→「诊断·回传与检查更新」**。默认开启本地采集，**未配置回传凭据时不联网**，详见 [TELEMETRY.md](TELEMETRY.md)。
 
 | 键 | 默认 | 作用 |

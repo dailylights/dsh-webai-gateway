@@ -8,7 +8,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
 - 备用仓库（双渠道同步）：<https://gitee.com/dailylights/dsh-webai-gateway>
-- 版本：v4.3.0 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
+- 版本：v4.4.0 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
 
 ## 目录地图
 
@@ -29,7 +29,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 | `server/telemetry.mjs` / `server/update-check.mjs` | 匿名错误日志定时回传（默认开启/脱敏/去重/回传/诊断包）/ 检查更新（GitHub 主、Gitee 备） |
 | `scripts/sync-remotes.sh` | GitHub 主仓库 + Gitee 备用仓库双渠道同步与 SHA 一致性校验 |
 | `server/insights.mjs` | 使用体验洞察（默认开启：脱敏聚合/健康度/自动建议/满意度反馈/体验报告） |
-| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（158 项单测，311 项断言） |
+| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（164 项单测，317 项断言） |
 | `docs/` | 用户与维护者文档（见 `docs/README.md` 权威来源表） |
 
 ## 硬约束（改动前必读）
@@ -37,7 +37,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 1. **只监听回环**：gate `18081`、引擎 `18082`、登录代理均为 `127.0.0.1`，不得监听 `0.0.0.0`；对外可达由 dsh-go 等独立插件负责。
 2. **面板同源隔离**：`/dsh-webai-gateway/*` 只接受回环 Origin；`https://chat.deepseek.com` 仅允许跨域回填 `POST /login/token`。不得放宽 CORS 到其它面板端点。
 3. **状态目录固定**：`$DSH_HOME/storages/dsh-webai-gateway/`（0700），不得写入其它位置；旧目录 `dsh-deepseek-web` 启动时自动迁移且不覆盖。
-4. **防封边界**：不内置代理池/IP 轮换、不伪造或随机化跨层指纹（只做自洽审计）、不自动签到领额度。
+4. **防封边界**：不内置代理池/IP 轮换、不伪造或随机化跨层指纹（只做自洽审计）、不默认开启自动签到/余额领取（v4.4 可选开关默认关闭，仅支持公开入口渠道）。
 5. **不静默降级**：显式模型不可用时 `strictModel=true` 必须返回 `503 code=STRICT_MODEL`；空流按软限流处理，不伪装成功。
 6. **可观测**：新机制必须能在 `metrics` / `ledger` / `overview` / 面板中查到；指标与日志不得包含 token、cookie 或请求正文。
 7. **单账号并发固定 1**：不提供调大入口。

@@ -4,6 +4,15 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.4.0 · 可选每日签到/余额领取与实况截图更新
+
+- **签到/余额领取能力调研**：核实六渠道网页端入口（详见 [docs/CHECKIN.md](docs/CHECKIN.md)）——讯飞星火（星辰 AStudio）有每日登录奖励且协议可用 Cookie 完成；豆包电脑版/网页版有每日签到（+200 额度，周一翻倍）但领取接口要求官方页面安全签名（`a_bogus`/`msToken`），纯 HTTP 直连会 `710010702` 且可能消耗当天资格；腾讯元宝仅 App「福利中心」有签到；千问 / Kimi / DeepSeek 无签到。
+- **签到模块（可选，默认关闭）**：新增 `server/checkin.mjs`，包含能力矩阵、`autoCheckinEnabled` 总开关（默认 `false`）、`checkinHour`（默认 9 点）、每日幂等（按本地日期每账号一次）、串行间隔、夜间静默（01:00–07:00 跳过）、状态落盘 `<STATE_DIR>/checkin.json`（0600，仅摘要与余额）。讯飞星火按「读余额 → init-app → 领奖励弹窗 → 回读通用/星火积分」确认到账；豆包只做只读状态探测并在未签时提示手动领取，不发送无签名写请求。
+- **面板与接口**：新增「运行 → 每日签到与余额领取（可选）」卡片（总开关、执行时间、能力徽章、逐账号状态/余额与立即签到、最近记录）；新增 `GET /admin/checkin/status`、`POST /admin/checkin/run`（gate 侧同一路径 `/dsh-webai-gateway/checkin/status|run`），并在引擎启动时接入调度器（默认关闭不会触发）。
+- **配置与合规边界**：`server/config.mjs` 新增 `autoCheckinEnabled` / `checkinHour` / `checkinCheckMs` / `checkinGapMs` / `sparkCheckinBase` / `doubaoCheckinBase`；文档与面板明确提示签到会增加额外定时请求节律、与低活跃防封目标冲突，默认关闭，由用户自行权衡。
+- **实况截图**：`assets/` 全部截图改为真实面板代码在 Chromium 中的实拍（1280×800 桌面 / 900×800 侧栏 / 750×1624 移动端），新增 `assets/checkin.png` 展示签到卡片，`screenshots.json` 同步登记；版本徽章与总览实拍显示 4.4.0。
+- **文档与测试**：新增 `docs/CHECKIN.md`，同步 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/ANTI-BAN.md`、`docs/README.md`、README / README.en、`AGENTS.md`、`docs/OVERVIEW.md`；新增 `test/checkin.test.mjs`（6 项，覆盖能力矩阵、默认关闭、星火完整流程/无奖励/封禁、豆包只读探测、夜间静默与频道过滤），`node test/verify.mjs` 为 **317 通过 / 0 失败**（164 项单测）。
+
 ### v4.3.0 · 登录态自动续期、可观测性与韧性升级
 
 - **登录态自动续期调研**：核实六渠道网页版凭据续期能力并产出 `docs/AUTH-LIFECYCLE.md`——千问（`/api/v2/auths/refresh`，cookie 鉴权）与 Kimi（`/api/auth/token/refresh`，`Bearer <refresh_token>` 换新 access/refresh token，兼容 `www.kimi.com`、`kimi.moonshot.cn`）支持静默续期；DeepSeek 无 refresh，但可用保存的邮箱 + 密码 + `device_id` 自动重登；豆包、元宝、星火仅有 Cookie，无公开静默续期，只能到期预警。新增 `server/auth-lifecycle.mjs` 能力矩阵与到期预警（`/admin/auth/status`），`server/token-refresh.mjs` 新增 Kimi 续期与周期保活（默认 8 分钟）、`refreshToken`/`tokenExpiresAt` 字段与账号 600 权限落盘，`/admin/auth/refresh` 可手动触发；面板「运行 → 登录态与自动续期」展示能力徽章、逐账号状态与续期 / 重新登录入口。

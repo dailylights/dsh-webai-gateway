@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.3.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.4.0-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-311%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-317%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
@@ -17,6 +17,8 @@
 
 > ⚠️ 本项目以网页版登录态承载自动化请求，处于各平台服务条款边缘，可能触发限流、禁言或封号。**仅供个人学习与本地便利使用：请只用小号，不要绑定主账号，不要暴露公网。** 防封机制只能降低概率、延迟封禁，不能承诺“不会被封”。长期稳定使用请使用官方 API。详见 [SECURITY.md](SECURITY.md)。
 
+- **每日签到与余额领取（v4.4，可选、默认关闭）**：开启后每天定时处理支持渠道——讯飞星火（星辰 AStudio 每日登录奖励：通用/星火积分，读余额→初始化→领奖励弹窗→回读确认）、豆包（每日签到活动只读探测并提示手动领取，领取接口需官方签名）；千问 / Kimi / DeepSeek 无签到，元宝仅 App。每账号每天最多一次、串行执行、夜间静默，详见 [docs/CHECKIN.md](docs/CHECKIN.md)。
+
 ---
 
 ## 1. 这是什么
@@ -27,6 +29,7 @@
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
 - **可观测与韧性（v4.3）**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝/**并发水位**；每个请求带 `X-DSW-Request-Id`，面板可按 ID 搜索并展开完整决策链（内容路由→账号选择→传输层→结果）；传输层降级事件（browser→native→node）按渠道审计，可配置每渠道降级顺序；并发有界信号量 + 排队上限，满载立即 503 + `Retry-After`；错误响应分层（人话原因 + 预计恢复时间 + `error.type`/`code`/`retry_after`/`request_id`），兼容 OpenAI 与 Anthropic；路由决策带 5 秒 TTL 缓存并在账号变更时立即失效。
 - **匿名诊断、使用体验洞察与检查更新**：默认开启（可一键关闭或改为「仅本地收集」）脱敏错误日志定时回传与匿名体验统计（成功率、P50/P95 延迟、渠道可用性、功能使用、满意度微反馈、体验健康度评分与优化建议）；回传按 **GitHub 主 → Gitee 备 → 多个 HTTPS Webhook 备** 自动故障转移；无可用凭据时不联网，面板可预览全部将发送内容、导出脱敏体验报告与诊断包；自动检查最新 release（GitHub 主仓库优先、Gitee 备用回退）。开关集中在「运行 → 使用体验·洞察」与「运行 → 诊断·回传与检查更新」，详见 [docs/TELEMETRY.md](docs/TELEMETRY.md)。
+- **面板新增（v4.4）**：运行页新增「每日签到与余额领取」卡片（总开关默认关闭、执行时间、能力徽章、逐账号状态/余额与立即签到）；
 - **面板新增（v4.3）**：运行页新增「一键接入片段」（curl / OpenAI Python / Node / LangChain / Cursor / Claude Code，自动填充端口与模型）、「登录态与自动续期」、「请求链路追踪」、「服务条款与凭据安全」四张卡片；详见 [docs/AUTH-LIFECYCLE.md](docs/AUTH-LIFECYCLE.md) 与 [docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
 - **两个入口**：设置 →「网页版 AI 网关」；以及左栏「插件」组的 **AI 网关** 常驻图标（整页面板）。
 
@@ -110,11 +113,15 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 > 手机访问：按 [docs/MOBILE.md](docs/MOBILE.md) 通过 dsh-go 扫码/打开地址后，7 个页签在窄屏下横向滚动、卡片单列、按钮 44px 触控目标。
 
-### 更多界面实况（v4.2.2 实拍）
+### 更多界面实况（v4.4.0 实拍）
 
 ![模型·路由](assets/models.png)
 
 *模型·路由：六渠道模型矩阵、内容 / 账号双路由、协议端点与号池健康。*
+
+![运行 · 每日签到与余额领取](assets/checkin.png)
+
+*运行：每日签到与余额领取（v4.4 可选默认关闭）、能力徽章与逐账号状态；截图由真实面板在浏览器中实拍。*
 
 ![运行 · 诊断·回传与检查更新](assets/diagnostics.png)
 
@@ -198,7 +205,7 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 158 项单测/协议/网关（311 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 164 项单测/协议/网关（317 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
 npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishOnly 会再跑 verify）
 ```
@@ -222,7 +229,7 @@ npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishO
 ## 不做什么
 
 - 不监听 `0.0.0.0`；对外可达由 dsh-go 等独立插件负责。
-- 不做代理池/IP 轮换、不随机化或伪造跨层指纹、不做自动签到/余额领取、不静默降级掩盖模型不可用。
+- 不做代理池/IP 轮换、不随机化或伪造跨层指纹、不静默降级掩盖模型不可用；自动签到/余额领取为 v4.4 **可选功能且默认关闭**，开启后仅支持有公开入口的渠道（讯飞星火每日登录奖励 / 豆包只读探测），并受每日幂等、串行与夜间静默约束。
 - 不承诺“不会被封”；防封只降低概率、延迟到达，封禁后快速恢复。
 
 ## 许可

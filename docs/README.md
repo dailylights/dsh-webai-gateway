@@ -59,3 +59,4 @@ curl -s http://127.0.0.1:19181/health
 - `CODE_OF_CONDUCT.md`：社区行为准则；安全问题见 `SECURITY.md`。
 - `AUTH-LIFECYCLE.md`：各渠道登录态续期能力矩阵、自动续期调度与减少反复登录实践。
 - `AI-INSTALL-PROMPT.md`：复制给任意 AI 的自主安装配置提示词；`docs/DESIGN-SYSTEM.md`：面板设计系统与组件库调研。
+- [CHECKIN.md](CHECKIN.md) · 每日签到与余额领取（v4.4，可选默认关闭，能力矩阵与调研结论）

@@ -33,6 +33,7 @@ import { buildOverview } from './overview.mjs';
 import { handleResponses } from './responses-bridge.mjs';
 import { createHeartbeat } from './sse-heartbeat.mjs';
 import { startRefreshScheduler, runRefreshTick, refreshAccount } from './token-refresh.mjs';
+import { checkinOverview, runCheckin, startCheckinScheduler } from './checkin.mjs';
 import { auditAccountDevices } from './device.mjs';
 // v4.3：分层错误 / 背压 / 链路追踪 / 传输健康 / 接入片段 / 服务条款护栏
 import { buildError, estimateRecovery } from './errors.mjs';
@@ -943,6 +944,24 @@ const server = http.createServer(async (req, res) => {
       }
       const out = await runRefreshTick({ cfg: cfgRf, log });
       return json(res, 200, { ok: true, ...out });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/checkin/status') {
+      const cfgK = loadConfig();
+      return json(res, 200, { ok: true, ...checkinOverview({ cfg: cfgK, accounts: accountStore.listAccounts(), now: Date.now() }) });
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/checkin/run') {
+      let bodyK = {};
+      try { bodyK = await readJson(req); } catch {}
+      const cfgK = loadConfig();
+      const outK = await runCheckin({
+        cfg: cfgK,
+        accounts: accountStore.listAccountsRaw(),
+        now: Date.now(),
+        id: typeof bodyK?.id === 'string' ? bodyK.id : '',
+        channel: typeof bodyK?.channel === 'string' ? bodyK.channel : '',
+        log,
+      });
+      return json(res, 200, outK);
     }
     if (req.method === 'GET' && url.pathname === '/admin/security/audit') {
       const cfgS = loadConfig();
@@ -2275,6 +2294,8 @@ server.listen(PORT, HOST, () => {
   log(`webai-gateway listening on http://${HOST}:${PORT}`);
   // v4.0：token 续期调度器（unref 定时器，受夜间节律约束；仅支持静默续期的渠道会真正刷新）
   try { startRefreshScheduler({ log }); } catch (e) { log('[refresh] 启动调度器失败：' + String(e?.message || e)); }
+  // v4.4：每日签到调度器（默认关闭，只有开启 autoCheckinEnabled 才会触发；串行 + 每日幂等）
+  try { startCheckinScheduler({ log, accountsProvider: () => accountStore.listAccountsRaw() }); } catch (e) { log('[checkin] 启动调度器失败：' + String(e?.message || e)); }
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

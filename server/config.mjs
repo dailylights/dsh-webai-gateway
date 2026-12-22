@@ -127,6 +127,13 @@ export const DEFAULTS = {
   tosAckAt: 0,
   // v4.3 登录态周期续期（Kimi 等短寿命令牌），0 = 用默认 8 分钟
   refreshIntervalMs: 8 * 60 * 1000,
+  // v4.4 每日签到/余额领取（可选，默认关闭）：开启后每天到 checkinHour 自动处理支持渠道的账号
+  autoCheckinEnabled: false,
+  checkinHour: 9,
+  checkinCheckMs: 10 * 60 * 1000,
+  checkinGapMs: 1500,
+  sparkCheckinBase: '',
+  doubaoCheckinBase: '',
   // 同一账号并发：强制 1。参考实现实测「双窗口并发 6 分钟内被限流 1 天」——
   // 这是所有封号原因里最硬的一条，不给用户调大的口子。
   perAccountConcurrency: 1,
@@ -322,6 +329,12 @@ export function saveConfig(patch) {
   clean.tosWarnDailyRequests = Math.max(20, Math.min(100000, Number(clean.tosWarnDailyRequests) || DEFAULTS.tosWarnDailyRequests));
   clean.tosAckAt = Math.max(0, Number(clean.tosAckAt) || 0);
   clean.refreshIntervalMs = Math.max(60000, Math.min(3600000, Number(clean.refreshIntervalMs) || DEFAULTS.refreshIntervalMs));
+  clean.autoCheckinEnabled = clean.autoCheckinEnabled === true;
+  clean.checkinHour = Math.max(0, Math.min(23, Math.floor(Number(clean.checkinHour ?? DEFAULTS.checkinHour)) || 0));
+  clean.checkinCheckMs = Math.max(60000, Math.min(24 * 3600 * 1000, Number(clean.checkinCheckMs) || DEFAULTS.checkinCheckMs));
+  clean.checkinGapMs = Math.max(0, Math.min(60000, Number(clean.checkinGapMs ?? DEFAULTS.checkinGapMs) || 0));
+  clean.sparkCheckinBase = String(clean.sparkCheckinBase || '').trim().slice(0, 300);
+  clean.doubaoCheckinBase = String(clean.doubaoCheckinBase || '').trim().slice(0, 300);
   clean.perAccountConcurrency = 1;
   clean.autoStart = clean.autoStart !== false;
   clean.autoRouter = clean.autoRouter !== false;
