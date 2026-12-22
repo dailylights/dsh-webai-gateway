@@ -40,10 +40,12 @@ export const CHANNELS = {
     enabledByDefault: true,
     quotaNote: '豆包网页版每日免费额度；生图/生视频单独计数，额度耗尽由号池切换',
     models: [
-      { id: 'doubao/chat', name: '豆包 对话', caps: [CAP.CHAT, CAP.VISION], ctx: 131072 },
-      { id: 'doubao/thinking', name: '豆包 思考', caps: [CAP.CHAT, CAP.REASONING, CAP.VISION], ctx: 131072 },
-      { id: 'doubao/expert', name: '豆包 专家', caps: [CAP.CHAT, CAP.REASONING], ctx: 131072 },
-      { id: 'doubao/seedream', name: '豆包 文生图(Seedream)', caps: [CAP.IMAGE_GEN], ctx: 4096 },
+      { id: 'doubao/chat', name: '豆包 对话', caps: [CAP.CHAT, CAP.VISION, CAP.SEARCH], ctx: 131072 },
+      { id: 'doubao/thinking', name: '豆包 思考', caps: [CAP.CHAT, CAP.REASONING, CAP.VISION, CAP.SEARCH], ctx: 131072 },
+      { id: 'doubao/expert', name: '豆包 专家', caps: [CAP.CHAT, CAP.REASONING, CAP.SEARCH], ctx: 131072 },
+      { id: 'doubao/search', name: '豆包 联网搜索', caps: [CAP.CHAT, CAP.SEARCH], ctx: 131072 },
+      { id: 'doubao/seedream', name: '豆包 文生图(Seedream)', caps: [CAP.IMAGE_GEN, CAP.SEARCH], ctx: 4096 },
+      { id: 'doubao/seedream-edit', name: '豆包 图生图(Seedream)', caps: [CAP.IMAGE_GEN, CAP.IMAGE_EDIT], ctx: 4096 },
     ],
   },
   qwen: {
@@ -57,6 +59,7 @@ export const CHANNELS = {
       { id: 'qwen/max', name: '千问 Max', caps: [CAP.CHAT, CAP.REASONING, CAP.SEARCH], ctx: 131072 },
       { id: 'qwen/omni', name: '千问 Omni(视觉)', caps: [CAP.CHAT, CAP.VISION], ctx: 131072 },
       { id: 'qwen/image', name: '千问 文生图', caps: [CAP.IMAGE_GEN], ctx: 4096 },
+      { id: 'qwen/image-edit', name: '千问 图生图', caps: [CAP.IMAGE_GEN, CAP.IMAGE_EDIT], ctx: 4096 },
     ],
   },
   kimi: {
@@ -83,7 +86,8 @@ export const CHANNELS = {
       { id: 'yuanbao/deepseek', name: '元宝 DeepSeek', caps: [CAP.CHAT, CAP.REASONING, CAP.SEARCH], ctx: 131072 },
       { id: 'yuanbao/search', name: '元宝 联网', caps: [CAP.CHAT, CAP.SEARCH], ctx: 131072 },
       { id: 'yuanbao/vision', name: '元宝 识图', caps: [CAP.CHAT, CAP.VISION], ctx: 131072 },
-      { id: 'yuanbao/t2i', name: '元宝 文生图', caps: [CAP.IMAGE_GEN, CAP.IMAGE_EDIT], ctx: 4096 },
+      { id: 'yuanbao/t2i', name: '元宝 文生图', caps: [CAP.IMAGE_GEN], ctx: 4096 },
+      { id: 'yuanbao/i2i', name: '元宝 图生图', caps: [CAP.IMAGE_GEN, CAP.IMAGE_EDIT], ctx: 4096 },
     ],
   },
   spark: {

@@ -12,7 +12,7 @@ import { QwenProvider } from './qwen.mjs';
 import { SparkProvider } from './spark.mjs';
 import { DoubaoProvider } from './doubao.mjs';
 import { YuanbaoProvider } from './yuanbao.mjs';
-import { failureKind, ProviderError, quotaSnapshot } from './base.mjs';
+import { failureKind, ProviderError, quotaSnapshot, CAP } from './base.mjs';
 // 高级防封引擎：新渠道也要受三级配额/熔断/退避/风控分级保护（与 DeepSeek pace 一致）
 import { acquire as abAcquire, onSend as abOnSend, noteFailure as abNoteFailure, noteSuccess as abNoteSuccess, classifySignal, antibanSnapshot, AB_DEFAULTS as AB_DEF } from '../anti-ban-engine.mjs';
 import { noteAdaptiveBudget } from '../adaptive-budget.mjs';
@@ -166,15 +166,26 @@ export async function* routeChat({ channel, model, messages, search, convKey, si
   throw lastErr || new ProviderError(`${channel} 无可用账号（请先在面板添加该渠道账号）`, { status: 401, channel });
 }
 
-/** 统一文生图：优先渠道自带生图；失败给出明确提示 */
-export async function* routeImageGen({ channel, model, prompt, size, signal, log }) {
+/** 统一文生图（带参考图时自动走图生图；支持联网生图 search） */
+export async function* routeImageGen({ channel, model, prompt, image, size, search, signal, log }) {
   const provider = getProviders(log)[channel];
   if (!provider || !provider.has('imageGen')) {
     throw new ProviderError(`渠道 ${channel} 不支持文生图`, { status: 400, channel });
   }
   const account = pickForChannel(channel);
   if (!account) throw new ProviderError(`${channel} 无可用账号`, { status: 401, channel });
-  for await (const ev of provider.imageGen({ model, prompt, size, account, signal })) yield ev;
+  for await (const ev of provider.imageGen({ model, prompt, image, size, search, account, signal })) yield ev;
+}
+
+/** 统一图生图 / 图片编辑：支持 OpenAI /v1/images/edits */
+export async function* routeImageEdit({ channel, model, prompt, image, size, search, signal, log }) {
+  const provider = getProviders(log)[channel];
+  if (!provider || !provider.has(CAP.IMAGE_EDIT)) {
+    throw new ProviderError(`渠道 ${channel} 不支持图生图（可用渠道：豆包 / 千问 / 元宝）`, { status: 400, channel });
+  }
+  const account = pickForChannel(channel);
+  if (!account) throw new ProviderError(`${channel} 无可用账号`, { status: 401, channel });
+  for await (const ev of provider.imageEdit({ model, prompt, image, size, search, account, signal })) yield ev;
 }
 
 /** 聚合所有渠道的额度快照（面板用） */

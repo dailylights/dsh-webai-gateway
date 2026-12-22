@@ -32,7 +32,7 @@
 
 ### 3.1 GET `/v1/models`
 
-返回统一模型目录（31 个模型/别名；含 `auto`）。字段：`id/object/name/owned_by/channel/capabilities[]/contextWindow/metadata{thinking,search,vision}`。
+返回统一模型目录（35 个模型/别名；含 `auto`）。字段：`id/object/name/owned_by/channel/capabilities[]/contextWindow/metadata{thinking,search,vision}`。
 
 ```json
 {
@@ -120,12 +120,24 @@ curl -s http://127.0.0.1:18081/v1/chat/completions \
 ### 3.5 POST `/v1/images/generations`（亦 `/images/generations`）
 
 ```json
-{ "model": "auto", "prompt": "画一只戴帽子的猫", "size": "1024x1024" }
+{ "model": "auto", "prompt": "画一只戴帽子的猫", "size": "1024x1024", "search": false }
 ```
 
-`model` 为 `auto` 时按 `imageChannelOrder`（默认 doubao→yuanbao→qwen→spark）选第一个可用渠道；显式 `doubao/seedream` 等走对应渠道。响应标准 OpenAI images：`{created, data:[{url, revised_prompt}]}`。
+`model` 为 `auto` 时按 `imageChannelOrder`（默认 doubao→yuanbao→qwen→spark）选第一个可用渠道；带 `image`（URL / data URI）时优先图生图渠道，自动转 `/v1/images/edits`。`search: true` 可为豆包 Seedream 开启联网生图（`tools: [{type:'web_search'}]`）。响应标准 OpenAI images：`{created, data:[{url, revised_prompt}]}`。
 
-### 3.6 GET `/health`
+### 3.6 POST `/v1/images/edits`（亦 `/images/edits`）
+
+图生图 / 图片编辑，兼容 OpenAI SDK 的 `images.edit`（`multipart/form-data`）与 JSON：
+
+```json
+{ "model": "auto", "prompt": "改成水彩风格", "image": "https://example.com/cat.png", "size": "1024x1024" }
+```
+
+- `image` 必填，支持公网 URL 或 `data:image/...;base64,...`；multipart 上传的文件字段 `image` 会自动转成 data URI（上限 24MB）。
+- `model=auto` 时按 `doubao → yuanbao → qwen` 顺序选第一个可用渠道，分别映射到 `doubao/seedream-edit`、`yuanbao/i2i`、`qwen/image-edit`。
+- 响应与 `/v1/images/generations` 一致；不支持图生图的渠道返回 400 并列出可用渠道。
+
+### 3.7 GET `/health`
 
 轻量：`{ok:true, busy, queued, uptime, engine:'http', channels:[...], accounts:[...]}`；`?deep=1` 额外返回 `loggedIn` 与浏览器 `detail`。
 
@@ -179,7 +191,7 @@ curl -s http://127.0.0.1:18081/v1/chat/completions \
 | 登录 | `POST /login/embed|browser|password|password/batch|email|verify|token|token/batch|mfa/send|mfa/verify|apple`、`/login/sessions`、`POST /login/restore|sessions/forget`、`/apple` |
 | 引擎/运行 | `POST /engine/start|stop`、`/browser/engine`、`POST /browser/engine/install|remove`、`POST /transport/probe|probe-native` |
 | 配置/维护 | `POST /config`（合并 patch 写 `config.json`）、`POST /config/reset`、`POST /usage/reset`、`POST /reset-trace`、`POST /factory-reset`、`/update/check`、`POST /update/install` |
-| 诊断回传 | `/telemetry/status`（回传与更新检查状态）、`/telemetry/preview`（待回传脱敏报告预览，含 `ux` 聚合）、`POST /telemetry/upload`（立即回传）、`POST /telemetry/clear`（清空待回传队列）、`/support/bundle`（下载脱敏诊断包） |
+| 诊断回传 | `/telemetry/status`（回传与更新检查状态、通道链与故障转移开关）、`/telemetry/preview`（待回传脱敏报告预览，含 `ux` 聚合）、`POST /telemetry/upload`（立即回传；可传 `{"target":"github\|gitee\|webhook"}` 指定单通道）、`POST /telemetry/clear`（清空待回传队列）、`/support/bundle`（下载脱敏诊断包）、`GET /ai-install-prompt`（获取 AI 自主安装提示词） |
 | 体验洞察与反馈 | `/insights?window=day\|week\|all`（健康度/成功率/延迟/渠道/功能使用/Markdown 报告）、`/insights/report`（下载报告）、`POST /insights/reset`（清空洞察）、`POST /feedback`（提交 1–5 星脱敏反馈）、`POST /feedback/clear`（清空反馈） |
 | 检查更新 | `/update/status`（自动检查开关、周期、上次结果、主/备仓库地址）、`/update/check`（手动检查，GitHub 主仓库优先、Gitee 备用回退，只读不自动安装） |
 

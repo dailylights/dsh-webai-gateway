@@ -10,7 +10,8 @@
  *   - 绝不采集 token、cookie、邮箱、手机号、IP、账号 ID、会话 ID、请求正文、提示词、响应内容；
  *   - 同一错误 5 分钟内去重计数，避免刷屏；队列上限 500 条、单批上限 30 条；
  *   - 上报前可在面板「预览回传内容」，也可设为「仅本地收集」或彻底关闭；
- *   - 所有上报目标均可配置：GitHub Issues（主）/ Gitee Issues（备）/ 自定义 Webhook；
+ *   - 所有上报目标均可配置：GitHub Issues（主）/ Gitee Issues（备）/ 多个自定义 Webhook；
+ *   - auto 模式按 GitHub → Gitee → Webhook 顺序故障转移，主通道失败自动切备用通道；
  *   - 未配置回传凭据时不会联网，错误与体验数据只留在本地状态目录。
  */
 import fs from 'node:fs';
@@ -28,6 +29,12 @@ export const REPO = {
 export const ENDPOINTS = {
   github: 'https://api.github.com/repos/' + REPO.github + '/issues',
   gitee: 'https://gitee.com/api/v5/repos/' + REPO.gitee + '/issues',
+};
+export const CHANNEL_LABELS = {
+  github: 'GitHub Issues（主通道）',
+  gitee: 'Gitee Issues（备用通道）',
+  webhook: '自定义 Webhook（备用通道）',
+  offline: '仅本地收集',
 };
 const QUEUE_FILE = 'telemetry-events.ndjson';
 const STATUS_FILE = 'telemetry-status.json';
@@ -256,56 +263,75 @@ export function buildReport({ events, cfg = {}, version = '', id = '', stateDir 
   };
 }
 
-/** 选择回传目标与凭据；任何情况下都不把凭据写入报告或日志 */
-function resolveTarget(cfg) {
-  const pref = String(cfg.telemetryTarget || 'auto');
-  const endpoint = String(cfg.telemetryEndpoint || '').trim();
-  const token = String(cfg.telemetryToken || process.env.DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN || '').trim();
-  const ghToken = token || String(process.env.GITHUB_TOKEN || '').trim();
-  const giteeToken = token || String(process.env.GITEE_TOKEN || '').trim();
-  const candidates = pref === 'auto' ? ['github', 'gitee', 'webhook'] : [pref];
-  for (const t of candidates) {
-    if (t === 'offline') return { target: 'offline', reason: '仅本地收集' };
-    if (t === 'github' && ghToken) return { target: 'github', url: ENDPOINTS.github, token: ghToken, reason: '' };
-    if (t === 'gitee' && giteeToken) return { target: 'gitee', url: ENDPOINTS.gitee, token: giteeToken, reason: '' };
-    // 自定义 Webhook 仅允许 HTTPS；回环 HTTP 仅供本机/开发调试
-    if (t === 'webhook' && (/^https:\/\//i.test(endpoint) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(endpoint))) {
-      return { target: 'webhook', url: endpoint, token: token || '', reason: '' };
-    }
-  }
-  return {
-    target: 'offline',
-    reason: pref === 'offline'
-      ? '仅本地收集'
-      : '未配置可用的回传凭据/地址（GitHub/Gitee 令牌或 HTTPS Webhook），错误已保留在本地队列',
-  };
+/** 自定义 Webhook 仅允许 HTTPS；回环 HTTP 仅供本机/开发调试 */
+function validWebhookUrl(url) {
+  const s = String(url || '').trim();
+  return /^https:\/\//i.test(s) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(s) ? s : '';
 }
 
-/** 执行一次上报；成功返回 { ok: true, target, count }，失败返回 { ok: false, ... }（队列保留） */
-export async function uploadReport(report, cfg = {}) {
-  const dest = resolveTarget(cfg);
-  if (dest.target === 'offline') return { ok: false, target: 'offline', message: dest.reason || '回传未启用', retryable: false };
+/** 解析全部可用回传通道（按优先级排序），凭据绝不写入报告或日志 */
+export function resolveTargets(cfg = {}) {
+  const pref = String(cfg.telemetryTarget || 'auto');
+  const shared = String(cfg.telemetryToken || process.env.DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN || '').trim();
+  const ghToken = String(cfg.telemetryGithubToken || '').trim() || shared || String(process.env.GITHUB_TOKEN || '').trim();
+  const giteeToken = String(cfg.telemetryGiteeToken || '').trim() || shared || String(process.env.GITEE_TOKEN || '').trim();
+  const webhookToken = shared;
+  const rawEndpoints = Array.isArray(cfg.telemetryEndpoints)
+    ? cfg.telemetryEndpoints
+    : String(cfg.telemetryEndpoints || '').split(/[\n,;]+/);
+  const endpoints = [...rawEndpoints, cfg.telemetryEndpoint]
+    .map((u) => validWebhookUrl(u))
+    .filter((u, i, arr) => u && arr.indexOf(u) === i);
 
+  const mk = (target, url, token, label) => ({ target, url, token, label });
+  const github = () => (ghToken ? mk('github', ENDPOINTS.github, ghToken, CHANNEL_LABELS.github) : null);
+  const gitee = () => (giteeToken ? mk('gitee', ENDPOINTS.gitee, giteeToken, CHANNEL_LABELS.gitee) : null);
+  const hooks = () => endpoints.map((url, i) => mk('webhook', url, webhookToken, CHANNEL_LABELS.webhook + (endpoints.length > 1 ? ' #' + (i + 1) : '')));
+
+  let targets = [];
+  if (pref === 'offline') return { targets: [], reason: '仅本地收集' };
+  if (pref === 'auto') {
+    targets = [github(), gitee(), ...hooks()].filter(Boolean);
+  } else if (pref === 'github') {
+    targets = [github()].filter(Boolean);
+    if (cfg.telemetryFallbackEnabled !== false) targets.push(...hooks());
+  } else if (pref === 'gitee') {
+    targets = [gitee()].filter(Boolean);
+    if (cfg.telemetryFallbackEnabled !== false) targets.push(...hooks());
+  } else if (pref === 'webhook') {
+    targets = hooks();
+  }
+  const reason = targets.length
+    ? ''
+    : '未配置可用的回传凭据/地址（GitHub/Gitee 令牌或 HTTPS Webhook，支持多个备用地址），错误已保留在本地队列';
+  return { targets, reason };
+}
+
+/** 兼容旧接口：返回首个可用目标（auto 主通道优先 GitHub，备用 Gitee/Webhook） */
+function resolveTarget(cfg) {
+  const { targets, reason } = resolveTargets(cfg);
+  const first = targets[0];
+  return first ? { ...first, reason: '' } : { target: 'offline', reason };
+}
+
+/** 向单个通道发送一次上报（不处理故障转移） */
+async function postOnce(dest, report) {
   const bodyText = JSON.stringify(report, null, 2);
   let payload;
-  let headers = { 'content-type': 'application/json', 'user-agent': 'dsh-webai-gateway/' + (report.version || 'unknown') };
-  if (dest.target === 'github') {
+  const headers = { 'content-type': 'application/json', 'user-agent': 'dsh-webai-gateway/' + (report.version || 'unknown') };
+  if (dest.target === 'github' || dest.target === 'gitee') {
     const day = new Date().toISOString().slice(0, 10);
     payload = {
       title: '[telemetry] 匿名错误汇总 v' + (report.version || '?') + ' (' + day + ')',
       body: '<!-- dsh-webai-gateway-telemetry -->\n> 自动采集的**脱敏错误摘要**，不含 token、cookie、提示词或用户身份。\n\n```json\n' + bodyText + '\n```',
-      labels: ['telemetry'],
+      ...(dest.target === 'github'
+        ? { labels: ['telemetry'] }
+        : { labels: 'telemetry', access_token: dest.token }),
     };
-    headers.authorization = 'Bearer ' + dest.token;
-    headers.accept = 'application/vnd.github+json';
-  } else if (dest.target === 'gitee') {
-    const day = new Date().toISOString().slice(0, 10);
-    payload = {
-      title: '[telemetry] 匿名错误汇总 v' + (report.version || '?') + ' (' + day + ')',
-      body: '<!-- dsh-webai-gateway-telemetry -->\n> 自动采集的**脱敏错误摘要**，不含 token、cookie、提示词或用户身份。\n\n```json\n' + bodyText + '\n```',
-      labels: 'telemetry',
-      access_token: dest.token,
-    };
+    if (dest.target === 'github') {
+      headers.authorization = 'Bearer ' + dest.token;
+      headers.accept = 'application/vnd.github+json';
+    }
   } else {
     payload = report;
     if (dest.token) headers.authorization = 'Bearer ' + dest.token;
@@ -320,17 +346,47 @@ export async function uploadReport(report, cfg = {}) {
     });
     if (!resp.ok) {
       const detail = (await resp.text().catch(() => '')).slice(0, 180);
-      return { ok: false, target: dest.target, status: resp.status, message: 'HTTP ' + resp.status + ' ' + sanitizeText(detail, 120), retryable: resp.status >= 500 || resp.status === 429 };
+      return { ok: false, target: dest.target, label: dest.label, status: resp.status, message: 'HTTP ' + resp.status + ' ' + sanitizeText(detail, 120), retryable: resp.status >= 500 || resp.status === 429 };
     }
     let htmlUrl = '';
     try {
       const data = await resp.json();
       htmlUrl = String(data.html_url || data.web_url || '');
     } catch {}
-    return { ok: true, target: dest.target, status: resp.status, url: htmlUrl, message: '已回传至 ' + dest.target, count: report.events.length };
+    return { ok: true, target: dest.target, label: dest.label, status: resp.status, url: htmlUrl, message: '已回传至 ' + dest.label, count: report.events.length };
   } catch (e) {
-    return { ok: false, target: dest.target, message: '网络请求失败：' + sanitizeText(e && e.message ? e.message : e, 120), retryable: true };
+    return { ok: false, target: dest.target, label: dest.label, message: '网络请求失败：' + sanitizeText(e && e.message ? e.message : e, 120), retryable: true };
   }
+}
+
+/**
+ * 执行一次上报：按候选通道顺序故障转移（GitHub → Gitee → Webhook...）。
+ * 成功返回 { ok: true, target, label, count, attempts }；全失败返回 { ok: false, ... }（队列保留）。
+ * opts.target 可指定只发某个通道（面板「指定通道测试」用）。
+ */
+export async function uploadReport(report, cfg = {}, opts = {}) {
+  const { targets, reason } = resolveTargets(cfg);
+  const only = opts.target ? String(opts.target) : '';
+  const candidates = only
+    ? targets.filter((t) => t.target === only || t.label === only)
+    : (cfg.telemetryFallbackEnabled === false ? targets.slice(0, 1) : targets);
+  if (!candidates.length) return { ok: false, target: 'offline', message: only ? '指定通道未配置或不可用：' + only : (reason || '回传未启用'), retryable: false, attempts: [] };
+
+  const attempts = [];
+  let last = null;
+  for (const dest of candidates) {
+    const out = await postOnce(dest, report);
+    attempts.push({ target: out.target, label: out.label, ok: out.ok, status: out.status || 0, message: out.message });
+    last = out;
+    if (out.ok) return { ...out, attempts };
+  }
+  return {
+    ...last,
+    ok: false,
+    message: '全部 ' + candidates.length + ' 个回传通道均失败：' + (last?.message || '未知错误'),
+    retryable: attempts.some((a) => a.status >= 500 || a.status === 429 || a.status === 0),
+    attempts,
+  };
 }
 
 /** 定时调度器：启动即按配置计时，配置变更即时刷新，失败指数退避 */
@@ -342,7 +398,9 @@ export function createTelemetryScheduler({ getConfig, stateDir, version = '', lo
 
   const configKey = (cfg) => [
     cfg.telemetryEnabled, cfg.telemetryIntervalMs, cfg.telemetryTarget,
-    cfg.telemetryEndpoint, Boolean(cfg.telemetryToken), cfg.telemetryInstanceId,
+    cfg.telemetryEndpoint, String(cfg.telemetryEndpoints || ''),
+    Boolean(cfg.telemetryToken), Boolean(cfg.telemetryGithubToken), Boolean(cfg.telemetryGiteeToken),
+    cfg.telemetryFallbackEnabled, cfg.telemetryInstanceId,
   ].join('|');
 
   const effectiveInterval = (cfg) => {
@@ -350,7 +408,7 @@ export function createTelemetryScheduler({ getConfig, stateDir, version = '', lo
     return Math.min(MAX_BACKOFF_MS, base + backoffMs);
   };
 
-  const uploadNow = async (force = false) => {
+  const uploadNow = async (force = false, opts = {}) => {
     if (running) return { ok: false, message: '上一次回传仍在进行中' };
     const cfg = getConfig();
     if (!force && !cfg.telemetryEnabled) return { ok: false, message: '错误日志回传未开启' };
@@ -364,14 +422,14 @@ export function createTelemetryScheduler({ getConfig, stateDir, version = '', lo
     try {
       const id = instanceId(stateDir, !!cfg.telemetryInstanceId);
       const report = buildReport({ events, cfg, version, id, stateDir });
-      const out = await uploadReport(report, cfg);
+      const out = await uploadReport(report, cfg, opts);
       if (out.ok) {
         dropEvents(stateDir, events.length);
         backoffMs = 0;
         const st = writeStatus(stateDir, {
           lastSuccessAt: Date.now(),
           lastError: '',
-          lastTarget: out.target,
+          lastTarget: out.label || out.target,
           sentBatches: (readStatus(stateDir).sentBatches || 0) + 1,
           sentEvents: (readStatus(stateDir).sentEvents || 0) + events.length,
           nextAttemptAt: Date.now() + effectiveInterval(cfg),
@@ -410,23 +468,30 @@ export function createTelemetryScheduler({ getConfig, stateDir, version = '', lo
       const cfg = getConfig();
       const events = readEvents(stateDir, MAX_BATCH);
       const id = instanceId(stateDir, !!cfg.telemetryInstanceId);
+      const dest = resolveTarget(cfg);
+      const { targets } = resolveTargets(cfg);
       return {
         pending: countEvents(stateDir),
         report: buildReport({ events, cfg, version, id, stateDir }),
-        target: resolveTarget(cfg).target,
-        targetReason: resolveTarget(cfg).reason,
+        target: dest.target,
+        targetReason: dest.reason,
+        channels: targets.map((t) => ({ target: t.target, label: t.label })),
       };
     },
     status: () => {
       const cfg = getConfig();
       const st = readStatus(stateDir);
       const dest = resolveTarget(cfg);
+      const { targets, reason } = resolveTargets(cfg);
       return {
         enabled: !!cfg.telemetryEnabled,
         intervalMs: Math.max(MIN_UPLOAD_INTERVAL_MS, Number(cfg.telemetryIntervalMs) || 6 * 60 * 60 * 1000),
         target: cfg.telemetryTarget || 'auto',
         effectiveTarget: dest.target,
         targetReason: dest.reason,
+        fallbackEnabled: cfg.telemetryFallbackEnabled !== false,
+        channels: targets.map((t) => ({ target: t.target, label: t.label })),
+        channelHint: reason,
         pending: countEvents(stateDir),
         lastAttemptAt: st.lastAttemptAt || 0,
         lastSuccessAt: st.lastSuccessAt || 0,
@@ -466,7 +531,15 @@ export function buildSupportBundle({ cfg = {}, version = '', stateDir = '' }) {
       updateCheckIntervalMs: cfg.updateCheckIntervalMs,
       channelsEnabled: cfg.channelsEnabled,
     },
-    telemetry: { enabled: !!cfg.telemetryEnabled, target: cfg.telemetryTarget, pending: countEvents(stateDir), sentBatches: st.sentBatches || 0, lastError: st.lastError || '' },
+    telemetry: {
+      enabled: !!cfg.telemetryEnabled,
+      target: cfg.telemetryTarget,
+      channels: resolveTargets(cfg).targets.map((t) => ({ target: t.target, label: t.label })),
+      fallbackEnabled: cfg.telemetryFallbackEnabled !== false,
+      pending: countEvents(stateDir),
+      sentBatches: st.sentBatches || 0,
+      lastError: st.lastError || '',
+    },
     uxInsightsEnabled: cfg.uxInsightsEnabled !== false,
     insights: stateDir ? summarize(stateDir, { window: 'all', version }) : null,
     errors: readEvents(stateDir, 50),

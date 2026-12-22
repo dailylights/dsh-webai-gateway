@@ -4,7 +4,15 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
-### 未发布 · 默认开启匿名诊断与使用体验洞察
+### v4.2.1 · 备用回传通道、渠道能力补齐、AI 安装提示词与界面美化
+
+- **回传备用通道与故障转移**：核查确认此前 `auto` 仅优先 GitHub 且无故障转移；现改为 `resolveTargets` 按 **GitHub Issues（主）→ Gitee Issues（备）→ 多个自定义 HTTPS Webhook（备）** 顺序自动切换，任一通道失败自动尝试下一个并在 `attempts` 中记录逐通道结果。新增 `telemetryFallbackEnabled`（默认开）、`telemetryEndpoints`（多个备用 Webhook）、`telemetryGithubToken` / `telemetryGiteeToken`（独立令牌）；面板「运行 → 诊断·回传与检查更新」展示「回传通道链」徽章、备用 Webhook 输入、故障转移开关与手动回传通道选择器。
+- **渠道能力补齐（31 → 35 个模型/别名）**：核实各渠道网页版与开源适配器能力后，补齐豆包联网搜索（`doubao/search`，bridge 传 `web_search_options` / `web_search`）与 Seedream 图生图（`doubao/seedream-edit`，`imageEdit` 支持 `/images/edits` 及 404 回退 `/images/generations` + `image`/`ref_image_key`、联网生图 `tools.web_search`）；补齐千问图生图（`qwen/image-edit`，`qwen-image-edit-plus` 多模态内容）与元宝图生图（`yuanbao/i2i`，bridge/direct 双模）；Kimi 多模态消息保留图片数组不丢图。跨渠道路由新增 `image-edit` 规则与打分；新增 OpenAI 兼容 `/v1/images/edits`（支持 JSON 与 `multipart/form-data` 文件上传），`/v1/images/generations` 支持参考图与 `search` 联网生图。
+- **两种安装方式**：README 与 README.en 将「从 GitHub / Gitee 拉取安装」调整为方式一，新增方式二「复制提示词给 AI 自主安装并配置」；新增独立可复制文件 `AI-INSTALL-PROMPT.md` 与 `/ai-install-prompt` 端点，面板提供「复制 AI 安装提示词」一键按钮。提示词内置环境探测、双仓库回退、真实 CLI 自适应、验证清单与安全约束。
+- **面板视觉与组件库调研**：联网调研 Ant Design、shadcn/ui、Radix UI、Mantine、Material Design 3、Arco/TDesign、GitHub Primer 的 Design Token 与组件模式，产出 `docs/DESIGN-SYSTEM.md`；面板新增语义 Token（`TK`）、顶部 Hero 品牌条、分段导航激活态与渐变指示条、卡片顶部高光、五态徽章、统计卡与表格悬停态、Toast 淡入动画、焦点环与 `prefers-reduced-motion` 支持，保持移动端 44px 触控与深浅色兼容。
+- **发版与双端资产**：版本升至 `4.2.1`，同步 GitHub 主仓库与 Gitee 备用仓库代码、标签及 Release 资产。验证 `node test/verify.mjs` 为 **301 通过 / 0 失败**（148 项单测，新增 `test/capabilities.test.mjs` 与故障转移测试）。
+
+### v4.2.1 · 默认开启匿名诊断与使用体验洞察
 
 - **默认开启（opt-out）**：`telemetryEnabled`、`uxInsightsEnabled`、`uxFeedbackEnabled` 默认改为 `true`；老用户若已显式关闭则保持关闭。面板显著展示「默认开启」标记、采集清单与一键关闭入口；无回传凭据时依旧只留本地、不联网。
 - **使用体验洞察**：新增 `server/insights.mjs`，通过 `server/metrics.mjs` 的脱敏 sink 零侵入聚合请求成功率、P50/P95 延迟、渠道/模型可用性、错误分类、功能使用频次，落盘 `<STATE_DIR>/insights.json`（0600，保留 14 天）；提供体验健康度评分（0–100）与基于聚合数据的可执行优化建议。
@@ -12,7 +20,7 @@
 - **回传与诊断包联动**：`telemetry` 回传报告新增 `ux` 匿名体验聚合字段，`/support/bundle` 新增 `insights` 字段，均严格不含凭据、提示词、账号或请求正文。
 - **文档与测试**：重写 `docs/TELEMETRY.md`，同步 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/OVERVIEW.md`、README/README.en、`AGENTS.md` 与 Issue 模板；新增 `test/insights.test.mjs`（6 项），`node test/verify.mjs` 现为 **282 通过 / 0 失败**（142 项单测，CI `--full` 为 285）。
 
-### 未发布 · 匿名错误日志定时回传、检查更新与双渠道同步
+### v4.2.1 · 匿名错误日志定时回传、检查更新与双渠道同步
 
 - **仓库角色与双渠道同步**：明确 GitHub 为主仓库、Gitee 为备用仓库；约定**每一项更改（提交、标签、发版）都同时同步两个渠道**。新增 `scripts/sync-remotes.sh` 与 `npm run sync`（推送 `origin main` 与 `gitee main`/`gitee master` + 全部标签并校验双端 SHA 一致）；`AGENTS.md`、`CONTRIBUTING.md`、`docs/OVERVIEW.md`、`docs/TELEMETRY.md` 同步记录该约定，Gitee 默认分支 `master` 与 `main` 保持一致。
 - **匿名错误日志定时回传（opt-in）**：新增 `server/telemetry.mjs`，采集 gate 与引擎的脱敏错误摘要（分类/错误码/渠道/模型/状态码/短消息），强脱敏抹除 token、cookie、邮箱、IP、路径、URL、凭据与用户内容；5 分钟同指纹去重计数，队列上限 500 条、单批 30 条，失败指数退避并保留队列。支持 `auto / github / gitee / webhook / offline` 五种目标（初版默认 `telemetryEnabled=false`，后续已改为默认开启，见上方条目；无回传凭据时始终不联网）。
@@ -20,7 +28,7 @@
 - **检查更新增强**：抽出 `server/update-check.mjs`，修正 GitHub 主仓库 owner 为 `dailylights`（Gitee 为 `daylights`）；新增 `updateCheckEnabled`（默认开）、`updateCheckIntervalMs`、`updateIgnoredVersion`，启动与定时自动检查、5 分钟结果缓存、连续失败退避，并新增 `/update/status`；面板展示自动检查开关、周期、忽略版本、上次检查时间与手动「检查更新」。
 - **文档与测试**：新增 `docs/TELEMETRY.md`，更新 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/OVERVIEW.md`、`docs/README.md`、README/README.en 与 `test/telemetry.test.mjs`；`node test/verify.mjs` 现为 **271 通过 / 0 失败**（136 项单测，CI `--full` 为 274）。
 
-### 未发布 · 社区标准化、双仓库与安全加固
+### v4.2.1 · 社区标准化、双仓库与安全加固
 
 - **双仓库与包元数据**：主仓库迁至 GitHub `dailylights/dsh-webai-gateway`，Gitee `daylights/dsh-webai-gateway` 保留为镜像；`package.json` 补齐 `homepage`、`bugs` 与 `deepseek-harness`/`cordis`/`llm-gateway`/`model-router` 等生态关键词；面板「关于」与更新检查改为 GitHub Releases 优先、Gitee OpenAPI 回退。
 - **社区约定对齐**：新增 `AGENTS.md`、`CODE_OF_CONDUCT.md`、`README.en.md`、`icon.svg`、`screenshots.json`、`locale/{zh,en}.json`（DSH 插件市场元数据）、`.gitattributes`；`package.json#files` 同步覆盖以上文件；README 增加徽章与英文入口。

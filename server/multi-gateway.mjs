@@ -6,7 +6,7 @@
  */
 
 import crypto from 'node:crypto';
-import { routeChat, routeImageGen } from './providers/manager.mjs';
+import { routeChat, routeImageGen, routeImageEdit } from './providers/manager.mjs';
 import { loadConfig } from './config.mjs';
 import { createHeartbeat } from './sse-heartbeat.mjs';
 
@@ -156,11 +156,14 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
 export async function handleImageGeneration(req, res, { body, channel, model, log }) {
   const prompt = typeof body.prompt === 'string' ? body.prompt : (body.messages?.[0]?.content || '');
   if (!prompt) return json(res, 400, { error: { message: '缺少 prompt', type: 'invalid_request_error' } });
-  try { res._metric = Object.assign(res._metric || {}, { channel, model, rule: 'image', engine: 'explicit' }); } catch {}
-  const rid = 'img-' + crypto.randomBytes(6).toString('hex');
+  try { res._metric = Object.assign(res._metric || {}, { channel, model, rule: body.image ? 'image-edit' : 'image', engine: 'explicit' }); } catch {}
   try {
     const urls = [];
-    for await (const ev of routeImageGen({ channel, model, prompt, size: body.size, signal: req.signal, log })) {
+    const route = body.image ? routeImageEdit : routeImageGen;
+    for await (const ev of route({
+      channel, model, prompt, image: body.image, size: body.size, search: body.search === true || body.search_enabled === true,
+      signal: req.signal, log,
+    })) {
       if (ev.type === 'image') urls.push({ url: ev.url, revised_prompt: prompt });
       if (ev.type === 'error') throw new Error(ev.message);
     }
@@ -169,6 +172,32 @@ export async function handleImageGeneration(req, res, { body, channel, model, lo
   } catch (e) {
     try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
     log?.('[image] ' + channel + ' 生图错误：' + String(e.message || e));
+    return json(res, e?.status || 502, { error: errMsg(e) });
+  }
+}
+
+/** OpenAI 兼容 /v1/images/edits：图生图 / 图片编辑 */
+export async function handleImageEdit(req, res, { body, channel, model, log }) {
+  const prompt = typeof body.prompt === 'string' ? body.prompt : '';
+  const image = typeof body.image === 'string' ? body.image : (Array.isArray(body.image) ? body.image.find((x) => typeof x === 'string') : '');
+  if (!prompt) return json(res, 400, { error: { message: '缺少 prompt', type: 'invalid_request_error' } });
+  if (!image) return json(res, 400, { error: { message: '缺少参考图 image（URL 或 base64 data URI）', type: 'invalid_request_error' } });
+  try { res._metric = Object.assign(res._metric || {}, { channel, model, rule: 'image-edit', engine: 'explicit' }); } catch {}
+  try {
+    const urls = [];
+    for await (const ev of routeImageEdit({
+      channel, model, prompt, image, size: body.size,
+      search: body.search === true || body.search_enabled === true,
+      signal: req.signal, log,
+    })) {
+      if (ev.type === 'image') urls.push({ url: ev.url, revised_prompt: prompt });
+      if (ev.type === 'error') throw new Error(ev.message);
+    }
+    if (!urls.length) throw new Error('未生成编辑后的图片');
+    return json(res, 200, { created: created(), data: urls });
+  } catch (e) {
+    try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
+    log?.('[image-edit] ' + channel + ' 图生图错误：' + String(e.message || e));
     return json(res, e?.status || 502, { error: errMsg(e) });
   }
 }

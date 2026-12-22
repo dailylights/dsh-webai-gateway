@@ -27,7 +27,7 @@ fs.existsSync(path.join(ROOT, 'cordis.patch.yml')) ? ok('cordis.patch.yml 存在
   const modelIds = ids.filter((x) => x !== 'webai-gateway' && x !== 'llm-pi-ai' && x !== 'compaction-basic');
   const uniq = new Set(ids);
   ids.length === uniq.size ? ok('cordis.patch.yml 模型 id 全局唯一') : no('cordis.patch.yml 存在重复 id');
-  modelIds.length === 31 ? ok('cordis.patch.yml 注册 31 个模型/别名') : no('cordis.patch.yml 模型数=' + modelIds.length + '（期望 31）');
+  modelIds.length === 35 ? ok('cordis.patch.yml 注册 35 个模型/别名') : no('cordis.patch.yml 模型数=' + modelIds.length + '（期望 35）');
 }
 // cordis patch 含全部模型
 const patch = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
@@ -35,12 +35,12 @@ for (const id of ['deepseek-auto', 'deepseek-v4-flash', 'deepseek-v4-pro', 'deep
   patch.includes('id: ' + id) ? ok('cordis.patch.yml 含模型 ' + id) : no('缺少模型 ' + id);
 }
 // 多渠道模型进 DSH provider
-for (const id of ['auto', 'doubao/chat', 'doubao/seedream', 'qwen/max', 'qwen/image', 'kimi/k2', 'kimi/k3', 'yuanbao/t2i', 'yuanbao/vision', 'spark/chat', 'spark/draw', 'spark/vision']) {
+for (const id of ['auto', 'doubao/chat', 'doubao/search', 'doubao/seedream', 'doubao/seedream-edit', 'qwen/max', 'qwen/image', 'qwen/image-edit', 'kimi/k2', 'kimi/k3', 'yuanbao/t2i', 'yuanbao/i2i', 'yuanbao/vision', 'spark/chat', 'spark/draw', 'spark/vision']) {
   patch.includes('id: ' + id) ? ok('cordis.patch.yml 含渠道模型 ' + id) : no('缺少渠道模型 ' + id);
 }
 // 双路由开关与防封配置声明存在
 const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
-for (const key of ['accountRouter:', 'accountRouterStrategy:', 'routingPreset:', 'strictModel:', 'abPerAccountRpm:', 'hardRateCooldownMs:', 'refreshScheduler:', 'refreshLeadMs:', 'streamHeartbeatMs:', 'dailyProbe:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:', 'telemetryEnabled:', 'telemetryIntervalMs:', 'telemetryTarget:', 'telemetryEndpoint:', 'telemetryToken:', 'telemetryInstanceId:', 'uxInsightsEnabled:', 'uxFeedbackEnabled:', 'updateCheckEnabled:', 'updateCheckIntervalMs:', 'updateIgnoredVersion:']) {
+for (const key of ['accountRouter:', 'accountRouterStrategy:', 'routingPreset:', 'strictModel:', 'abPerAccountRpm:', 'hardRateCooldownMs:', 'refreshScheduler:', 'refreshLeadMs:', 'streamHeartbeatMs:', 'dailyProbe:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:', 'telemetryEnabled:', 'telemetryIntervalMs:', 'telemetryTarget:', 'telemetryEndpoint:', 'telemetryEndpoints:', 'telemetryFallbackEnabled:', 'telemetryToken:', 'telemetryGithubToken:', 'telemetryGiteeToken:', 'telemetryInstanceId:', 'uxInsightsEnabled:', 'uxFeedbackEnabled:', 'updateCheckEnabled:', 'updateCheckIntervalMs:', 'updateIgnoredVersion:']) {
   cfgSrc.includes(key) ? ok('config 含 ' + key) : no('config 缺少 ' + key);
 }
 const panelSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
@@ -140,7 +140,7 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
       ? ok('CORS 白名单收窄至 /login/token 书签脚本回填')
       : no('CORS 白名单范围过大');
     ['/telemetry/status', '/telemetry/preview', '/telemetry/upload', '/telemetry/clear', '/support/bundle', '/update/status', '/update/check',
-      '/insights', '/insights/report', '/insights/reset', '/feedback', '/feedback/clear']
+      '/insights', '/insights/report', '/insights/reset', '/feedback', '/feedback/clear', '/ai-install-prompt']
       .every((ep) => gateSrc.includes("'" + ep + "'"))
       ? ok('匿名错误回传 / 体验洞察 / 诊断包 / 检查更新端点齐全')
       : no('匿名错误回传、体验洞察或检查更新端点缺失');
@@ -163,9 +163,29 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
     (pkg.files || []).includes('scripts') && (pkg.files || []).includes('server')
       ? ok('package.json files 包含 server 与 scripts')
       : no('package.json files 缺少 server 或 scripts');
+    // v4.2.1：备用回传通道、AI 安装提示词、设计系统与图生图能力
+    const telSrc = fs.readFileSync(path.join(ROOT, 'server', 'telemetry.mjs'), 'utf8');
+    telSrc.includes('resolveTargets') && telSrc.includes('CHANNEL_LABELS') && telSrc.includes('uploadReport') && telSrc.includes('attempts')
+      ? ok('遥测支持 GitHub → Gitee → 多 Webhook 备用通道故障转移')
+      : no('遥测备用通道故障转移缺失');
+    panelSrc.includes('回传通道链') && panelSrc.includes('备用 Webhook') && panelSrc.includes('启用备用通道自动故障转移') && panelSrc.includes('复制 AI 安装提示词')
+      ? ok('插件页展示回传通道链、备用 Webhook 与 AI 安装提示词复制')
+      : no('插件页缺少备用通道或 AI 安装提示词入口');
+    const aiPrompt = fs.existsSync(path.join(ROOT, 'AI-INSTALL-PROMPT.md')) && fs.readFileSync(path.join(ROOT, 'AI-INSTALL-PROMPT.md'), 'utf8').includes('dsh plugin --profile');
+    const readmeInstall = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+    aiPrompt && readmeInstall.includes('方式一') && readmeInstall.includes('方式二') && readmeInstall.includes('AI-INSTALL-PROMPT.md')
+      ? ok('安装方式一（Git 拉取）+ 方式二（AI 自主安装提示词）就绪')
+      : no('安装方式或 AI 提示词文件缺失');
+    fs.existsSync(path.join(ROOT, 'docs', 'DESIGN-SYSTEM.md')) && panelSrc.includes('const TK =') && panelSrc.includes('dswx-hero') && panelSrc.includes('aria-selected')
+      ? ok('面板设计系统文档与 v4.2.1 视觉组件（Hero / Token / 分段导航）就绪')
+      : no('设计系统或视觉组件缺失');
+    const srvCheck = fs.readFileSync(path.join(ROOT, 'server', 'server.mjs'), 'utf8');
+    srvCheck.includes("'/v1/images/edits'") && srvCheck.includes('parseMultipartBody')
+      ? ok('引擎提供 /v1/images/edits 与 multipart 图生图端点')
+      : no('缺少 /v1/images/edits 图生图端点');
   }
   {
-    const mdFiles = ['README.md', 'README.en.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'CHANGELOG.md', 'THIRD-PARTY-NOTICES.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)];
+    const mdFiles = ['README.md', 'README.en.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'CHANGELOG.md', 'THIRD-PARTY-NOTICES.md', 'AI-INSTALL-PROMPT.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)];
     const brokenLinks = [];
     for (const f of mdFiles) {
       const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -245,6 +265,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'community-standards.test.mjs'),
   path.join(ROOT, 'test', 'telemetry.test.mjs'),
   path.join(ROOT, 'test', 'insights.test.mjs'),
+  path.join(ROOT, 'test', 'capabilities.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

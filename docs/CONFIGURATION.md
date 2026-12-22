@@ -124,15 +124,19 @@
 
 ### 5.1 匿名错误日志定时回传与检查更新
 
-面板入口：**「运行」→「诊断·回传与检查更新」**。默认不联网，详见 [TELEMETRY.md](TELEMETRY.md)。
+面板入口：**「运行」→「诊断·回传与检查更新」**。默认开启本地采集，**未配置回传凭据时不联网**，详见 [TELEMETRY.md](TELEMETRY.md)。
 
 | 键 | 默认 | 作用 |
 |---|---|---|
 | `telemetryEnabled` | `true` | 是否开启错误日志定时回传（默认开启、opt-out，可在面板一键关闭）；关闭时仅本地采集，不联网 |
 | `telemetryIntervalMs` | `21600000`（6 小时） | 回传周期；下限 `300000`（5 分钟），失败自动指数退避（上限 24 小时） |
-| `telemetryTarget` | `'auto'` | `auto` / `github`（GitHub Issues 主仓库）/ `gitee`（Gitee Issues 备用仓库）/ `webhook`（自定义 HTTPS Webhook）/ `offline`（仅本地收集）；无凭据时自动保持离线 |
-| `telemetryEndpoint` | `''` | 自定义 Webhook 地址（仅 HTTPS，回环调试允许 `http://127.0.0.1` / `localhost`） |
-| `telemetryToken` | `''` | 可选回传凭据；留空则读取环境变量 `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN` / `GITHUB_TOKEN` / `GITEE_TOKEN`；仅存本机 `config.json`（0600） |
+| `telemetryTarget` | `'auto'` | `auto` / `github`（GitHub Issues 主仓库）/ `gitee`（Gitee Issues 备用仓库）/ `webhook`（自定义 HTTPS Webhook）/ `offline`（仅本地收集）；`auto` 按 GitHub → Gitee → Webhook 顺序故障转移，无凭据时自动保持离线 |
+| `telemetryFallbackEnabled` | `true` | 是否启用备用通道自动故障转移（主通道失败自动切换 Gitee / Webhook） |
+| `telemetryEndpoint` | `''` | 主自定义 Webhook 地址（仅 HTTPS，回环调试允许 `http://127.0.0.1` / `localhost`） |
+| `telemetryEndpoints` | `[]` | 多个备用 Webhook 地址（数组或逗号/换行分隔），前一个失败自动尝试下一个 |
+| `telemetryToken` | `''` | 通用回传凭据；留空则读取环境变量 `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN` / `GITHUB_TOKEN` / `GITEE_TOKEN`；仅存本机 `config.json`（0600） |
+| `telemetryGithubToken` | `''` | 单独指定 GitHub Issues 回传令牌（优先级高于通用凭据） |
+| `telemetryGiteeToken` | `''` | 单独指定 Gitee Issues 回传令牌（优先级高于通用凭据） |
 | `telemetryInstanceId` | `true` | 是否附带匿名随机 UUID（不含设备/网络标识），便于合并同一安装的重复反馈 |
 | `uxInsightsEnabled` | `true` | 是否采集本地脱敏体验指标（成功率/延迟/渠道可用性/功能使用/健康度建议），默认开启 |
 | `uxFeedbackEnabled` | `true` | 是否允许面板提交 1–5 星满意度与脱敏一句话反馈，默认开启 |

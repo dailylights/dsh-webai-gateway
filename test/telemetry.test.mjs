@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {
   sanitizeText, categorizeError, normalizeEvent, recordEvent, readEvents, countEvents,
-  clearEvents, buildReport, uploadReport, createTelemetryScheduler, buildSupportBundle,
+  clearEvents, buildReport, uploadReport, resolveTargets, createTelemetryScheduler, buildSupportBundle,
 } from '../server/telemetry.mjs';
 import { cmpVersion, fetchLatestRelease, createUpdateChecker, REPO_URL, GITEE_REPO_URL } from '../server/update-check.mjs';
 
@@ -113,6 +113,61 @@ test('uploadReport 成功通过 HTTPS/HTTP Webhook 上报并清空队列，失�
     assert.equal(offline.target, 'offline');
   } finally {
     server.close();
+  }
+});
+
+test('resolveTargets 与 uploadReport：GitHub → Gitee → 多 Webhook 备用通道故障转移', async () => {
+  let goodReceived = null;
+  let badCalls = 0;
+  const bad = http.createServer((req, res) => {
+    badCalls++;
+    res.writeHead(500, { 'content-type': 'application/json' });
+    res.end('{"error":"temporary upstream failure"}');
+  });
+  const good = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      goodReceived = JSON.parse(body);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+  });
+  await Promise.all([new Promise((r) => bad.listen(0, '127.0.0.1', r)), new Promise((r) => good.listen(0, '127.0.0.1', r))]);
+  const badUrl = 'http://127.0.0.1:' + bad.address().port + '/broken';
+  const goodUrl = 'http://127.0.0.1:' + good.address().port + '/ok';
+  try {
+    const cfg = {
+      telemetryEnabled: true, telemetryTarget: 'auto',
+      telemetryGithubToken: 'gh_only_for_test', telemetryGiteeToken: 'gitee_only_for_test',
+      telemetryEndpoints: [badUrl, goodUrl], telemetryFallbackEnabled: true,
+    };
+    const { targets } = resolveTargets(cfg);
+    assert.deepEqual(targets.map((t) => t.target), ['github', 'gitee', 'webhook', 'webhook']);
+    assert.equal(targets[0].url.includes('api.github.com'), true);
+    assert.equal(targets[1].url.includes('gitee.com/api/v5'), true);
+    const report = buildReport({ events: [{ ts: Date.now(), category: 'network', message: 'ETIMEDOUT', count: 1 }], cfg });
+    const out = await uploadReport(report, cfg, { target: 'webhook' });
+    assert.equal(out.ok, true);
+    assert.equal(out.attempts.length, 2, '第一个 Webhook 500 后应自动切到第二个');
+    assert.equal(out.attempts[0].ok, false);
+    assert.equal(out.attempts[1].ok, true);
+    assert.equal(badCalls, 1);
+    assert.equal(goodReceived.schema, 'dsh-webai-gateway.telemetry.v1');
+    assert.ok(!JSON.stringify(goodReceived).includes('gh_only_for_test'));
+    assert.ok(!JSON.stringify(goodReceived).includes('gitee_only_for_test'));
+
+    // 关闭故障转移：只尝试首选通道
+    const once = await uploadReport(report, { telemetryTarget: 'webhook', telemetryEndpoint: badUrl, telemetryFallbackEnabled: false });
+    assert.equal(once.ok, false);
+    assert.equal(once.attempts.length, 1);
+    // 指定未配置的通道：明确返回 offline 且不联网
+    const missing = await uploadReport(report, cfg, { target: 'gitee-not-configured' });
+    assert.equal(missing.ok, false);
+    assert.equal(missing.target, 'offline');
+  } finally {
+    bad.close();
+    good.close();
   }
 });
 

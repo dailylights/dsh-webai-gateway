@@ -42,15 +42,16 @@
 
 | 目标 | 说明 |
 |---|---|
-| `auto`（默认） | 依次尝试 GitHub Issues（主仓库）→ Gitee Issues（备用仓库）→ 自定义 Webhook；无可用凭据时保持离线 |
-| `github` | POST `https://api.github.com/repos/dailylights/dsh-webai-gateway/issues`，带 `telemetry` 标签，**公开可见** |
-| `gitee` | POST `https://gitee.com/api/v5/repos/daylights/dsh-webai-gateway/issues`，带 `telemetry` 标签 |
-| `webhook` | POST 自定义 HTTPS Webhook（JSON 报告体；回环 `http://127.0.0.1` / `localhost` 仅供本机调试） |
+| `auto`（默认） | **按序故障转移**：GitHub Issues（主）→ Gitee Issues（备）→ 多个自定义 Webhook（备）；主通道失败自动切换下一通道，全部失败保留本地队列。无任何可用凭据时保持离线 |
+| `github` | POST `https://api.github.com/repos/dailylights/dsh-webai-gateway/issues`，带 `telemetry` 标签，**公开可见**；可继续回退到 Webhook 备用地址 |
+| `gitee` | POST `https://gitee.com/api/v5/repos/daylights/dsh-webai-gateway/issues`，带 `telemetry` 标签；可继续回退到 Webhook 备用地址 |
+| `webhook` | POST 自定义 HTTPS Webhook（JSON 报告体；回环 `http://127.0.0.1` / `localhost` 仅供本机调试）；支持在 `telemetryEndpoints` 配置多个备用地址，上一个失败自动切下一个 |
 | `offline` | 仅本地收集，不联网；适合私有/合规敏感环境 |
 
+- **备用通道与故障转移**：`telemetryFallbackEnabled`（默认 `true`）控制 `auto` 模式是否跨 GitHub / Gitee / Webhook 自动切换；`uploadReport` 返回 `attempts` 列表便于面板查看每个通道的尝试结果。手动回传可通过下拉框指定「自动通道链 / 仅 GitHub / 仅 Gitee / 仅 Webhook」。
 - 周期默认 **6 小时**（下限 5 分钟），面板可选 30 分钟 / 1 小时 / 6 小时 / 12 小时 / 24 小时。
 - 失败指数退避：每次可重试失败把间隔翻倍，上限 24 小时；配置变更时立即重置定时器。
-- 凭据来源：`config.telemetryToken` 或环境变量 `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN`、`GITHUB_TOKEN`、`GITEE_TOKEN`；仅保存在本机 `config.json`（0600），不出现在任何报告字段里。
+- 凭据来源：`config.telemetryToken` / `telemetryGithubToken` / `telemetryGiteeToken` 或环境变量 `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN`、`GITHUB_TOKEN`、`GITEE_TOKEN`；仅保存在本机 `config.json`（0600），不出现在任何报告字段里。独立令牌可分别指定 GitHub 与 Gitee，避免串用。
 - 报告体 `ux` 字段随每次回传附带近 7 天匿名体验聚合摘要；诊断包也包含 `insights` 字段。
 - 匿名安装 ID：默认生成随机 UUID 存于 `<STATE_DIR>/telemetry-instance.json`，可在面板关闭；不含设备/网络可识别信息。
 
@@ -79,7 +80,8 @@
 |---|---|---|
 | GET | `/dsh-webai-gateway/telemetry/status` | 回传与更新检查状态 |
 | GET | `/dsh-webai-gateway/telemetry/preview` | 预览待回传报告（含 `ux` 聚合，不发送） |
-| POST | `/dsh-webai-gateway/telemetry/upload` | 立即回传一次（忽略开关与周期） |
+| POST | `/dsh-webai-gateway/telemetry/upload` | 立即回传一次（忽略开关与周期）；请求体可传 `{"target":"github\|gitee\|webhook"}` 指定单通道测试，缺省走自动故障转移链 |
+| GET | `/dsh-webai-gateway/ai-install-prompt` | 获取「复制给 AI 自主安装配置」的完整提示词 |
 | POST | `/dsh-webai-gateway/telemetry/clear` | 清空本地待回传队列 |
 | GET | `/dsh-webai-gateway/insights?window=day\|week\|all` | 体验聚合摘要 + Markdown 报告 |
 | GET | `/dsh-webai-gateway/insights/report` | 下载脱敏体验报告（Markdown） |

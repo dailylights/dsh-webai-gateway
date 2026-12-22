@@ -33,7 +33,8 @@ const MODELS = [
   { id: 'yuanbao/deepseek', name: 'DeepSeek' },
   { id: 'yuanbao/search', name: '联网' },
   { id: 'yuanbao/vision', name: '识图' },
-  { id: 'yuanbao/t2i', name: '文生图/图生图' },
+  { id: 'yuanbao/t2i', name: '文生图' },
+  { id: 'yuanbao/i2i', name: '图生图' },
 ];
 
 function upstreamModel(model) {
@@ -184,7 +185,8 @@ export class YuanbaoProvider extends BaseProvider {
     const ev = { type: 'done', reason: 'stop' }; onEvent?.(ev); yield ev;
   }
 
-  async *imageGen({ prompt, account, size, signal, onEvent }) {
+  async *imageGen({ prompt, account, size, image, signal, onEvent }) {
+    if (image) { yield* this.imageEdit({ image, prompt, account, size, signal, onEvent }); return; }
     if (!this.bridgeUrl) throw new ProviderError('元宝生图推荐 bridge 模式（配置 yuanbaoBridgeUrl）', { status: 501, channel: 'yuanbao' });
     const resp = await this.fetch(`${this.bridgeUrl}/images/generations`, {
       method: 'POST', signal,
@@ -193,10 +195,48 @@ export class YuanbaoProvider extends BaseProvider {
     });
     if (!resp.ok) throw new ProviderError(`元宝生图 HTTP ${resp.status}`, { status: resp.status, channel: 'yuanbao' });
     let data; try { data = await resp.json(); } catch { throw new ProviderError('元宝生图返回非 JSON', { status: 502, channel: 'yuanbao' }); }
-    const urls = (data?.data || []).map((x) => x.url).filter(Boolean);
+    const urls = (data?.data || []).map((x) => x.url || (x?.b64_json ? 'data:image/png;base64,' + x.b64_json : '')).filter(Boolean);
     if (!urls.length) throw new ProviderError('元宝未返回图片', { status: 502, channel: 'yuanbao' });
     for (const url of urls) { const e = { type: 'image', url }; onEvent?.(e); yield e; }
     const ev = { type: 'done', reason: 'stop' }; onEvent?.(ev); yield ev;
+  }
+
+  /** 图生图：bridge 走 /images/edits；direct 模式把参考图带进 chat 内容 */
+  async *imageEdit({ image, prompt, account, size, signal, onEvent }) {
+    if (!account?.token) throw new ProviderError('元宝缺少凭证', { status: 401, channel: 'yuanbao' });
+    if (!image) throw new ProviderError('元宝图生图缺少参考图 image', { status: 400, channel: 'yuanbao' });
+    const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${account.token}` };
+    if (this.bridgeUrl) {
+      const resp = await this.fetch(`${this.bridgeUrl}/images/edits`, {
+        method: 'POST', signal, headers,
+        body: JSON.stringify({ prompt, image, n: 1, ...(size ? { size } : {}) }),
+      });
+      if (!resp.ok) throw new ProviderError(`元宝图生图 HTTP ${resp.status}`, { status: resp.status, channel: 'yuanbao' });
+      let data; try { data = await resp.json(); } catch { throw new ProviderError('元宝图生图返回非 JSON', { status: 502, channel: 'yuanbao' }); }
+      const urls = (data?.data || []).map((x) => x.url || (x?.b64_json ? 'data:image/png;base64,' + x.b64_json : '')).filter(Boolean);
+      if (!urls.length) throw new ProviderError('元宝未返回编辑后的图片', { status: 502, channel: 'yuanbao' });
+      for (const url of urls) { const e = { type: 'image', url }; onEvent?.(e); yield e; }
+      const ev = { type: 'done', reason: 'stop' }; onEvent?.(ev); yield ev;
+      return;
+    }
+    const signer = loadSigner(this.log);
+    const cookie = account?.cookie || `hy_source=web; hy_user=${account?.profile?.hyUser || ''}; hy_token=${account.token}`;
+    const createResp = await this.fetch(`${BASE}/api/user/agent/conversation/create`, {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', 'Cookie': cookie, 'User-Agent': account?.profile?.ua || UA, 'Referer': `${BASE}/chat/`, ...(signer ? signer.sign() : {}) },
+      body: JSON.stringify({ agent_id: account?.agentId || '' }),
+    });
+    if (!createResp.ok) throw new ProviderError(`元宝建会话 HTTP ${createResp.status}`, { status: createResp.status, channel: 'yuanbao' });
+    let cd; try { cd = await createResp.json(); } catch { cd = {}; }
+    const cid = cd?.data?.id || cd?.id || cd?.conversation_id;
+    if (!cid) throw new ProviderError('元宝未返回会话 id', { status: 502, channel: 'yuanbao' });
+    const chatResp = await this.fetch(`${BASE}/api/chat/${cid}`, {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', 'Cookie': cookie, 'User-Agent': account?.profile?.ua || UA, 'Referer': `${BASE}/chat/`, ...(signer ? signer.sign() : {}) },
+      body: JSON.stringify({ content: prompt, model: 'hunyuan_omnipotent_hy4', image, intent: 'image_edit' }),
+    });
+    if (!chatResp.ok) throw new ProviderError(`元宝图生图 HTTP ${chatResp.status}`, { status: chatResp.status, channel: 'yuanbao' });
+    yield* this._parseYuanbaoSSE(await chatResp.text(), onEvent);
   }
 
   async quota({ account }) {

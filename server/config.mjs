@@ -163,8 +163,12 @@ export const DEFAULTS = {
   telemetryEnabled: true,
   telemetryIntervalMs: 6 * 60 * 60 * 1000, // 回传周期（毫秒），下限 5 分钟
   telemetryTarget: 'auto', // auto | github | gitee | webhook | offline
-  telemetryEndpoint: '', // 自定义 HTTPS Webhook 地址（target=webhook 时必填）
+  telemetryEndpoint: '', // 自定义 HTTPS Webhook 地址（主）
+  telemetryEndpoints: [], // 多个备用 HTTPS Webhook 地址，用于 GitHub/Gitee 失败后的故障转移
+  telemetryFallbackEnabled: true, // auto 模式按 GitHub → Gitee → Webhook 顺序自动切换备用通道
   telemetryToken: '', // 可选；留空则读取环境变量 DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN / GITHUB_TOKEN / GITEE_TOKEN
+  telemetryGithubToken: '', // 可选；单独指定 GitHub Issues 回传令牌
+  telemetryGiteeToken: '', // 可选；单独指定 Gitee Issues 回传令牌
   telemetryInstanceId: true, // 匿名随机 UUID，便于合并同一安装的重复反馈；可关闭
   // ===== 使用体验洞察（默认开启，opt-out，详见 server/insights.mjs）=====
   uxInsightsEnabled: true, // 本地聚合脱敏成功率/延迟/渠道可用性/功能使用/健康度建议
@@ -351,7 +355,15 @@ export function saveConfig(patch) {
   clean.telemetryIntervalMs = Math.max(5 * 60 * 1000, Math.min(24 * 3600 * 1000, Number(clean.telemetryIntervalMs) || DEFAULTS.telemetryIntervalMs));
   clean.telemetryTarget = ['auto', 'github', 'gitee', 'webhook', 'offline'].includes(clean.telemetryTarget) ? clean.telemetryTarget : 'auto';
   clean.telemetryEndpoint = String(clean.telemetryEndpoint || '').trim().slice(0, 300);
+  clean.telemetryEndpoints = (Array.isArray(clean.telemetryEndpoints)
+    ? clean.telemetryEndpoints
+    : String(clean.telemetryEndpoints || '').split(/[\n,;]+/))
+    .map((u) => String(u || '').trim().slice(0, 300))
+    .filter(Boolean).slice(0, 8);
+  clean.telemetryFallbackEnabled = clean.telemetryFallbackEnabled !== false;
   clean.telemetryToken = String(clean.telemetryToken || '').trim().slice(0, 300);
+  clean.telemetryGithubToken = String(clean.telemetryGithubToken || '').trim().slice(0, 300);
+  clean.telemetryGiteeToken = String(clean.telemetryGiteeToken || '').trim().slice(0, 300);
   clean.telemetryInstanceId = clean.telemetryInstanceId !== false;
   clean.uxInsightsEnabled = clean.uxInsightsEnabled !== false;
   clean.uxFeedbackEnabled = clean.uxFeedbackEnabled !== false;

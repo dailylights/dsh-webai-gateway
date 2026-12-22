@@ -77,10 +77,14 @@ export function extractKimiDelta(obj) {
   return { text, reasoning, isDone };
 }
 
-function msgText(m) {
+function msgContent(m) {
   const c = m?.content;
   if (typeof c === 'string') return c;
-  if (Array.isArray(c)) return c.filter((x) => x?.type === 'text').map((x) => x.text || '').join('');
+  if (Array.isArray(c)) {
+    // 纯文本保持字符串；含图片时保留多模态数组，避免视觉请求丢图
+    if (c.some((x) => x?.type === 'image_url' || x?.type === 'image')) return c;
+    return c.filter((x) => x?.type === 'text').map((x) => x.text || '').join('');
+  }
   return '';
 }
 
@@ -88,7 +92,7 @@ function buildBody(messages, model, scenario, search) {
   return {
     model,
     scenario,
-    messages: (messages || []).map((m) => ({ role: m.role, content: msgText(m) })),
+    messages: (messages || []).map((m) => ({ role: m.role, content: msgContent(m) })),
     stream: true,
     ...(search ? { search: true } : {}),
   };

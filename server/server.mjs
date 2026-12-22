@@ -21,7 +21,7 @@ import { budgetSnapshot } from './adaptive-budget.mjs';
 import { allModels, channelOf, findModel as findChannelModel, AUTO_MODEL_ID, channelSummaries } from './providers/registry.mjs';
 import { route as crossRoute } from './cross-router.mjs';
 import { quotaOverview, getProviders, accountsFor } from './providers/manager.mjs';
-import { handleMultiChat, handleImageGeneration } from './multi-gateway.mjs';
+import { handleMultiChat, handleImageGeneration, handleImageEdit } from './multi-gateway.mjs';
 // 高级防封引擎：状态快照 / 指纹自洽审计 / 重置
 import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint, auditBuiltin as abAuditBuiltin, resetAntiban as abReset, AB_DEFAULTS as AB_DEF } from './anti-ban-engine.mjs';
 // 实时请求指标 + 总览聚合（管理面板「总览」页）
@@ -943,21 +943,39 @@ const server = http.createServer(async (req, res) => {
       }
       return await handleChatWithBody(req, res, bodyForRoute);
     }
-    // 文生图：OpenAI 兼容 /v1/images/generations
+    // 文生图 / 带参考图生图：OpenAI 兼容 /v1/images/generations
     if (req.method === 'POST' && (url.pathname === '/v1/images/generations' || url.pathname === '/images/generations')) {
       metrics.trace(req, res, 'image');
       let bodyForImg;
-      try { bodyForImg = await parseBodyOnce(req); } catch { bodyForImg = {}; }
+      try { bodyForImg = await parseImageBody(req); } catch { bodyForImg = {}; }
       const m = String(bodyForImg.model || 'auto');
       let ch = channelOf(m);
       if ((ch === 'auto' || ch === 'deepseek') && m === 'auto') {
-        // 生图意图：优先有 imageGen 能力的渠道
+        // 生图意图：优先有 imageGen 能力的渠道；带参考图时优先有 imageEdit 能力的渠道
         const cfgI = loadConfig();
-        const order = cfgI.imageChannelOrder || ['doubao', 'yuanbao', 'qwen', 'spark'];
+        const order = bodyForImg.image
+          ? ['doubao', 'yuanbao', 'qwen']
+          : (cfgI.imageChannelOrder || ['doubao', 'yuanbao', 'qwen', 'spark']);
         ch = order.find((c) => cfgI.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0];
       }
       const targetModel = m.includes('/') ? m : (ch + '/image');
       return await handleImageGeneration(req, res, { body: bodyForImg, channel: ch, model: targetModel, log });
+    }
+    // 图生图 / 图片编辑：OpenAI 兼容 /v1/images/edits（支持 JSON 与 multipart/form-data）
+    if (req.method === 'POST' && (url.pathname === '/v1/images/edits' || url.pathname === '/images/edits')) {
+      metrics.trace(req, res, 'image-edit');
+      let bodyForEdit;
+      try { bodyForEdit = await parseImageBody(req); } catch { bodyForEdit = {}; }
+      const m = String(bodyForEdit.model || 'auto');
+      let ch = channelOf(m);
+      if ((ch === 'auto' || ch === 'deepseek' || ch === 'spark') && m === 'auto') {
+        const cfgE = loadConfig();
+        const order = ['doubao', 'yuanbao', 'qwen'];
+        ch = order.find((c) => cfgE.channelsEnabled?.[c] !== false && usableChannel(c)) || order[0];
+      }
+      const EDIT_MODELS = { doubao: 'doubao/seedream-edit', yuanbao: 'yuanbao/i2i', qwen: 'qwen/image-edit' };
+      const targetModel = m.includes('/') ? m : (EDIT_MODELS[ch] || ch + '/image-edit');
+      return await handleImageEdit(req, res, { body: bodyForEdit, channel: ch, model: targetModel, log });
     }
     // Anthropic Messages 兼容层：Claude Code 等客户端可直接把 Base URL 指到 /v1
     if (req.method === 'POST' && (url.pathname === '/v1/messages' || url.pathname === '/messages')) {
@@ -1957,6 +1975,59 @@ function readJson(req) {
 /** 多渠道分流前读一次 body 并缓存，后续 handleChat/readJson 复用 */
 async function parseBodyOnce(req) {
   if (req._bodyCache !== undefined) return req._bodyCache;
+  return await readJson(req);
+}
+
+/** 轻量 multipart/form-data 解析：OpenAI SDK images.edit 默认走 multipart 上传参考图 */
+async function parseMultipartBody(req) {
+  const ct = String(req.headers['content-type'] || '');
+  const m = ct.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  if (!m) throw new Error('缺少 multipart boundary');
+  const boundary = '--' + (m[1] || m[2]);
+  const raw = await new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 24 * 1024 * 1024) { reject(new Error('上传文件过大（上限 24MB）')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+  const out = {};
+  for (const part of raw.split(Buffer.from(boundary))) {
+    if (!part || part.length < 4) continue;
+    let buf = part;
+    if (buf.subarray(0, 2).toString() === '\r\n') buf = buf.subarray(2);
+    if (buf.subarray(-2).toString() === '\r\n') buf = buf.subarray(0, -2);
+    const sep = buf.indexOf('\r\n\r\n');
+    if (sep < 0) continue;
+    const head = buf.subarray(0, sep).toString('utf8');
+    const body = buf.subarray(sep + 4);
+    const name = (head.match(/name="([^"]+)"/i) || [])[1];
+    if (!name) continue;
+    const filename = (head.match(/filename="([^"]*)"/i) || [])[1];
+    let mime = (head.match(/content-type:\s*([^\r\n;]+)/i) || [])[1] || '';
+    if (!mime && filename) {
+      const ext = String(filename).split('.').pop().toLowerCase();
+      mime = 'image/' + (ext === 'jpg' ? 'jpeg' : (ext || 'png'));
+    }
+    const value = filename !== undefined ? `data:${mime || 'application/octet-stream'};base64,${body.toString('base64')}` : body.toString('utf8');
+    const key = name.replace(/\[\]$/, '');
+    if (name.endsWith('[]')) (out[key] = out[key] || []).push(value);
+    else out[key] = value;
+  }
+  return out;
+}
+
+/** 图片端点：兼容 JSON 与 OpenAI SDK 的 multipart/form-data */
+async function parseImageBody(req) {
+  if (req._bodyCache !== undefined) return req._bodyCache;
+  if (/multipart\/form-data/i.test(String(req.headers['content-type'] || ''))) {
+    req._bodyCache = await parseMultipartBody(req);
+    return req._bodyCache;
+  }
   return await readJson(req);
 }
 

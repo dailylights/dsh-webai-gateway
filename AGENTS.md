@@ -8,7 +8,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
 - 备用仓库（双渠道同步）：<https://gitee.com/daylights/dsh-webai-gateway>
-- 版本：v4.2.0 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
+- 版本：v4.2.1 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
 
 ## 目录地图
 
@@ -22,14 +22,14 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 | `server/providers/*` | 豆包 / 千问 / Kimi / 元宝 / 星火 provider 与统一管理器 |
 | `server/*-router.mjs` | `auto-router`（内容选模型）、`cross-router`（跨渠道）、`account-router`（选号） |
 | `server/anti-ban-engine.mjs` 等 | 六类风控信号、熔断三态、账号 RPM、三级配额、AIMD、指纹/设备审计、夜间节律、续期/探活 |
-| `cordis.patch.yml` | DSH provider 与 **31 个模型/别名**注册；改模型必须同步此文件 |
+| `cordis.patch.yml` | DSH provider 与 **35 个模型/别名**注册；改模型必须同步此文件 |
 | `locale/{zh,en}.json` | 插件市场元数据（`meta.title/description/detail`） |
 | `docs/TELEMETRY.md` | 默认开启的匿名诊断、体验洞察、脱敏边界、检查更新与双渠道同步约定 |
 | `icon.svg` / `screenshots.json` / `assets/` | 图标与面板截图 |
 | `server/telemetry.mjs` / `server/update-check.mjs` | 匿名错误日志定时回传（默认开启/脱敏/去重/回传/诊断包）/ 检查更新（GitHub 主、Gitee 备） |
 | `scripts/sync-remotes.sh` | GitHub 主仓库 + Gitee 备用仓库双渠道同步与 SHA 一致性校验 |
 | `server/insights.mjs` | 使用体验洞察（默认开启：脱敏聚合/健康度/自动建议/满意度反馈/体验报告） |
-| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（142 项单测，282 项断言） |
+| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（148 项单测，301 项断言） |
 | `docs/` | 用户与维护者文档（见 `docs/README.md` 权威来源表） |
 
 ## 硬约束（改动前必读）

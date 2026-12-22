@@ -103,12 +103,25 @@
             maxTokens: 16384
             input:
               - text
+          - id: doubao/search
+            name: 豆包 联网搜索
+            contextWindow: 131072
+            maxTokens: 16384
+            input:
+              - text
           - id: doubao/seedream
             name: 豆包 文生图
             contextWindow: 4096
             maxTokens: 1024
             input:
               - text
+          - id: doubao/seedream-edit
+            name: 豆包 图生图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+              - image
           - id: qwen/plus
             name: 千问 Plus
             contextWindow: 131072
@@ -134,6 +147,13 @@
             maxTokens: 1024
             input:
               - text
+          - id: qwen/image-edit
+            name: 千问 图生图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+              - image
           - id: kimi/k2
             name: Kimi K2
             contextWindow: 262144
@@ -190,6 +210,13 @@
             maxTokens: 1024
             input:
               - text
+          - id: yuanbao/i2i
+            name: 元宝 图生图
+            contextWindow: 4096
+            maxTokens: 1024
+            input:
+              - text
+              - image
           - id: spark/chat
             name: 星火 对话
             contextWindow: 131072

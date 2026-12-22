@@ -1,6 +1,6 @@
 # dsh-webai-gateway 功能与机制总览
 
-> 版本：v4.2.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses 兼容网关
+> 版本：v4.2.1　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
 > 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 API，带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
 
 ## v4.2 项目更名与兼容迁移
@@ -20,7 +20,7 @@
 
 - **自动迁移**：`server/config.mjs#ensureStateDir` 在新状态目录为空时，按「旧默认目录 → 包内 `state/`」顺序复制数据（账号/配置/台账/设备/AIMD/防封/映射），不覆盖新目录已有内容，旧目录保留。
 - **兼容回退**：旧环境变量在新变量未设置时继续生效；`lib/index.js` 的 `llm/stream` 预热同时识别新 provider id 与旧 `deepseek-web*`。
-- **刻意不改**：`/v1/*` 路径与 31 个模型 id、响应头 `X-DSV4-*`/`X-DSW-*`、`PANEL_ID='dsw-v4-panel'`、locale 命名空间 `dswV4`、CSS 类 `dswx-*`、DeepSeek 上游请求体 `model: 'deepseek-web'`。
+- **刻意不改**：`/v1/*` 路径与既有模型 id（v4.2.1 扩展至 35 个）、响应头 `X-DSV4-*`/`X-DSW-*`、`PANEL_ID='dsw-v4-panel'`、locale 命名空间 `dswV4`、CSS 类 `dswx-*`、DeepSeek 上游请求体 `model: 'deepseek-web'`。
 - **仓库地址与双渠道同步**：主仓库为 GitHub `https://github.com/dailylights/dsh-webai-gateway`，备用仓库为 Gitee `https://gitee.com/daylights/dsh-webai-gateway`（owner `daylights`）。**每一项更改（提交、标签、发版）都同时推送到两个渠道**，用 `bash scripts/sync-remotes.sh`（`npm run sync`）执行并校验双端 SHA 一致；Gitee 历史默认分支 `master` 与 `main` 始终同提交。`package.json#repository/homepage/bugs`、`lib/index.js#fetchLatestRelease`（GitHub Releases 优先、Gitee OpenAPI 回退）、`lib/client.js#REPO_URL` 指向主仓库，面板同时展示 Gitee 备用仓库入口。`.github/` 工作流与 Issue/PR 模板用于主仓库。
 
 ## v4.1 升级要点（分发 / 部署 / 移动端 / 侧边栏）
@@ -85,7 +85,7 @@ DSH 宿主
  │   ├─ 路由：auto-router / cross-router / account-router
  │   └─ 防封：anti-ban-engine + adaptive-budget + human-rhythm
  │
- └─ 模型注册 cordis.patch.yml → 31 个模型/别名进入 DSH provider
+ └─ 模型注册 cordis.patch.yml → 35 个模型/别名进入 DSH provider
 ```
 
 **关键设计**
@@ -96,7 +96,7 @@ DSH 宿主
 | 只监听回环 | gate `127.0.0.1:18081`、引擎 `127.0.0.1:18082`，不对公网暴露 |
 | 状态目录 | `$DSH_HOME/storages/dsh-webai-gateway/`（可用 `DSH_WEBAI_GATEWAY_STATE` 覆盖）：`config.json`、`accounts.json`、`groups.json`、`usage.json`、`chat-map.json`、`antiban-engine.json`、`ledger/`、`engine.log` 等；插件包升级不丢数据 |
 | 双协议同端口 | OpenAI `/v1/chat/completions` 与 Anthropic `/v1/messages` 都由引擎提供 |
-| DSH 原生注册 | `cordis.patch.yml` 声明 provider 与 31 个模型，`lib/client.js` 注册设置页分区 |
+| DSH 原生注册 | `cordis.patch.yml` 声明 provider 与 35 个模型，`lib/client.js` 注册设置页分区 |
 
 ---
 
@@ -138,7 +138,7 @@ DSH 宿主
 
 ## 3. 渠道与模型清单
 
-共 **6 渠道、31 个模型/别名**（`cordis.patch.yml` 全部注册进 DSH provider）。
+共 **6 渠道、35 个模型/别名**（`cordis.patch.yml` 全部注册进 DSH provider）。
 
 | 渠道 | 模型（id） | 能力 | 额度形态（网页版） |
 |---|---|---|---|
@@ -296,8 +296,8 @@ DSH 宿主
 ### 7.1 OpenAI 兼容
 
 - `POST /v1/chat/completions`（及 `/chat/completions`）：流式 SSE / 非流式 JSON；`stream` 默认 true。
-- `GET /v1/models`：返回全部 31 个模型，含 `channel`、`capabilities`、`contextWindow` 与兼容旧字段 `metadata`。
-- `POST /v1/images/generations`：文生图。
+- `GET /v1/models`：返回全部 35 个模型，含 `channel`、`capabilities`、`contextWindow` 与兼容旧字段 `metadata`。
+- `POST /v1/images/generations`：文生图（可带 `image` 参考图与 `search` 联网生图）；`POST /v1/images/edits`：图生图（JSON / multipart）。
 
 ### 7.2 Anthropic 兼容
 
@@ -311,7 +311,7 @@ DSH 宿主
 | 思维链 | `reasoning_content` 增量输出（Kimi/千问/星火/元宝等按 provider 映射；DeepSeek 深度思考） |
 | 联网搜索 | 模型名带 `-search` / `search_enabled` / 路由自动选中支持联网的模型 |
 | 视觉识别 | DeepSeek 走图片上传换 `file_id`；其他渠道走 provider 多模态消息 |
-| 文生图 / 图生图 | `/v1/images/generations`；元宝/豆包支持图生图，失败回退 bridge |
+| 文生图 / 图生图 | `/v1/images/generations`（含联网生图）与 `/v1/images/edits`；豆包/千问/元宝支持图生图，失败回退 bridge |
 | Usage 口径 | prompt_tokens 用「本次实际发送内容」估算并做窗口上限保护；**不使用**上游会话累计 token（避免误判上下文溢出） |
 | 流式解包 | `json-stream` 边收边吐顶层 content；`stream-parser` 兼容两种 SSE 增量格式 |
 | 路由响应头 | `X-DSV4-Routed-Channel`、`X-DSV4-Routed-Model`、`X-DSV4-Route-Engine`、`X-DSV4-Route-Rule`、`X-DSV4-Account`、`X-DSW-Account` |
@@ -458,9 +458,10 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/health`（`?deep=1` 深度） | 健康检查、引擎/渠道/账号摘要 |
-| GET | `/v1/models` | 模型目录（31 条，含能力/上下文） |
+| GET | `/v1/models` | 模型目录（35 条，含能力/上下文） |
 | POST | `/v1/chat/completions`、`/chat/completions` | OpenAI 对话（流式/非流式） |
-| POST | `/v1/images/generations`、`/images/generations` | 文生图 |
+| POST | `/v1/images/generations`、`/images/generations` | 文生图 / 带参考图生图 |
+| POST | `/v1/images/edits`、`/images/edits` | 图生图 / 图片编辑（JSON 或 multipart） |
 | POST | `/v1/messages`、`/messages` | Anthropic Messages |
 | POST | `/v1/responses`、`/responses` | OpenAI Responses API（非流式/流式，支持 `previous_response_id`） |
 | GET | `/admin/overview`、`/admin/metrics` | 总览 / 原始指标（含六类信号、熔断三态、设备审计） |
@@ -520,8 +521,8 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 ## 14. 测试与验证
 
 - 命令：`cd dsh-webai-gateway && node test/verify.mjs`（无需安装 DSH CLI）；安装 DSH CLI 并准备 profile 后可运行 `node test/verify.mjs --full`
-- 当前结果：**282 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **285 通过 / 0 失败**
-  - L1 静态：manifest、许可证、dsh.bundle、cordis 31 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
+- 当前结果：**301 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **304 通过 / 0 失败**
+  - L1 静态：manifest、许可证、dsh.bundle、cordis 35 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
   - L2+L3 单测与集成：**142 项**（含体验洞察/默认开启/满意度反馈 6 项、匿名回传/更新检查/双渠道同步 7 项、v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider
   - 引擎 e2e：`/health`、`/admin/overview` 结构、失败请求指标记账
@@ -559,7 +560,7 @@ dsh-webai-gateway/
 ├─ test/                 verify.mjs + 14 个 *.test.mjs 测试文件
 ├─ docs/                 OVERVIEW / COMPETITIVE-ANALYSIS / ANTI-BAN-RESEARCH 等
 ├─ scripts/              setup.sh / setup.ps1 / check-dsh.sh / sync-remotes.sh
-└─ cordis.patch.yml      DSH provider 模型注册（31 个）
+└─ cordis.patch.yml      DSH provider 模型注册（35 个）
 ```
 
 **快速上手**

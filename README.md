@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.2.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.2.1-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-282%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-301%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
@@ -21,12 +21,12 @@
 
 ## 1. 这是什么
 
-- **6 个渠道、31 个模型/别名**：DeepSeek V4 全族 + 豆包 + 千问 + Kimi + 腾讯元宝 + 讯飞星火，一次安装全部注册进 DSH 模型选择器（含 `auto` 全渠道自动路由）。
-- **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（生图）。
+- **6 个渠道、35 个模型/别名**：DeepSeek V4 全族 + 豆包 + 千问 + Kimi + 腾讯元宝 + 讯飞星火，一次安装全部注册进 DSH 模型选择器（含 `auto` 全渠道自动路由）。补齐豆包联网与图生图、千问图生图、元宝图生图等能力。
+- **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（文生图 / 带参考图生图）、`/v1/images/edits`（图生图，支持 JSON 与 multipart）。
 - **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
 - **可观测**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵（含协议覆盖）/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝；每个机制都有指标可查。
-- **匿名诊断、使用体验洞察与检查更新**：默认开启（可一键关闭或改为「仅本地收集」）脱敏错误日志定时回传与匿名体验统计（成功率、P50/P95 延迟、渠道可用性、功能使用、满意度微反馈、体验健康度评分与优化建议）；无回传凭据时不联网，面板可预览全部将发送内容、导出脱敏体验报告与诊断包；自动检查最新 release（GitHub 主仓库优先、Gitee 备用回退）。开关集中在「运行 → 使用体验·洞察」与「运行 → 诊断·回传与检查更新」，详见 [docs/TELEMETRY.md](docs/TELEMETRY.md)。
+- **匿名诊断、使用体验洞察与检查更新**：默认开启（可一键关闭或改为「仅本地收集」）脱敏错误日志定时回传与匿名体验统计（成功率、P50/P95 延迟、渠道可用性、功能使用、满意度微反馈、体验健康度评分与优化建议）；回传按 **GitHub 主 → Gitee 备 → 多个 HTTPS Webhook 备** 自动故障转移；无可用凭据时不联网，面板可预览全部将发送内容、导出脱敏体验报告与诊断包；自动检查最新 release（GitHub 主仓库优先、Gitee 备用回退）。开关集中在「运行 → 使用体验·洞察」与「运行 → 诊断·回传与检查更新」，详见 [docs/TELEMETRY.md](docs/TELEMETRY.md)。
 - **两个入口**：设置 →「网页版 AI 网关」；以及左栏「插件」组的 **AI 网关** 常驻图标（整页面板）。
 
 ## 2. 我需要什么
@@ -39,44 +39,50 @@
 | 浏览器内核 | **非必需**。传输层默认 `auto`：真实 Chromium → native（curl_cffi TLS）→ node 兜底；也可不装浏览器直接用原生/直连 |
 | dsh-go | 可选（仅手机/局域网访问需要）；本插件自身只监听 `127.0.0.1`，不监听 `0.0.0.0` |
 
-## 3. 怎么装（三条命令内）
+## 3. 怎么装
 
 > **先分清 profile**：**Desktop 用 `desktop`**，`dsh web` / dsh-go / 手机用 **`web`**。装错 profile 的现象是“装上了但界面没有本插件”。可用 `bash scripts/check-dsh.sh` 先检查环境。
 
-### 路径 A · DSH Desktop
+### 方式一（推荐）· 从 GitHub / Gitee 拉取安装
+
+主仓库 GitHub，备用仓库 Gitee（GitHub 不可达时自动改用 Gitee）：
 
 ```bash
-dsh --version
-dsh plugin --profile desktop add dsh-webai-gateway
-# 重启 DSH → 左栏「插件」组出现 AI 网关（或 设置 → 网页版 AI 网关）
+# 主仓库：https://github.com/dailylights/dsh-webai-gateway
+git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
+# 备用仓库：git clone --depth 1 https://gitee.com/daylights/dsh-webai-gateway.git
+cd dsh-webai-gateway
+dsh plugin --profile web add ./              # Desktop 用 --profile desktop
+# 或直接安装 Release 安装包：
+# dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway-4.2.1.tgz
 ```
 
-未发布 npm 时可本地路径安装：`dsh plugin --profile desktop add file:/绝对路径/dsh-webai-gateway`
+### 方式二（新手友好）· 复制提示词给 AI，让它自主安装并配置
 
-### 路径 B · dsh web（浏览器）
+不想敲命令？直接把 [AI-INSTALL-PROMPT.md](AI-INSTALL-PROMPT.md) 中的提示词**整段复制**给任意 AI 助手（Claude / ChatGPT / DeepSeek / Gemini / Cursor / CodeBuddy 等）。它会自主完成：
+
+1. 探测 Node.js / DSH 版本与目标 profile（`desktop` / `web`）；
+2. 优先从 GitHub 拉取源码，失败自动切换 Gitee 备用仓库；
+3. 调用 DSH 官方命令安装插件，按实际 CLI 语法自适应；
+4. 运行 `--dump-config` 与验证脚本，输出安装清单与重启指引；
+5. 遵守内置安全约束：不写 token 到任何日志或公开文件、不改 `0.0.0.0` 监听、不执行未审阅管道脚本、提醒只用小号。
+
+插件面板「运行 → 诊断·回传与检查更新 → 复制 AI 安装提示词」也可一键复制这段提示词。
+
+### 补充方式 · 官方插件命令 / 一键脚本
 
 ```bash
+# DSH Desktop
+dsh plugin --profile desktop add dsh-webai-gateway
+# dsh web（浏览器）
 dsh plugin --profile web add dsh-webai-gateway
 dsh --profile web
 ```
 
-### 路径 C · 从 GitHub / Gitee / 本地包安装
-
 ```bash
-# 主仓库：https://github.com/dailylights/dsh-webai-gateway
-git clone https://github.com/dailylights/dsh-webai-gateway.git
-# 或 Gitee 备用仓库：git clone https://gitee.com/daylights/dsh-webai-gateway.git
-dsh plugin --profile web add ./dsh-webai-gateway
-# 或：dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway.tgz
-```
-
-### 一键脚本（只做检查 + 调官方命令，遇错即停）
-
-```bash
-# Linux / macOS
-bash scripts/setup.sh --profile web          # Desktop 用 --profile desktop
-# Windows PowerShell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web
+# 一键脚本（只做检查 + 调官方命令，遇错即停）
+bash scripts/setup.sh --profile web          # Linux / macOS；Desktop 用 --profile desktop
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web   # Windows PowerShell
 ```
 
 ### 安装后验证
@@ -85,9 +91,9 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web
 dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 ```
 
-应看到插件 `dsh-webai-gateway` 以及模型 `deepseek-auto` 等 31 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-webai-gateway`。
+应看到插件 `dsh-webai-gateway` 以及模型 `deepseek-auto` 等 35 个模型/别名。若看不到，检查 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 是否包含 `dsh-webai-gateway`。
 
-**手机 / dsh-go**：先按路径 B 安装本插件，再由独立插件 dsh-go 负责局域网暴露（本插件不改监听地址）。完整步骤与安全边界见 [docs/MOBILE.md](docs/MOBILE.md)。
+**手机 / dsh-go**：先按方式一或方式二安装本插件，再由独立插件 dsh-go 负责局域网暴露（本插件不改监听地址）。完整步骤与安全边界见 [docs/MOBILE.md](docs/MOBILE.md)。
 
 ## 4. 怎么用（四步）
 
@@ -126,18 +132,18 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 | 能力 | 说明 |
 |---|---|
-| 6 渠道 31 模型 | `deepseek-auto`、`deepseek-v4-*`、`doubao/*`、`qwen/*`、`kimi/*`、`yuanbao/*`、`spark/*`，全部经 `cordis.patch.yml` 注册 |
+| 6 渠道 35 模型 | `deepseek-auto`、`deepseek-v4-*`、`doubao/*`（含联网/图生图）、`qwen/*`（含图生图）、`kimi/*`、`yuanbao/*`（含图生图）、`spark/*`，全部经 `cordis.patch.yml` 注册 |
 | 路由（独立开关） | `crossRouter` 跨渠道内容路由、`autoRouter` 内容选模型、`accountRouter` 账号路由；`routeJudge=rules/llm`，`routeJudgeModel` 可调 |
 | 调度预设 | `balanced`（默认）/ `anti_ban_first`（RPM 余量）/ `strict_interval`（最久未用优先） |
 | 防封 | 六类信号、熔断三态、三级配额（分/时/日）、账号 RPM、AIMD 日预算、指纹与设备身份审计、夜间节律、token 续期、每日探活（可选） |
-| 协议 | OpenAI Chat/Images、Anthropic Messages、Responses API（`previous_response_id`）；`strictModel` 拒绝静默降级 |
+| 协议 | OpenAI Chat / Images Generations / Images Edits（JSON + multipart 图生图）、Anthropic Messages、Responses API（`previous_response_id`）；`strictModel` 拒绝静默降级 |
 | 多账号 | 渠道隔离、会话亲和、冷却/失效/禁言/永久封禁摘除、分组、导入导出/去重、批量登录、自动重登 |
 | 观测 | 总览指标/流量/流水/资源占用；请求 ID `X-DSW-Request-Id`；台账与用量；`/admin/overview`、`/admin/metrics` |
-| 面板 | 总览 / 账号 / 登录 / 用量 / 模型·路由 / 防封 / 运行 七个页签；设置页 + 侧边栏整页面板双入口 |
+| 面板 | 总览 / 账号 / 登录 / 用量 / 模型·路由 / 防封 / 运行 七个页签；设置页 + 侧边栏整页面板双入口；v4.2.1 设计系统（Hero / 分段导航 / 语义 Token / 状态徽章，见 [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)） |
 
 ## 路由规则速查
 
-**跨渠道（选 `auto`）**：生图意图 → 生图渠道（豆包/元宝/千问/星火）；带图/识图 → 视觉模型；时效词 → 联网模型；复杂推理 → 推理模型；其它 → 空闲最久可用渠道。无号/禁用渠道自动避让，全部不可用回退 DeepSeek。
+**跨渠道（选 `auto`）**：带参考图的图生图意图 → 图生图渠道与模型（豆包 `doubao/seedream-edit` / 元宝 `yuanbao/i2i` / 千问 `qwen/image-edit`）；纯生图意图 → 生图渠道（豆包/元宝/千问/星火）；带图/识图 → 视觉模型；时效词 → 联网模型（含豆包 `doubao/search`）；复杂推理 → 推理模型；其它 → 空闲最久可用渠道。无号/禁用渠道自动避让，全部不可用回退 DeepSeek。
 
 **DeepSeek 内部（`deepseek-auto`）**：图片 → 视觉；时效 → `-search`；复杂推理/超长上下文/多工具 → `-pro`；其它 → `-flash`。显式具体模型默认尊重（`smartUpgrade` 可选）。
 
@@ -163,9 +169,13 @@ curl http://127.0.0.1:18081/v1/responses -H 'Content-Type: application/json' \
 curl http://127.0.0.1:18081/v1/messages -H 'Content-Type: application/json' \
   -d '{"model":"deepseek-v4-pro","max_tokens":256,"messages":[{"role":"user","content":"hi"}]}'
 
-# 文生图
+# 文生图（可选联网生图 search）
 curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/json' \
   -d '{"model":"auto","prompt":"画一只戴帽子的猫"}'
+
+# 图生图（JSON 或 OpenAI SDK multipart/form-data）
+curl http://127.0.0.1:18081/v1/images/edits -H 'Content-Type: application/json' \
+  -d '{"model":"auto","prompt":"改成水彩风格","image":"https://example.com/cat.png"}'
 ```
 
 Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；模型名可用 `claude-3-5-sonnet-*` 自动映射 V4-Pro，或在面板配置 `modelAliases`。
@@ -173,9 +183,9 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 142 项单测/协议/网关（282 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 148 项单测/协议/网关（301 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
-npm pack                      # 生成 dsh-webai-gateway-4.2.0.tgz（prepublishOnly 会再跑 verify）
+npm pack                      # 生成 dsh-webai-gateway-4.2.1.tgz（prepublishOnly 会再跑 verify）
 ```
 
 **新开发者阅读顺序**
@@ -185,7 +195,8 @@ npm pack                      # 生成 dsh-webai-gateway-4.2.0.tgz（prepublishO
 3. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)：本地起引擎、调试环境变量、真实 DSH web + 无头浏览器验证、测试写法、历史踩坑
 4. [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md)：Provider 契约、新增渠道/模型的 8 步与硬编码同步清单
 5. [docs/API.md](docs/API.md) · [docs/CONFIGURATION.md](docs/CONFIGURATION.md) · [docs/TELEMETRY.md](docs/TELEMETRY.md)：HTTP API/错误码/响应头 · 全部配置项与环境变量 · 匿名诊断、体验洞察与检查更新
-6. 完整文档索引：[docs/README.md](docs/README.md)
+6. [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) · [AI-INSTALL-PROMPT.md](AI-INSTALL-PROMPT.md)：面板设计系统（组件库调研与 Token）· 复制给 AI 的自主安装提示词
+7. 完整文档索引：[docs/README.md](docs/README.md)
 
 **改动约束（摘要）**：只监听回环；不伪造/随机化跨层指纹、不内置代理池；不静默降级（`strictModel` 明确 503）；新机制必须可被 metrics/ledger/面板观测；状态只写 `$DSH_HOME/storages/dsh-webai-gateway/`。详见 CONTRIBUTING。
 

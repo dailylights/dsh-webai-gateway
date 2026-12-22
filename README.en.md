@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.2.0-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.2.1-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-282%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-301%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
@@ -20,8 +20,9 @@
 
 ## 1. What it does
 
-- **6 channels, 31 models/aliases**: DeepSeek V4 family + Doubao + Qwen + Kimi + Yuanbao + Spark, all registered in the DSH model picker (including `auto` cross-channel routing).
-- **3 protocols, 1 local port**: `/v1/chat/completions` (OpenAI), `/v1/messages` (Anthropic), `/v1/responses` (Responses API with `previous_response_id`), `/v1/images/generations` (image generation).
+- **6 channels, 35 models/aliases**: DeepSeek V4 family + Doubao + Qwen + Kimi + Yuanbao + Spark, all registered in the DSH model picker (including `auto` cross-channel routing). Includes Doubao web search (`doubao/search`), Seedream image-to-image (`doubao/seedream-edit`), Qwen image editing (`qwen/image-edit`), and Yuanbao image-to-image (`yuanbao/i2i`).
+- **3 protocols, 1 local port**: `/v1/chat/completions` (OpenAI), `/v1/messages` (Anthropic), `/v1/responses` (Responses API with `previous_response_id`), `/v1/images/generations` (text-to-image, with optional `image` reference), `/v1/images/edits` (image-to-image, JSON or multipart/form-data).
+- **Anonymous telemetry with failover**: opt-out diagnostics default on; `auto` fails over GitHub Issues → Gitee Issues → multiple custom HTTPS Webhooks. See [docs/TELEMETRY.md](docs/TELEMETRY.md).
 - **Smart routing**: content-based channel/model selection (zero-cost rules or configurable LLM judge); account selection by health / RPM headroom / idle time (4 strategies + 3 scheduling presets), each independently switchable.
 - **Anti-ban engine v4**: six risk signals (technical / soft rate / hard rate / suspected ban / confirmed ban / auth expired) + three-state circuit breaker (CLOSED / OPEN / HALF_OPEN) + three-tier quotas + per-account RPM + AIMD daily budget + fingerprint & device identity audit + night rhythm + token refresh scheduling.
 - **Observability**: live overview of requests, success rate, latency percentiles, tokens, channel traffic, capability matrix, recent traces, risk signal counters, circuit states, device independence coverage, and strict-model rejections.
@@ -37,21 +38,23 @@
 | Browser kernel | **Optional**. Transport defaults to `auto`: real Chromium → native (curl_cffi TLS) → node fallback |
 | dsh-go | Optional (only needed for LAN / mobile access); this plugin itself only binds `127.0.0.1` |
 
-## 3. Install (within three commands)
+## 3. Install
 
 > **Get the profile right**: Desktop uses `desktop`; `dsh web` / dsh-go / mobile uses **`web`**. A wrong profile installs the package without the UI. Run `bash scripts/check-dsh.sh` first to check your environment.
 
+### Method 1 (recommended) · Clone from GitHub / Gitee
+
 ```bash
-# DSH Desktop
-dsh plugin --profile desktop add dsh-webai-gateway
-
-# dsh web / dsh-go / mobile
-dsh plugin --profile web add dsh-webai-gateway
-
-# From source (GitHub or Gitee)
-git clone https://github.com/dailylights/dsh-webai-gateway.git
-dsh plugin --profile web add ./dsh-webai-gateway
+# Primary: https://github.com/dailylights/dsh-webai-gateway
+git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
+# Backup: git clone --depth 1 https://gitee.com/daylights/dsh-webai-gateway.git
+cd dsh-webai-gateway
+dsh plugin --profile web add ./              # Desktop: --profile desktop
 ```
+
+### Method 2 (beginner friendly) · Copy the AI install prompt
+
+Copy the entire prompt from [AI-INSTALL-PROMPT.md](AI-INSTALL-PROMPT.md) into any AI assistant (Claude / ChatGPT / DeepSeek / Gemini / Cursor / CodeBuddy). It probes your Node/DSH environment, picks GitHub or Gitee, installs the plugin with the real CLI syntax, verifies `--dump-config`, and reports a checklist — with built-in security constraints. The panel also offers a one-click **Copy AI install prompt** button.
 
 Helper scripts: `bash scripts/setup.sh --profile web` (macOS/Linux) or `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web` (Windows).
 
@@ -70,7 +73,7 @@ Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-a
 
 | Capability | Details |
 |---|---|
-| 6 channels / 31 models | Registered via `cordis.patch.yml` |
+| 6 channels / 35 models | Registered via `cordis.patch.yml` |
 | Routing (independent switches) | `crossRouter`, `autoRouter`, `accountRouter`; `routeJudge=rules/llm` with configurable `routeJudgeModel` |
 | Scheduling presets | `balanced` / `anti_ban_first` / `strict_interval` |
 | Anti-ban | Six signals, three-state circuit breaker, per-minute/hour/day quotas, per-account RPM, AIMD daily budget, fingerprint & device audit, night rhythm, token refresh, optional daily probe |

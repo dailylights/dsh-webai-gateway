@@ -27,7 +27,7 @@ import { CAP } from './providers/base.mjs';
 /** 生图意图（强信号） */
 const IMAGE_GEN_HINTS = [
   /画(一|张|幅|个)?/i, /生成.{0,4}(图片|图像|图|海报|插画|壁纸|封面)/i,
-  /文生图|图生图|draw|generate.*image|text.?to.?image|paint/i,
+  /文生图|图生图|参考图|改图|换背景|去水印|图片编辑|draw|generate.*image|text.?to.?image|image.?to.?image|paint/i,
   /画一只|画个|来张|来幅|给我画|帮我画/i,
 ];
 
@@ -69,7 +69,8 @@ export function classify(messages = [], tools = []) {
   const toolCount = Array.isArray(tools) ? tools.length : 0;
   const charLen = text.length;
   const complex = reason > 0 || long > 0 || charLen > 6000 || toolCount >= 12;
-  const signals = { imgGen, vision, search, reason, long, charLen, toolCount, hasImage, complex };
+  const imageEdit = hasImage && (imgGen > 0 || /图生图|参考图|改图|换背景|去水印|编辑这张|把.{0,8}图.{0,6}(改|换|变|编辑)|image.?to.?image|edit.*image/i.test(text));
+  const signals = { imgGen, vision, search, reason, long, charLen, toolCount, hasImage, imageEdit, complex };
   return signals;
 }
 
@@ -87,6 +88,8 @@ export function scoreModel(channelDef, signals, weights = {}) {
     if (signals.long) score += w.long * (m.ctx >= 200000 ? 1 : 0);
     // 生图意图命中文生图模型时给最高优先
     if (signals.imgGen && caps.includes(CAP.IMAGE_GEN) && !caps.includes(CAP.CHAT)) score += 5;
+    // 带参考图的图生图意图命中图生图模型时给最高优先
+    if (signals.imageEdit && caps.includes(CAP.IMAGE_EDIT)) score += 10;
     if (!best || score > best.score) best = { model: m.id, score, caps };
   }
   return best;
@@ -111,7 +114,8 @@ export function decideByRules({ messages, tools, config = {}, unusableChannels =
   const top = candidates[0] || { channel: 'deepseek', model: 'deepseek-v4-flash', score: 0 };
 
   let rule = 'default';
-  if (signals.imgGen) rule = 'image-gen';
+  if (signals.imageEdit) rule = 'image-edit';
+  else if (signals.imgGen) rule = 'image-gen';
   else if (signals.vision >= 2) rule = 'vision';
   else if (signals.reason) rule = 'reasoning';
   else if (signals.search) rule = 'search';

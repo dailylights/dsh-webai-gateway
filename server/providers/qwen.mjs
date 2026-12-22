@@ -22,6 +22,7 @@ const MODELS = [
   { id: 'qwen/max', name: 'Max' },
   { id: 'qwen/omni', name: 'Omni(视觉)' },
   { id: 'qwen/image', name: '文生图' },
+  { id: 'qwen/image-edit', name: '图生图' },
 ];
 
 /** 对外模型 → 上游 model 名 */
@@ -31,8 +32,25 @@ function upstreamModel(model) {
     'qwen/max': 'qwen3-max',
     'qwen/omni': 'qwen3-omni-flash',
     'qwen/image': 'qwen-image',
+    'qwen/image-edit': 'qwen-image-edit-plus',
   };
   return map[model] || 'qwen3-max';
+}
+
+/** 从千问生图/编辑响应中提取图片 URL（兼容 OpenAI data 与正文 markdown/纯 URL） */
+export function extractQwenImages(raw, fallbackText = '') {
+  const urls = new Set();
+  try {
+    const obj = JSON.parse(raw);
+    for (const x of (obj?.data || obj?.images || obj?.output?.choices?.[0]?.message?.content || [])) {
+      const u = typeof x === 'string' ? x : (x?.url || x?.image || (x?.b64_json ? 'data:image/png;base64,' + x.b64_json : ''));
+      if (u) urls.add(u);
+    }
+    const text = obj?.choices?.[0]?.message?.content || '';
+    if (typeof text === 'string') for (const m of text.matchAll(/https?:\/\/[^\s"'<>)]+\.(?:png|jpg|jpeg|webp)/gi)) urls.add(m[0]);
+  } catch {}
+  for (const m of String(fallbackText || raw).matchAll(/https?:\/\/[^\s"'<>)]+\.(?:png|jpg|jpeg|webp)/gi)) urls.add(m[0]);
+  return [...urls];
 }
 
 /** 解析 OpenWebUI SSE 的一个 data 事件为增量（可单测） */
@@ -75,7 +93,7 @@ function msgContent(m) {
 
 export class QwenProvider extends BaseProvider {
   constructor(base = BASE, fetchImpl = fetch) {
-    super({ id: 'qwen', name: '千问', capabilities: [CAP.CHAT, CAP.REASONING, CAP.SEARCH, CAP.VISION, CAP.IMAGE_GEN], models: MODELS });
+    super({ id: 'qwen', name: '千问', capabilities: [CAP.CHAT, CAP.REASONING, CAP.SEARCH, CAP.VISION, CAP.IMAGE_GEN, CAP.IMAGE_EDIT], models: MODELS });
     this.base = base.replace(/\/$/, '');
     this.fetch = fetchImpl;
     this._chatIds = new Map(); // convKey -> chat_id（会话复用）
@@ -124,8 +142,9 @@ export class QwenProvider extends BaseProvider {
     const ev = { type: 'done', reason: 'stop' }; onEvent?.(ev); yield ev;
   }
 
-  /** 生图：千问走 chat 端点传 image 模型，解析返回的图片 URL（简化：正文里若含 URL 即产出 image 事件） */
-  async *imageGen({ prompt, account, size, signal, onEvent }) {
+  /** 生图：千问走 chat 端点传 image 模型，解析返回的图片 URL；带参考图时自动走图生图 */
+  async *imageGen({ prompt, account, size, image, signal, onEvent }) {
+    if (image) { yield* this.imageEdit({ image, prompt, account, size, signal, onEvent }); return; }
     const token = account?.token || '';
     if (!token) throw new ProviderError('千问缺少凭证', { status: 401, channel: 'qwen' });
     const body = {
@@ -145,8 +164,41 @@ export class QwenProvider extends BaseProvider {
     });
     if (!resp.ok) throw new ProviderError(`千问生图 HTTP ${resp.status}`, { status: resp.status, channel: 'qwen' });
     const raw = await resp.text();
-    const urls = [...raw.matchAll(/https?:\/\/[^"'\s)]+\.(?:png|jpg|jpeg|webp)/gi)].map((m) => m[0]);
+    const urls = extractQwenImages(raw);
     if (!urls.length) throw new ProviderError('千问未返回图片 URL（可能额度不足或意图未命中生图）', { status: 502, channel: 'qwen' });
+    for (const url of urls) { const ev = { type: 'image', url }; onEvent?.(ev); yield ev; }
+    const ev = { type: 'done', reason: 'stop' }; onEvent?.(ev); yield ev;
+  }
+
+  /** 图生图 / 图像编辑：qwen-image-edit-plus 多模态 messages（文本 + 参考图） */
+  async *imageEdit({ image, prompt, account, size, signal, onEvent }) {
+    const token = account?.token || '';
+    if (!token) throw new ProviderError('千问缺少凭证', { status: 401, channel: 'qwen' });
+    if (!image) throw new ProviderError('千问图生图缺少参考图 image', { status: 400, channel: 'qwen' });
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+      'Origin': 'https://chat.qwen.ai', 'Referer': 'https://chat.qwen.ai/',
+    };
+    let resp = await this.fetch(`${this.base}/api/v2/chat/completions`, {
+      method: 'POST', signal, headers,
+      body: JSON.stringify({
+        model: 'qwen-image-edit-plus',
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }],
+        stream: false,
+        ...(size ? { size } : {}),
+      }),
+    });
+    if (resp.status === 404 || resp.status === 405) {
+      resp = await this.fetch(`${this.base}/api/v2/images/generations`, {
+        method: 'POST', signal, headers,
+        body: JSON.stringify({ model: 'qwen-image-edit-plus', prompt, image, ...(size ? { size } : {}) }),
+      });
+    }
+    if (!resp.ok) throw new ProviderError(`千问图生图 HTTP ${resp.status}`, { status: resp.status, channel: 'qwen' });
+    const raw = await resp.text();
+    const urls = extractQwenImages(raw);
+    if (!urls.length) throw new ProviderError('千问未返回编辑后的图片', { status: 502, channel: 'qwen' });
     for (const url of urls) { const ev = { type: 'image', url }; onEvent?.(ev); yield ev; }
     const ev = { type: 'done', reason: 'stop' }; onEvent?.(ev); yield ev;
   }

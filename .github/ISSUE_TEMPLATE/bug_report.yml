@@ -13,7 +13,7 @@ body:
     attributes:
       label: 插件版本
       description: package.json 的 version 或面板「总览」显示的版本
-      placeholder: "4.2.0"
+      placeholder: "4.2.1"
     validations:
       required: true
   - type: input
