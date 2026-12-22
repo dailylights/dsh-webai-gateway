@@ -179,7 +179,8 @@ curl -s http://127.0.0.1:18081/v1/chat/completions \
 | 登录 | `POST /login/embed|browser|password|password/batch|email|verify|token|token/batch|mfa/send|mfa/verify|apple`、`/login/sessions`、`POST /login/restore|sessions/forget`、`/apple` |
 | 引擎/运行 | `POST /engine/start|stop`、`/browser/engine`、`POST /browser/engine/install|remove`、`POST /transport/probe|probe-native` |
 | 配置/维护 | `POST /config`（合并 patch 写 `config.json`）、`POST /config/reset`、`POST /usage/reset`、`POST /reset-trace`、`POST /factory-reset`、`/update/check`、`POST /update/install` |
-| 诊断回传 | `/telemetry/status`（回传与更新检查状态）、`/telemetry/preview`（待回传脱敏报告预览）、`POST /telemetry/upload`（立即回传）、`POST /telemetry/clear`（清空待回传队列）、`/support/bundle`（下载脱敏诊断包） |
+| 诊断回传 | `/telemetry/status`（回传与更新检查状态）、`/telemetry/preview`（待回传脱敏报告预览，含 `ux` 聚合）、`POST /telemetry/upload`（立即回传）、`POST /telemetry/clear`（清空待回传队列）、`/support/bundle`（下载脱敏诊断包） |
+| 体验洞察与反馈 | `/insights?window=day\|week\|all`（健康度/成功率/延迟/渠道/功能使用/Markdown 报告）、`/insights/report`（下载报告）、`POST /insights/reset`（清空洞察）、`POST /feedback`（提交 1–5 星脱敏反馈）、`POST /feedback/clear`（清空反馈） |
 | 检查更新 | `/update/status`（自动检查开关、周期、上次结果、主/备仓库地址）、`/update/check`（手动检查，GitHub 主仓库优先、Gitee 备用回退，只读不自动安装） |
 
 > `/config` 是整体合并写：面板发 `{...cfg, ...patch}`；外部脚本调用建议先 GET `/state` 取 `config` 再合并后 POST。

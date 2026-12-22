@@ -1,20 +1,23 @@
 /**
- * 匿名错误日志定时回传（opt-in 诊断遥测）
+ * 匿名错误日志定时回传（默认开启、可一键关闭的 opt-out 诊断遥测）
  * ===========================================================================
- * 目标：插件被更多人使用后，维护者能及时收到脱敏后的错误摘要，定位兼容性与协议问题。
+ * 目标：插件被更多人使用后，维护者能及时收到脱敏后的错误摘要与匿名体验指标，
+ *       定位兼容性、协议与用户体验问题。
  *
  * 隐私与安全硬约束：
- *   - 默认关闭（telemetryEnabled=false），用户在插件页显式开启才会联网；
- *   - 只采集错误分类 / 错误码 / 渠道 / 模型 / 状态码 / 脱敏后的短消息；
+ *   - 默认开启（telemetryEnabled=true），但在插件页显著展示采集清单与一键关闭；
+ *   - 只采集错误分类 / 错误码 / 渠道 / 模型 / 状态码 / 脱敏后的短消息，以及聚合体验指标；
  *   - 绝不采集 token、cookie、邮箱、手机号、IP、账号 ID、会话 ID、请求正文、提示词、响应内容；
  *   - 同一错误 5 分钟内去重计数，避免刷屏；队列上限 500 条、单批上限 30 条；
- *   - 上报前可在面板「预览回传内容」，也可设为「仅本地收集」；
- *   - 所有上报目标均为可配置：GitHub Issues（主）/ Gitee Issues（备）/ 自定义 Webhook。
+ *   - 上报前可在面板「预览回传内容」，也可设为「仅本地收集」或彻底关闭；
+ *   - 所有上报目标均可配置：GitHub Issues（主）/ Gitee Issues（备）/ 自定义 Webhook；
+ *   - 未配置回传凭据时不会联网，错误与体验数据只留在本地状态目录。
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { summarize } from './insights.mjs';
 
 export const TELEMETRY_VERSION = 1;
 export const TARGETS = ['auto', 'github', 'gitee', 'webhook', 'offline'];
@@ -248,6 +251,7 @@ export function buildReport({ events, cfg = {}, version = '', id = '', stateDir 
         : {},
     },
     summary: { events: events.length, occurrences: events.reduce((a, e) => a + (Number(e.count) || 1), 0), byCategory, byChannel },
+    ux: stateDir ? summarize(stateDir, { window: 'week', version }) : null,
     events: events.map((e) => normalizeEvent(e)),
   };
 }
@@ -376,7 +380,8 @@ export function createTelemetryScheduler({ getConfig, stateDir, version = '', lo
         return { ...out, status: st };
       }
       backoffMs = out.retryable ? Math.min(MAX_BACKOFF_MS, Math.max(5 * 60 * 1000, backoffMs * 2 || 5 * 60 * 1000)) : 0;
-      const st = writeStatus(stateDir, { lastError: out.message, nextAttemptAt: Date.now() + effectiveInterval(cfg) });
+      // 无凭据时保持本地队列属预期行为，不标记为「回传失败」以免误导用户
+      const st = writeStatus(stateDir, { lastError: out.target === 'offline' ? '' : out.message, nextAttemptAt: Date.now() + effectiveInterval(cfg) });
       log('错误日志回传未成功：' + out.message);
       return { ...out, status: st };
     } finally {
@@ -462,6 +467,8 @@ export function buildSupportBundle({ cfg = {}, version = '', stateDir = '' }) {
       channelsEnabled: cfg.channelsEnabled,
     },
     telemetry: { enabled: !!cfg.telemetryEnabled, target: cfg.telemetryTarget, pending: countEvents(stateDir), sentBatches: st.sentBatches || 0, lastError: st.lastError || '' },
+    uxInsightsEnabled: cfg.uxInsightsEnabled !== false,
+    insights: stateDir ? summarize(stateDir, { window: 'all', version }) : null,
     errors: readEvents(stateDir, 50),
     note: '已脱敏：不含 token、cookie、邮箱、IP、账号明细与请求/响应正文。',
   };

@@ -40,7 +40,7 @@ for (const id of ['auto', 'doubao/chat', 'doubao/seedream', 'qwen/max', 'qwen/im
 }
 // 双路由开关与防封配置声明存在
 const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
-for (const key of ['accountRouter:', 'accountRouterStrategy:', 'routingPreset:', 'strictModel:', 'abPerAccountRpm:', 'hardRateCooldownMs:', 'refreshScheduler:', 'refreshLeadMs:', 'streamHeartbeatMs:', 'dailyProbe:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:', 'telemetryEnabled:', 'telemetryIntervalMs:', 'telemetryTarget:', 'telemetryEndpoint:', 'telemetryToken:', 'telemetryInstanceId:', 'updateCheckEnabled:', 'updateCheckIntervalMs:', 'updateIgnoredVersion:']) {
+for (const key of ['accountRouter:', 'accountRouterStrategy:', 'routingPreset:', 'strictModel:', 'abPerAccountRpm:', 'hardRateCooldownMs:', 'refreshScheduler:', 'refreshLeadMs:', 'streamHeartbeatMs:', 'dailyProbe:', 'autoRouter:', 'adaptiveBudget:', 'rateCooldownBaseMs:', 'crossRouter:', 'routeJudge:', 'routeJudgeModel:', 'channelsEnabled:', 'channelWeights:', 'doubaoBridgeUrl:', 'yuanbaoBridgeUrl:', 'antibanEngine:', 'abMaxPerMinute:', 'abMaxPerHour:', 'abQuotaWaitMaxMs:', 'telemetryEnabled:', 'telemetryIntervalMs:', 'telemetryTarget:', 'telemetryEndpoint:', 'telemetryToken:', 'telemetryInstanceId:', 'uxInsightsEnabled:', 'uxFeedbackEnabled:', 'updateCheckEnabled:', 'updateCheckIntervalMs:', 'updateIgnoredVersion:']) {
   cfgSrc.includes(key) ? ok('config 含 ' + key) : no('config 缺少 ' + key);
 }
 const panelSrc = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
@@ -139,16 +139,24 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
     corsScope.includes("sub === '/login/token'") && !corsScope.includes('allowed.includes(origin) && !')
       ? ok('CORS 白名单收窄至 /login/token 书签脚本回填')
       : no('CORS 白名单范围过大');
-    ['/telemetry/status', '/telemetry/preview', '/telemetry/upload', '/telemetry/clear', '/support/bundle', '/update/status', '/update/check']
+    ['/telemetry/status', '/telemetry/preview', '/telemetry/upload', '/telemetry/clear', '/support/bundle', '/update/status', '/update/check',
+      '/insights', '/insights/report', '/insights/reset', '/feedback', '/feedback/clear']
       .every((ep) => gateSrc.includes("'" + ep + "'"))
-      ? ok('匿名错误回传 / 诊断包 / 检查更新端点齐全')
-      : no('匿名错误回传或检查更新端点缺失');
+      ? ok('匿名错误回传 / 体验洞察 / 诊断包 / 检查更新端点齐全')
+      : no('匿名错误回传、体验洞察或检查更新端点缺失');
     panelSrc.includes('错误日志定时回传') && panelSrc.includes('自动检查更新') && panelSrc.includes('预览回传内容') && panelSrc.includes('立即回传')
       ? ok('插件页展示回传与检查更新开关及操作')
       : no('插件页缺少回传/检查更新开关');
-    fs.existsSync(path.join(ROOT, 'server', 'telemetry.mjs')) && fs.existsSync(path.join(ROOT, 'server', 'update-check.mjs'))
-      ? ok('遥测与更新检查模块独立存在')
-      : no('缺少 server/telemetry.mjs 或 server/update-check.mjs');
+    panelSrc.includes('使用体验·洞察') && panelSrc.includes('体验健康度') && panelSrc.includes('体验打分') && panelSrc.includes('生成体验报告')
+      ? ok('插件页展示体验洞察、满意度反馈与体验报告')
+      : no('插件页缺少体验洞察或满意度反馈入口');
+    const cfgSrc = fs.readFileSync(path.join(ROOT, 'server', 'config.mjs'), 'utf8');
+    /telemetryEnabled:\s*true/.test(cfgSrc) && /uxInsightsEnabled:\s*true/.test(cfgSrc) && /uxFeedbackEnabled:\s*true/.test(cfgSrc)
+      ? ok('匿名诊断与体验洞察默认开启（opt-out）')
+      : no('匿名诊断与体验洞察未默认开启');
+    fs.existsSync(path.join(ROOT, 'server', 'telemetry.mjs')) && fs.existsSync(path.join(ROOT, 'server', 'update-check.mjs')) && fs.existsSync(path.join(ROOT, 'server', 'insights.mjs'))
+      ? ok('遥测、体验洞察与更新检查模块独立存在')
+      : no('缺少 server/telemetry.mjs、insights.mjs 或 update-check.mjs');
     fs.existsSync(path.join(ROOT, 'scripts', 'sync-remotes.sh')) && (pkg.scripts || {}).sync === 'bash scripts/sync-remotes.sh'
       ? ok('GitHub 主仓库 + Gitee 备用仓库双渠道同步脚本就绪')
       : no('缺少双渠道同步脚本或 npm run sync');
@@ -215,7 +223,7 @@ const abSrc = fs.readFileSync(path.join(ROOT, 'server', 'anti-ban-engine.mjs'), 
 fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-standalone.cjs')) && fs.existsSync(path.join(ROOT, 'vendor', 'yuanbao', 'qimei-modules.json.gz'))
   ? ok('元宝 QIMEI 签名模块齐全') : no('元宝 QIMEI 模块缺失');
 // 所有 JS 语法
-for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/telemetry.mjs', 'server/update-check.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
+for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs', 'server/engine-http.mjs', 'server/anthropic-bridge.mjs', 'server/responses-bridge.mjs', 'server/vision-adapter.mjs', 'server/auto-router.mjs', 'server/account-router.mjs', 'server/adaptive-budget.mjs', 'server/accounts.mjs', 'server/request-mode.mjs', 'server/config.mjs', 'server/cross-router.mjs', 'server/multi-gateway.mjs', 'server/anti-ban-engine.mjs', 'server/metrics.mjs', 'server/overview.mjs', 'server/telemetry.mjs', 'server/insights.mjs', 'server/update-check.mjs', 'server/token-refresh.mjs', 'server/daily-probe.mjs', 'server/sse-heartbeat.mjs', 'server/providers/base.mjs', 'server/providers/registry.mjs', 'server/providers/manager.mjs', 'server/providers/kimi.mjs', 'server/providers/qwen.mjs', 'server/providers/spark.mjs', 'server/providers/doubao.mjs', 'server/providers/yuanbao.mjs', 'vendor/keb/anthropic.mjs', 'vendor/keb/tool-parser.mjs']) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
   r.status === 0 ? ok('语法通过 ' + f) : no('语法失败 ' + f + ': ' + r.stderr.slice(0, 120));
 }
@@ -236,6 +244,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'rename-migration.test.mjs'),
   path.join(ROOT, 'test', 'community-standards.test.mjs'),
   path.join(ROOT, 'test', 'telemetry.test.mjs'),
+  path.join(ROOT, 'test', 'insights.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

@@ -480,6 +480,7 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 | 引擎与运行 | `/engine/start`、`/engine/stop`、`/browser/engine`、`/browser/engine/install`、`/browser/engine/remove`、`/transport/probe`、`/transport/probe-native` |
 | 配置与维护 | `/config`、`/config/reset`、`/usage/reset`、`/reset-trace`、`/factory-reset`、`/update/check`、`/update/install` |
 | 诊断回传与检查更新 | `/telemetry/status`、`/telemetry/preview`、`POST /telemetry/upload`、`POST /telemetry/clear`、`/support/bundle`、`/update/status` |
+| 体验洞察与反馈 | `/insights?window=day\|week\|all`、`/insights/report`、`POST /insights/reset`、`POST /feedback`、`POST /feedback/clear` |
 
 ---
 
@@ -510,7 +511,7 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 
 - 所有监听均为 `127.0.0.1`；面板接口做同源/回环 Origin 守卫（非回环来源返回 403），仅 `POST /login/token` 对 `https://chat.deepseek.com` 书签脚本开放受控 CORS，不对外暴露。
 - 凭据仅保存在本地状态目录（目录权限 0700），响应/指标/日志不含 token、cookie、请求正文。
-- 匿名错误回传默认关闭（opt-in）；只上报脱敏错误摘要（分类/错误码/渠道/模型/状态码），绝不含凭据、提示词、账号或用户身份；面板可预览回传内容并导出脱敏诊断包，详见 [TELEMETRY.md](TELEMETRY.md)。
+- 匿名错误回传与使用体验洞察默认开启（opt-out，可一键关闭或改为「仅本地收集」）；只上报脱敏错误摘要、匿名体验聚合（成功率/延迟/渠道可用性/功能使用/满意度）与白名单枚举，绝不含凭据、提示词、账号或用户身份；无回传凭据时不联网；面板可预览回传内容、导出脱敏诊断包与体验报告，详见 [TELEMETRY.md](TELEMETRY.md)。
 - 网页版登录态自动化处于各平台服务条款边缘，**可能触发限流、禁言或封号**：请只用小号验证、不要绑定主账号、不要公网暴露、避免频繁切换网络/IP。
 - 防封机制只能降低概率、不能消除风险；长期稳定使用请使用官方 API。
 
@@ -519,9 +520,9 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 ## 14. 测试与验证
 
 - 命令：`cd dsh-webai-gateway && node test/verify.mjs`（无需安装 DSH CLI）；安装 DSH CLI 并准备 profile 后可运行 `node test/verify.mjs --full`
-- 当前结果：**271 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **274 通过 / 0 失败**
+- 当前结果：**282 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **285 通过 / 0 失败**
   - L1 静态：manifest、许可证、dsh.bundle、cordis 31 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
-  - L2+L3 单测与集成：**136 项**（含匿名回传/更新检查/双渠道同步 7 项、v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
+  - L2+L3 单测与集成：**142 项**（含体验洞察/默认开启/满意度反馈 6 项、匿名回传/更新检查/双渠道同步 7 项、v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider
   - 引擎 e2e：`/health`、`/admin/overview` 结构、失败请求指标记账
 - 待用户完成：各渠道真实 token 的 L5 端到端实测（用小号）。
@@ -547,14 +548,15 @@ dsh-webai-gateway/
 │  ├─ request-mode.mjs   请求模式；usage.mjs token 口径；ledger.mjs 台账
 │  ├─ responses-bridge.mjs Responses API；sse-heartbeat.mjs 流式心跳
 │  ├─ token-refresh.mjs 续期调度；daily-probe.mjs 每日探活
-│  ├─ telemetry.mjs     匿名错误日志定时回传（脱敏/去重/队列/预览/诊断包）
+│  ├─ telemetry.mjs     匿名错误日志定时回传（默认开启/脱敏/去重/队列/预览/诊断包）
+│  ├─ insights.mjs      使用体验洞察（成功率/延迟/渠道/功能使用/满意度/健康度建议）
 │  ├─ update-check.mjs  检查更新（GitHub 主仓库优先、Gitee 备用回退）
 │  ├─ engine-http.mjs    DeepSeek HTTP 引擎；http/native/browser transport
 │  ├─ providers/         base / registry / manager / kimi / qwen / spark / doubao / yuanbao
 │  ├─ login / relogin / credentials / token-check / device / groups / warmup
 │  └─ stream-parser / json-stream / vision-adapter
 ├─ vendor/               keb anthropic 桥、yuanbao QIMEI 签名器（gzip）
-├─ test/                 verify.mjs + 13 个 *.test.mjs 测试文件
+├─ test/                 verify.mjs + 14 个 *.test.mjs 测试文件
 ├─ docs/                 OVERVIEW / COMPETITIVE-ANALYSIS / ANTI-BAN-RESEARCH 等
 ├─ scripts/              setup.sh / setup.ps1 / check-dsh.sh / sync-remotes.sh
 └─ cordis.patch.yml      DSH provider 模型注册（31 个）

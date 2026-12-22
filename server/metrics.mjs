@@ -37,6 +37,12 @@ function fresh() {
 }
 
 let state = fresh();
+let sink = null;
+
+/** 注册脱敏体验洞察接收器（仅传计数/耗时/状态/错误分类所需字段，不含 account/requestId/正文） */
+export function setSink(fn) {
+  sink = typeof fn === 'function' ? fn : null;
+}
 
 function bump(map, key, ok, ms = 0, tokens = 0) {
   if (!key) key = 'unknown';
@@ -99,6 +105,9 @@ export function record(entry = {}) {
     error: ok ? '' : String(entry.error || '').slice(0, 120),
   });
   if (state.recent.length > MAX_RECENT) state.recent.pop();
+  try {
+    if (sink) sink({ kind, channel, model, rule, status: Number(entry.status) || 0, ok, ms, error: ok ? '' : String(entry.error || '') });
+  } catch {}
   return ok;
 }
 

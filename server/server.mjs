@@ -27,6 +27,7 @@ import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint,
 // 实时请求指标 + 总览聚合（管理面板「总览」页）
 import * as metrics from './metrics.mjs';
 import { recordEvent } from './telemetry.mjs';
+import { recordRequest, recordStart, registerExitFlush } from './insights.mjs';
 import { buildOverview } from './overview.mjs';
 // v4.0：Responses API 桥 / 流式心跳 / 续期调度 / 设备身份审计
 import { handleResponses } from './responses-bridge.mjs';
@@ -78,6 +79,14 @@ const log = (...a) => {
     recordEvent({ source: 'engine', message: text }, STATE_DIR);
   }
 };
+
+// 使用体验洞察：接管 metrics 的脱敏请求摘要，只聚合计数/耗时/状态/分类
+metrics.setSink((entry) => {
+  if (loadConfig().uxInsightsEnabled === false) return;
+  recordRequest(entry, STATE_DIR);
+});
+recordStart(STATE_DIR);
+registerExitFlush(STATE_DIR);
 
 const browser = new DeepSeekHttp(log);
 

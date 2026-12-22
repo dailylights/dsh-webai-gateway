@@ -4,10 +4,18 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### 未发布 · 默认开启匿名诊断与使用体验洞察
+
+- **默认开启（opt-out）**：`telemetryEnabled`、`uxInsightsEnabled`、`uxFeedbackEnabled` 默认改为 `true`；老用户若已显式关闭则保持关闭。面板显著展示「默认开启」标记、采集清单与一键关闭入口；无回传凭据时依旧只留本地、不联网。
+- **使用体验洞察**：新增 `server/insights.mjs`，通过 `server/metrics.mjs` 的脱敏 sink 零侵入聚合请求成功率、P50/P95 延迟、渠道/模型可用性、错误分类、功能使用频次，落盘 `<STATE_DIR>/insights.json`（0600，保留 14 天）；提供体验健康度评分（0–100）与基于聚合数据的可执行优化建议。
+- **满意度微反馈与体验报告**：新增 `POST /feedback`、`POST /feedback/clear`、`/insights?window=day|week|all`、`/insights/report`、`POST /insights/reset`；面板「运行 → 使用体验·洞察」新增打分（1–5 星 + 固定标签 + ≤160 字强脱敏一句话）、渠道可用性表、错误分类、功能使用、健康度建议，以及生成/下载/复制脱敏体验报告与 GitHub/Gitee 反馈入口。
+- **回传与诊断包联动**：`telemetry` 回传报告新增 `ux` 匿名体验聚合字段，`/support/bundle` 新增 `insights` 字段，均严格不含凭据、提示词、账号或请求正文。
+- **文档与测试**：重写 `docs/TELEMETRY.md`，同步 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/OVERVIEW.md`、README/README.en、`AGENTS.md` 与 Issue 模板；新增 `test/insights.test.mjs`（6 项），`node test/verify.mjs` 现为 **282 通过 / 0 失败**（142 项单测，CI `--full` 为 285）。
+
 ### 未发布 · 匿名错误日志定时回传、检查更新与双渠道同步
 
 - **仓库角色与双渠道同步**：明确 GitHub 为主仓库、Gitee 为备用仓库；约定**每一项更改（提交、标签、发版）都同时同步两个渠道**。新增 `scripts/sync-remotes.sh` 与 `npm run sync`（推送 `origin main` 与 `gitee main`/`gitee master` + 全部标签并校验双端 SHA 一致）；`AGENTS.md`、`CONTRIBUTING.md`、`docs/OVERVIEW.md`、`docs/TELEMETRY.md` 同步记录该约定，Gitee 默认分支 `master` 与 `main` 保持一致。
-- **匿名错误日志定时回传（opt-in）**：新增 `server/telemetry.mjs`，采集 gate 与引擎的脱敏错误摘要（分类/错误码/渠道/模型/状态码/短消息），强脱敏抹除 token、cookie、邮箱、IP、路径、URL、凭据与用户内容；5 分钟同指纹去重计数，队列上限 500 条、单批 30 条，失败指数退避并保留队列。支持 `auto / github / gitee / webhook / offline` 五种目标，默认 `telemetryEnabled=false` 不联网。
+- **匿名错误日志定时回传（opt-in）**：新增 `server/telemetry.mjs`，采集 gate 与引擎的脱敏错误摘要（分类/错误码/渠道/模型/状态码/短消息），强脱敏抹除 token、cookie、邮箱、IP、路径、URL、凭据与用户内容；5 分钟同指纹去重计数，队列上限 500 条、单批 30 条，失败指数退避并保留队列。支持 `auto / github / gitee / webhook / offline` 五种目标（初版默认 `telemetryEnabled=false`，后续已改为默认开启，见上方条目；无回传凭据时始终不联网）。
 - **诊断与透明度**：面板「运行 → 诊断·回传与检查更新」新增回传总开关、目标、周期、Webhook、凭据、匿名安装 ID 开关，以及「预览回传内容」「立即回传」「清空队列」「导出脱敏诊断包」与状态行；新增 `/telemetry/status|preview|upload|clear`、`/support/bundle`。
 - **检查更新增强**：抽出 `server/update-check.mjs`，修正 GitHub 主仓库 owner 为 `dailylights`（Gitee 为 `daylights`）；新增 `updateCheckEnabled`（默认开）、`updateCheckIntervalMs`、`updateIgnoredVersion`，启动与定时自动检查、5 分钟结果缓存、连续失败退避，并新增 `/update/status`；面板展示自动检查开关、周期、忽略版本、上次检查时间与手动「检查更新」。
 - **文档与测试**：新增 `docs/TELEMETRY.md`，更新 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/OVERVIEW.md`、`docs/README.md`、README/README.en 与 `test/telemetry.test.mjs`；`node test/verify.mjs` 现为 **271 通过 / 0 失败**（136 项单测，CI `--full` 为 274）。

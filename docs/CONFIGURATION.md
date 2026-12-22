@@ -128,12 +128,14 @@
 
 | 键 | 默认 | 作用 |
 |---|---|---|
-| `telemetryEnabled` | `false` | 是否开启错误日志定时回传（opt-in，默认关闭）；关闭时仅本地采集，不联网 |
+| `telemetryEnabled` | `true` | 是否开启错误日志定时回传（默认开启、opt-out，可在面板一键关闭）；关闭时仅本地采集，不联网 |
 | `telemetryIntervalMs` | `21600000`（6 小时） | 回传周期；下限 `300000`（5 分钟），失败自动指数退避（上限 24 小时） |
-| `telemetryTarget` | `'auto'` | `auto` / `github`（GitHub Issues 主仓库）/ `gitee`（Gitee Issues 备用仓库）/ `webhook`（自定义 HTTPS Webhook）/ `offline`（仅本地收集） |
+| `telemetryTarget` | `'auto'` | `auto` / `github`（GitHub Issues 主仓库）/ `gitee`（Gitee Issues 备用仓库）/ `webhook`（自定义 HTTPS Webhook）/ `offline`（仅本地收集）；无凭据时自动保持离线 |
 | `telemetryEndpoint` | `''` | 自定义 Webhook 地址（仅 HTTPS，回环调试允许 `http://127.0.0.1` / `localhost`） |
 | `telemetryToken` | `''` | 可选回传凭据；留空则读取环境变量 `DSH_WEBAI_GATEWAY_TELEMETRY_TOKEN` / `GITHUB_TOKEN` / `GITEE_TOKEN`；仅存本机 `config.json`（0600） |
 | `telemetryInstanceId` | `true` | 是否附带匿名随机 UUID（不含设备/网络标识），便于合并同一安装的重复反馈 |
+| `uxInsightsEnabled` | `true` | 是否采集本地脱敏体验指标（成功率/延迟/渠道可用性/功能使用/健康度建议），默认开启 |
+| `uxFeedbackEnabled` | `true` | 是否允许面板提交 1–5 星满意度与脱敏一句话反馈，默认开启 |
 | `updateCheckEnabled` | `true` | 启动时与按周期自动检查最新 release（GitHub 主仓库优先、Gitee 备用仓库回退） |
 | `updateCheckIntervalMs` | `21600000`（6 小时） | 自动检查周期；下限 30 分钟，连续失败自动退避 |
 | `updateIgnoredVersion` | `''` | 忽略某个版本号（如 `4.3.0`），仍可在面板手动检查 |
