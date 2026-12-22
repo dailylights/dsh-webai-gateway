@@ -36,7 +36,9 @@ export async function fetchLatestRelease({ version = '' } = {}) {
       const data = await resp.json().catch(() => ({}));
       const latest = String(data.tag_name || '').replace(/^v/, '');
       if (!latest) { errors.push(src.id + ': 无 tag_name'); continue; }
-      const asset = (data.assets || []).find((a) => /^dsh-webai-gateway-.*\.tgz$/.test(a.name || ''));
+      const assets = data.assets || [];
+      const asset = assets.find((a) => /^dsh-webai-gateway-[0-9].*\.tgz$/.test(a.name || ''))
+        || assets.find((a) => /^dsh-webai-gateway\.tgz$/.test(a.name || ''));
       return {
         latest,
         assetUrl: asset ? asset.browser_download_url : '',
