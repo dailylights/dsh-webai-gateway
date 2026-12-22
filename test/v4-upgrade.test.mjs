@@ -204,9 +204,22 @@ test('token 续期：千问刷新成功/失败解析 + 夜间节律跳过 + 调�
   assert.equal(failRes.ok, false);
   assert.equal(failRes.status, 401);
 
-  // 不支持的渠道
-  const unsup = await refresh.refreshAccount({ id: 'x', channel: 'kimi', token: 't' }, { now });
+  // 不支持的渠道（豆包无公开 refresh 接口）
+  const unsup = await refresh.refreshAccount({ id: 'x', channel: 'doubao', token: 't' }, { now });
   assert.equal(unsup.unsupported, true);
+
+  // Kimi：用 refresh_token 换 access_token + 新 refresh_token（v4.3）
+  let kimiSeen = null;
+  const kimiFetch = async (url, opts) => {
+    kimiSeen = { url, opts };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'kimi-access', refresh_token: 'kimi-refresh-2', expires_in: 600 }) };
+  };
+  const kimiRes = await refresh.refreshAccount({ id: '__no_such__', channel: 'kimi', token: 'old', refreshToken: 'kimi-refresh-1' }, { cfg: {}, fetchImpl: kimiFetch, now });
+  assert.equal(kimiRes.ok, true);
+  assert.equal(kimiRes.token, 'kimi-access');
+  assert.equal(kimiRes.refreshToken, 'kimi-refresh-2');
+  assert.ok(kimiSeen.url.endsWith('/api/auth/token/refresh'));
+  assert.equal(kimiSeen.opts.headers.authorization, 'Bearer kimi-refresh-1');
 
   // 夜间节律跳过（01:00-07:00）
   const n = Date.UTC(2026, 0, 1, 18, 0, 0); // +8 => 02:00 本地

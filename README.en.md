@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.2.2-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.3.0-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-301%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-311%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
@@ -26,6 +26,8 @@
 - **Smart routing**: content-based channel/model selection (zero-cost rules or configurable LLM judge); account selection by health / RPM headroom / idle time (4 strategies + 3 scheduling presets), each independently switchable.
 - **Anti-ban engine v4**: six risk signals (technical / soft rate / hard rate / suspected ban / confirmed ban / auth expired) + three-state circuit breaker (CLOSED / OPEN / HALF_OPEN) + three-tier quotas + per-account RPM + AIMD daily budget + fingerprint & device identity audit + night rhythm + token refresh scheduling.
 - **Observability**: live overview of requests, success rate, latency percentiles, tokens, channel traffic, capability matrix, recent traces, risk signal counters, circuit states, device independence coverage, and strict-model rejections.
+- **v4.3 auth auto-renewal**: Qwen and Kimi support silent token refresh (Kimi exchanges `refresh_token` for a fresh access/refresh pair; periodic keepalive every 8 min), DeepSeek can auto re-login with saved email + password + device id; Doubao / Yuanbao / Spark only get expiry warnings. See [docs/AUTH-LIFECYCLE.md](docs/AUTH-LIFECYCLE.md).
+- **v4.3 resilience & observability**: layered errors with human-readable causes + machine-readable `error.type` / `retry_after` / `request_id`, `X-DSW-Request-Id` request tracing (last 200 traces searchable in the panel), bounded concurrency with FIFO queue and backpressure (`503 + Retry-After`), transport health & per-channel fallback order, pluggable strategies (`SignalDetector` / `CircuitBreakerPolicy` / `RouteStrategy`), routing TTL cache, ToS guardrails with usage-strength confirmation, credential permission audit (`700/600` + keychain probe), 7 one-click client snippets, `npm run preflight`, and systemd / launchd templates.
 - **Two entry points**: Settings → "WebAI Gateway"; and the persistent **AI Gateway** icon in the left sidebar "Plugins" group (full-page panel).
 
 ## 2. Requirements

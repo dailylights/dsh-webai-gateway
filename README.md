@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.2.2-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.3.0-blue.svg)](package.json)
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-301%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-311%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
@@ -25,8 +25,9 @@
 - **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（文生图 / 带参考图生图）、`/v1/images/edits`（图生图，支持 JSON 与 multipart）。
 - **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
-- **可观测**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵（含协议覆盖）/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝；每个机制都有指标可查。
+- **可观测与韧性（v4.3）**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝/**并发水位**；每个请求带 `X-DSW-Request-Id`，面板可按 ID 搜索并展开完整决策链（内容路由→账号选择→传输层→结果）；传输层降级事件（browser→native→node）按渠道审计，可配置每渠道降级顺序；并发有界信号量 + 排队上限，满载立即 503 + `Retry-After`；错误响应分层（人话原因 + 预计恢复时间 + `error.type`/`code`/`retry_after`/`request_id`），兼容 OpenAI 与 Anthropic；路由决策带 5 秒 TTL 缓存并在账号变更时立即失效。
 - **匿名诊断、使用体验洞察与检查更新**：默认开启（可一键关闭或改为「仅本地收集」）脱敏错误日志定时回传与匿名体验统计（成功率、P50/P95 延迟、渠道可用性、功能使用、满意度微反馈、体验健康度评分与优化建议）；回传按 **GitHub 主 → Gitee 备 → 多个 HTTPS Webhook 备** 自动故障转移；无可用凭据时不联网，面板可预览全部将发送内容、导出脱敏体验报告与诊断包；自动检查最新 release（GitHub 主仓库优先、Gitee 备用回退）。开关集中在「运行 → 使用体验·洞察」与「运行 → 诊断·回传与检查更新」，详见 [docs/TELEMETRY.md](docs/TELEMETRY.md)。
+- **面板新增（v4.3）**：运行页新增「一键接入片段」（curl / OpenAI Python / Node / LangChain / Cursor / Claude Code，自动填充端口与模型）、「登录态与自动续期」、「请求链路追踪」、「服务条款与凭据安全」四张卡片；详见 [docs/AUTH-LIFECYCLE.md](docs/AUTH-LIFECYCLE.md) 与 [docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
 - **两个入口**：设置 →「网页版 AI 网关」；以及左栏「插件」组的 **AI 网关** 常驻图标（整页面板）。
 
 ## 2. 我需要什么
@@ -197,7 +198,7 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 148 项单测/协议/网关（301 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 158 项单测/协议/网关（311 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
 npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishOnly 会再跑 verify）
 ```

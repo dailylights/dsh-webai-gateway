@@ -11,6 +11,10 @@ import { antibanSnapshot } from './anti-ban-engine.mjs';
 const ACCOUNTS_FILE = path.join(STATE_DIR, 'accounts.json');
 
 let rr = 0;
+// v4.3 路由决策缓存：TTL 内复用同一组（策略/预设/排除集/亲和）选择结果；
+// 账号池任何写入（save）都会递增 poolVersion 让缓存立即失效，避免选到已冷却/已删除的号。
+let poolVersion = 0;
+const routeCache = new Map();
 
 /**
  * 账号顺序：面板上的排列顺序由 order 字段决定（为空时退回 0，再按加入时间）。
@@ -53,6 +57,9 @@ function save(doc) {
   const tmp = ACCOUNTS_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(doc, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, ACCOUNTS_FILE);
+  try { fs.chmodSync(ACCOUNTS_FILE, 0o600); } catch {}
+  poolVersion += 1;
+  if (routeCache.size) routeCache.clear();
 }
 
 /** 站点返回的邮箱是脱敏的（如 262*****77@qq.com）：判断一下，别把脱敏地址当账号名用 */
@@ -114,6 +121,11 @@ export function publicAccount(a) {
     // 这个账号上次是用哪个登录会话（jar）登上的：「恢复上次登录」会复用它，不用密码
     loginSid: a.loginSid || '',
     loginSidAt: a.loginSidAt || null,
+    // v4.3 登录态续期可观测字段（不含任何密钥值）
+    tokenExpiresAt: a.tokenExpiresAt || null,
+    lastRefreshedAt: a.lastRefreshedAt || null,
+    lastRefreshError: a.lastRefreshError || '',
+    hasRefreshToken: Boolean(a.refreshToken),
     // cookie 构成（项数/会话级/持久级/最长剩余天数）：判断「为什么又要重登」的硬证据
     cookieShape: shapeForCookie(a.cookie),
     active: false,
@@ -138,7 +150,7 @@ export function listAccountsRaw() {
   return sortedByOrder(loadAccounts().accounts).map((a) => ({ ...a, channel: a.channel || 'deepseek' }));
 }
 
-export function addAccount({ token, label, cookie = '', email = '', userId = '', password = '', loginEmail = '', channel = 'deepseek', profile = {} }) {
+export function addAccount({ token, label, cookie = '', email = '', userId = '', password = '', loginEmail = '', channel = 'deepseek', profile = {}, refreshToken = '', tokenExpiresAt = 0 }) {
   if (!token || typeof token !== 'string' || token.length < 20) throw new Error('token 无效');
   const doc = loadAccounts();
   const exists = doc.accounts.find((a) => a.token === token);
@@ -150,6 +162,8 @@ export function addAccount({ token, label, cookie = '', email = '', userId = '',
     if (email && !exists.email) exists.email = email;
     if (userId) exists.userId = userId;
     if (label) exists.label = label;
+    if (refreshToken) exists.refreshToken = String(refreshToken).trim();
+    if (tokenExpiresAt) exists.tokenExpiresAt = Number(tokenExpiresAt) || 0;
     if (password) {
       exists.loginPassword = encrypt(password);
       const credEmail = [loginEmail, email, exists.emailFull, exists.email].find((v) => v && !isMaskedEmail(v));
@@ -167,6 +181,8 @@ export function addAccount({ token, label, cookie = '', email = '', userId = '',
     channel: channel || 'deepseek',
     profile: profile && typeof profile === 'object' ? profile : {},
     cookie: cookie || '',
+    refreshToken: refreshToken ? String(refreshToken).trim() : '',
+    tokenExpiresAt: Number(tokenExpiresAt) || 0,
     email: email || '',
     emailFull: email && !isMaskedEmail(email) ? email : '',
     userId: userId || '',
@@ -206,6 +222,12 @@ export function clearAccounts() {
   for (const id of ids) { try { forgetDeviceIdFor(id); } catch {} }
   rr = 0;
   return count;
+}
+
+/** 测试/运维：清空路由决策缓存 */
+export function clearRouteCache() {
+  routeCache.clear();
+  return true;
 }
 
 export function updateAccount(id, patch) {
@@ -267,15 +289,36 @@ export function routeAccount({ prefer = null, exclude = new Set(), sessionAccoun
     } catch {}
     return base;
   }).filter((a) => !a.blockedPermanently && !a.blockedAuth);
+  const strategy = cfg.accountRouterStrategy || DEFAULT_STRATEGY;
+  const preset = cfg.routingPreset || 'balanced';
+  const ttl = Math.max(0, Number(cfg.routingCacheTtlMs ?? 5000));
+  const excludeKey = exclude instanceof Set ? Array.from(exclude).sort().join(',') : Array.isArray(exclude) ? exclude.slice().sort().join(',') : '';
+  const cacheKey = ttl > 0 ? [poolVersion, strategy, preset, prefer || '', sessionAccountId || '', excludeKey].join('|') : '';
+  if (cacheKey) {
+    const hit = routeCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < ttl) {
+      const raw = hit.accountId ? docFindById(hit.accountId) : null;
+      if (raw) return { ...hit, account: raw, cached: true };
+      routeCache.delete(cacheKey);
+    }
+  }
   const decision = selectAccount({
     accounts,
-    strategy: cfg.accountRouterStrategy || DEFAULT_STRATEGY,
-    preset: cfg.routingPreset || 'balanced',
+    strategy,
+    preset,
     exclude,
     prefer,
     sessionAccountId,
     rrIndex: rrCursor++,
   });
+  if (cacheKey && decision.account) {
+    const { account, ...rest } = decision;
+    routeCache.set(cacheKey, { ...rest, accountId: account.id, at: Date.now() });
+    if (routeCache.size > 200) {
+      const oldest = routeCache.keys().next().value;
+      routeCache.delete(oldest);
+    }
+  }
   if (decision.account && decision.reason === 'round-robin') {
     // 把选中的账号 id 找回原始对象（publicAccount 已含 id，可再次 find 拿 token）
     const raw = docFindById(decision.account.id);

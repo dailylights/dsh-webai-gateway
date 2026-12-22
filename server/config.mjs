@@ -115,6 +115,18 @@ export const DEFAULTS = {
   // native 传输用的 Python 解释器路径（空 = 自动找 python3；依赖装在 <STATE>/native-libs，不动系统 Python）
   nativePython: '',
   maxConcurrency: 4, // 全局并发上限
+  // v4.3 并发背压：等待队列上限；队列满立即 503 + Retry-After，避免无限堆积
+  maxQueue: 24,
+  // v4.3 路由决策缓存 TTL（毫秒，0 = 关闭）；账号状态变化会立即失效
+  routingCacheTtlMs: 5000,
+  // v4.3 传输层降级顺序（auto 模式）与按渠道覆盖
+  transportFallbackOrder: ['browser', 'native', 'node'],
+  channelTransportPolicy: {},
+  // v4.3 服务条款/使用强度护栏：累计请求超过阈值在面板提示并要求确认
+  tosWarnDailyRequests: 300,
+  tosAckAt: 0,
+  // v4.3 登录态周期续期（Kimi 等短寿命令牌），0 = 用默认 8 分钟
+  refreshIntervalMs: 8 * 60 * 1000,
   // 同一账号并发：强制 1。参考实现实测「双窗口并发 6 分钟内被限流 1 天」——
   // 这是所有封号原因里最硬的一条，不给用户调大的口子。
   perAccountConcurrency: 1,
@@ -296,6 +308,20 @@ export function saveConfig(patch) {
   clean.nativePython = String(clean.nativePython || '').trim().slice(0, 300);
   clean.idleStopMs = Math.max(60000, Math.min(24 * 3600 * 1000, Number(clean.idleStopMs) || DEFAULTS.idleStopMs));
   clean.maxConcurrency = Math.max(1, Math.min(16, Number(clean.maxConcurrency) || DEFAULTS.maxConcurrency));
+  clean.maxQueue = Math.max(0, Math.min(512, Number(clean.maxQueue ?? DEFAULTS.maxQueue) || 0));
+  clean.routingCacheTtlMs = Math.max(0, Math.min(60000, Number(clean.routingCacheTtlMs ?? DEFAULTS.routingCacheTtlMs) || 0));
+  clean.transportFallbackOrder = (Array.isArray(clean.transportFallbackOrder) ? clean.transportFallbackOrder : DEFAULTS.transportFallbackOrder)
+    .map((x) => String(x)).filter((x) => ['device', 'browser', 'native', 'node'].includes(x)).slice(0, 4);
+  if (!clean.transportFallbackOrder.length) clean.transportFallbackOrder = ['browser', 'native', 'node'];
+  clean.channelTransportPolicy = clean.channelTransportPolicy && typeof clean.channelTransportPolicy === 'object' && !Array.isArray(clean.channelTransportPolicy)
+    ? Object.fromEntries(Object.entries(clean.channelTransportPolicy).slice(0, 12).map(([k, v]) => {
+        const order = Array.isArray(v?.order) ? v.order.map((x) => String(x)).filter((x) => ['device', 'browser', 'native', 'node'].includes(x)).slice(0, 4) : [];
+        return [String(k).slice(0, 24), { order, strict: v?.strict === true }];
+      }))
+    : {};
+  clean.tosWarnDailyRequests = Math.max(20, Math.min(100000, Number(clean.tosWarnDailyRequests) || DEFAULTS.tosWarnDailyRequests));
+  clean.tosAckAt = Math.max(0, Number(clean.tosAckAt) || 0);
+  clean.refreshIntervalMs = Math.max(60000, Math.min(3600000, Number(clean.refreshIntervalMs) || DEFAULTS.refreshIntervalMs));
   clean.perAccountConcurrency = 1;
   clean.autoStart = clean.autoStart !== false;
   clean.autoRouter = clean.autoRouter !== false;

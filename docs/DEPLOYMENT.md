@@ -145,6 +145,36 @@ dsh plugin --profile <profile> remove dsh-webai-gateway
 rm -rf "$DSH_HOME/storages/dsh-webai-gateway"
 ```
 
+## 8.5 常驻部署（systemd / launchd）
+
+DSH 插件通常按需拉起引擎；如果希望把它当作常驻本地网关（例如供本机多个 CLI 长期调用），推荐用系统服务托管而不是 `nohup`。
+
+仓库提供模板：
+
+- Linux（systemd）：`scripts/deploy/dsh-webai-gateway.service`
+- macOS（launchd）：`scripts/deploy/com.dailylights.dsh-webai-gateway.plist`
+
+使用前把模板中的用户名与路径替换为实际值（`~/.dsh/profiles/web/node_modules/dsh-webai-gateway/server/server.mjs`），然后：
+
+```bash
+# Linux
+mkdir -p ~/.config/systemd/user
+cp scripts/deploy/dsh-webai-gateway.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now dsh-webai-gateway
+journalctl --user -u dsh-webai-gateway -f
+
+# macOS
+cp scripts/deploy/com.dailylights.dsh-webai-gateway.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.dailylights.dsh-webai-gateway.plist
+```
+
+实践建议：
+
+- 日志交给 journald / launchd 重定向文件，并配置 `logrotate`（文件日志）或 `SystemMaxUse`（journald）；
+- 崩溃由 `Restart=on-failure` / `KeepAlive` 自动重启，但连续失败会触发限流（`StartLimitBurst`），先看日志再重启；
+- 环境变量（如回传令牌）放入 `EnvironmentFile`（权限 600），不要写进 unit 文件；
+- 升级前执行 `npm run preflight`（`node scripts/preflight.mjs`）：只读检查 Node 版本、DSH、profile、端口占用、旧状态目录、敏感文件权限、浏览器可用性与配置可读性；`--json` 供 CI 使用。
+
 ## 9. 发布流程（维护者）
 
 发版只通过 CI：推送 `v4.2.0` 这类 tag 触发 `.github/workflows/release.yml`：

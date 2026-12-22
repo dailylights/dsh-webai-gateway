@@ -1,0 +1,39 @@
+[Unit]
+Description=DSH WebAI Gateway (local OpenAI/Anthropic-compatible gateway)
+Documentation=https://github.com/dailylights/dsh-webai-gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 建议用专用普通用户运行，不要用 root
+# User=%i
+# WorkingDirectory=%h/.dsh/profiles/web
+Environment=NODE_ENV=production
+Environment=DSH_WEBAI_GATEWAY_PORT=18081
+# 可选：诊断回传令牌（建议放在 EnvironmentFile 中，权限 600）
+# EnvironmentFile=%h/.config/dsh-webai-gateway.env
+# 插件安装后，用实际绝对路径启动引擎；也可用 DSH 自身拉起而不用本 unit
+ExecStart=/usr/bin/env node %h/.dsh/profiles/web/node_modules/dsh-webai-gateway/server/server.mjs
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=5
+# 日志交给 journald（推荐）；如需文件日志自行重定向并配合 logrotate
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dsh-webai-gateway
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# 安全加固（按需调整；若使用系统浏览器，可能需要放开部分项）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-write
+ReadWritePaths=%h/.dsh/storages/dsh-webai-gateway
+# 如浏览器内核位于 ~/.cache 或自定义路径，追加到 ReadWritePaths
+# ReadWritePaths=%h/.cache
+
+[Install]
+WantedBy=default.target

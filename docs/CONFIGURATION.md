@@ -124,6 +124,22 @@
 
 ### 5.1 匿名错误日志定时回传与检查更新
 
+### v4.3 并发、路由缓存、传输降级与护栏
+
+| 键 | 默认 | 作用 / 调优影响 |
+|---|---|---|
+| `maxConcurrency` | `4` | 同时执行的上游请求数。调高吞吐上升但更容易触发平台限流；调低更稳但排队变长 |
+| `maxQueue` | `24` | 并发已满时的最大排队数；队列满立即返回 503 + `Retry-After`，避免无限堆积拖垮所有客户端。`0` = 不排队 |
+| `routingCacheTtlMs` | `5000` | 路由决策缓存 TTL；账号池任何写入会立即失效。调大减少重复评分开销，调小更实时。`0` = 关闭 |
+| `transportFallbackOrder` | `["browser","native","node"]` | auto 模式的全局传输降级顺序 |
+| `channelTransportPolicy` | `{}` | 按渠道覆盖降级顺序，如 `{"kimi":{"order":["native","node"]}}`；每次降级写入传输健康事件 |
+| `tosWarnDailyRequests` | `300` | 累计请求超过该值在面板提示使用强度；超过 2 倍并要求二次确认（确认后 30 天有效） |
+| `tosAckAt` | `0` | 用户确认风险的时间戳（面板「我已知晓」写入） |
+| `refreshIntervalMs` | `480000` | Kimi 短寿命令牌的周期续期保活间隔（需账号填写 `refreshToken`） |
+| `refreshLeadMs` | `600000` | 千问等有明确过期时间的 token 提前多久续期 |
+| `refreshCheckMs` | `60000` | 续期调度检查间隔 |
+| `refreshScheduler` | `true` | 是否启用自动续期调度（夜间 01:00–07:00 自动跳过） |
+
 面板入口：**「运行」→「诊断·回传与检查更新」**。默认开启本地采集，**未配置回传凭据时不联网**，详见 [TELEMETRY.md](TELEMETRY.md)。
 
 | 键 | 默认 | 作用 |

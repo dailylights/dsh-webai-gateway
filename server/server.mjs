@@ -3,13 +3,13 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { DeepSeekHttp } from './engine-http.mjs';
+import { DeepSeekHttp, transportMode } from './engine-http.mjs';
 import { handleAnthropic } from './anthropic-bridge.mjs';
 import { extractImageUrls, prepareImages } from './vision-adapter.mjs';
 import { routeModel } from './auto-router.mjs';
 import { createStreamParser } from './stream-parser.mjs';
 import { createJsonTextStreamer } from './json-stream.mjs';
-import { loadConfig, STATE_DIR } from './config.mjs';
+import { loadConfig, saveConfig, STATE_DIR } from './config.mjs';
 import { currentMode, modeLimits, guardMessage, contractFor, GUARD_MARK } from './request-mode.mjs';
 import { convLabelOf } from './conv-label.mjs';
 import { estimateTokens, computeUsage } from './usage.mjs';
@@ -32,8 +32,18 @@ import { buildOverview } from './overview.mjs';
 // v4.0：Responses API 桥 / 流式心跳 / 续期调度 / 设备身份审计
 import { handleResponses } from './responses-bridge.mjs';
 import { createHeartbeat } from './sse-heartbeat.mjs';
-import { startRefreshScheduler, runRefreshTick } from './token-refresh.mjs';
+import { startRefreshScheduler, runRefreshTick, refreshAccount } from './token-refresh.mjs';
 import { auditAccountDevices } from './device.mjs';
+// v4.3：分层错误 / 背压 / 链路追踪 / 传输健康 / 接入片段 / 服务条款护栏
+import { buildError, estimateRecovery } from './errors.mjs';
+import { getLimiter, configureLimiter, limiterSnapshot } from './backpressure.mjs';
+import { listTraces, getTrace, clearTraces } from './request-trace.mjs';
+import { healthSnapshot as transportHealthSnapshot, transportOrderFor } from './transport-health.mjs';
+import { buildSnippets, modelChoices } from './connect-snippets.mjs';
+import { assessUsage, complianceMatrix, officialOnlySuggestion } from './compliance.mjs';
+import { authOverview } from './auth-lifecycle.mjs';
+import { securitySnapshot, ensurePrivatePermissions } from './security-audit.mjs';
+import { listStrategies } from './strategies.mjs';
 const PKG_VERSION = (() => {
   try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; }
 })();
@@ -686,6 +696,16 @@ const server = http.createServer(async (req, res) => {
     const reqId = (req.headers['x-dsw-request-id'] && String(req.headers['x-dsw-request-id']).slice(0, 64)) || ('req_' + crypto.randomBytes(6).toString('hex'));
     req._requestId = reqId;
     try { res.setHeader('X-DSW-Request-Id', reqId); } catch {}
+    try { res._traceStages = []; } catch {}
+    // v4.3：按当前配置调整并发限流器（热更新，无需重启）
+    try {
+      const cfgLim = loadConfig();
+      configureLimiter(cfgLim);
+      req._usageGuard = assessUsage({ cfg: cfgLim, accounts: accountStore.listAccounts() });
+      if (req._usageGuard.level === 'warn') {
+        try { res.setHeader('X-DSW-Usage-Notice', 'warn'); } catch {}
+      }
+    } catch {}
     if (req.method === 'GET' && url.pathname === '/health') {
       if (url.searchParams.get('deep') !== '1') {
         return json(res, 200, {
@@ -696,6 +716,7 @@ const server = http.createServer(async (req, res) => {
           engine: 'http',
           channels: ['deepseek', 'doubao', 'qwen', 'kimi', 'yuanbao', 'spark'],
           accounts: accountStore.listAccounts(),
+          backpressure: limiterSnapshot(),
         });
       }
       const st = await browser.exclusive(() => browser.state());
@@ -857,6 +878,84 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/admin/sessions/purge') {
       return json(res, 200, await browser.exclusive(() => browser.purgeTraceSessions()));
     }
+    // ── v4.3：请求链路追踪 / 传输健康 / 并发背压 / 接入片段 / 合规护栏 / 登录态 / 凭据审计 ──
+    if (req.method === 'GET' && url.pathname === '/admin/traces') {
+      const limit = Number(url.searchParams.get('limit')) || 30;
+      const q = url.searchParams.get('q') || '';
+      const channel = url.searchParams.get('channel') || '';
+      const okParam = url.searchParams.get('ok');
+      const ok = okParam === 'true' ? true : okParam === 'false' ? false : null;
+      return json(res, 200, { ok: true, ...listTraces({ limit, q, channel, ok }), requestId: req._requestId });
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/admin/traces/')) {
+      const id = decodeURIComponent(url.pathname.slice('/admin/traces/'.length));
+      const trace = getTrace(id);
+      if (!trace) return apiError(req, res, 404, { friendly: '找不到该请求 ID 的追踪记录（可能已被清理或不在本引擎进程内）', hint: '只保留最近 200 条，重启引擎后内存缓冲会清空' });
+      return json(res, 200, { ok: true, trace, requestId: req._requestId });
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/traces/clear') {
+      clearTraces();
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/transport/health') {
+      const cfgT = loadConfig();
+      return json(res, 200, {
+        ok: true,
+        engine: { order: transportOrderFor(cfgT, 'deepseek'), configured: cfgT.transport, effective: transportMode() },
+        policy: cfgT.channelTransportPolicy || {},
+        fallbackOrder: cfgT.transportFallbackOrder || [],
+        ...transportHealthSnapshot({ channel: url.searchParams.get('channel') || '', limit: Number(url.searchParams.get('limit')) || 20 }),
+      });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/backpressure') {
+      const cfgB = loadConfig();
+      return json(res, 200, {
+        ok: true,
+        ...limiterSnapshot(),
+        config: { maxConcurrency: cfgB.maxConcurrency, maxQueue: cfgB.maxQueue },
+      });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/connect/snippets') {
+      const model = url.searchParams.get('model') || 'auto';
+      return json(res, 200, { ok: true, port: PORT, model, models: modelChoices(), snippets: buildSnippets({ port: PORT, model }) });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/compliance') {
+      const cfgC = loadConfig();
+      const ins = assessUsage({ cfg: cfgC, metrics: metrics.snapshot(), accounts: accountStore.listAccounts() });
+      return json(res, 200, { ok: true, channels: complianceMatrix(), usage: ins, officialOnly: officialOnlySuggestion() });
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/compliance/ack') {
+      saveConfig({ tosAckAt: Date.now() });
+      return json(res, 200, { ok: true, tosAckAt: Date.now() });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/auth/status') {
+      return json(res, 200, { ok: true, ...authOverview(accountStore.listAccounts(), { now: Date.now() }) });
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/auth/refresh') {
+      let bodyR = {};
+      try { bodyR = await readJson(req); } catch {}
+      const cfgRf = loadConfig();
+      if (bodyR && bodyR.id) {
+        const raw = accountStore.listAccountsRaw().find((a) => a.id === bodyR.id || a.label === bodyR.id);
+        if (!raw) return apiError(req, res, 404, { friendly: '账号不存在：' + bodyR.id });
+        const r = await refreshAccount(raw, { cfg: cfgRf, now: Date.now() });
+        return json(res, 200, { ok: !!r.ok, result: r, message: r.ok ? '续期成功' : (r.message || '续期失败') });
+      }
+      const out = await runRefreshTick({ cfg: cfgRf, log });
+      return json(res, 200, { ok: true, ...out });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/security/audit') {
+      const cfgS = loadConfig();
+      return json(res, 200, { ok: true, ...securitySnapshot({ cfg: cfgS, accounts: accountStore.listAccounts() }) });
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/security/harden') {
+      try { ensurePrivatePermissions(); } catch {}
+      const cfgS = loadConfig();
+      return json(res, 200, { ok: true, ...securitySnapshot({ cfg: cfgS, accounts: accountStore.listAccounts() }) });
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/strategies') {
+      return json(res, 200, { ok: true, ...listStrategies() });
+    }
     if (req.method === 'GET' && url.pathname === '/v1/models') {
       return json(res, 200, {
         object: 'list',
@@ -909,11 +1008,10 @@ const server = http.createServer(async (req, res) => {
           metrics.noteStrictRejection();
           log('[strict] 拒绝模型 ' + rawModel + '：渠道 ' + explicitChannel + ' 不可用（strictModel）');
           try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'strict-reject', ok: false, error: 'STRICT_MODEL' }); } catch {}
-          return json(res, 503, {
-            error: {
-              message: `严格模型模式：模型 ${rawModel} 所在渠道 ${explicitChannel} 当前不可用（无可用账号或已停用），未做静默降级`,
-              type: 'model_unavailable', code: 'STRICT_MODEL',
-            },
+          return apiError(req, res, 503, {
+            type: 'model_unavailable', code: 'STRICT_MODEL', channel: explicitChannel,
+            friendly: `严格模型模式：模型 ${rawModel} 所在渠道 ${explicitChannel} 当前不可用（无可用账号或已停用），未做静默降级`,
+            hint: '到面板「账号」检查该渠道登录态，或关闭 strictModel 允许自动回退',
           });
         }
       }
@@ -931,6 +1029,13 @@ const server = http.createServer(async (req, res) => {
         const targetModel = decision.model && decision.model !== 'auto' ? decision.model
           : (decision.channel === 'deepseek' ? 'deepseek-v4-flash' : decision.channel + '/chat');
         log('[cross-router] rule=' + decision.rule + ' engine=' + decision.engine + ' → ' + targetModel);
+        try {
+          res._traceStages.push({
+            name: 'route',
+            detail: `cross-router(${decision.engine}/${decision.rule}) → ${decision.channel}/${targetModel}` + (decision.candidates?.[0]?.score != null ? ` score=${decision.candidates[0].score}` : ''),
+            channel: decision.channel, model: targetModel, rule: decision.rule, decision: decision.rule,
+          });
+        } catch {}
         if (decision.channel === 'deepseek') {
           // 路由回 DeepSeek：复用原 handleChat（把决策出的模型塞回 body）
           bodyForRoute.model = targetModel;
@@ -985,11 +1090,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && (url.pathname === '/v1/responses' || url.pathname === '/responses')) {
       return await handleResponses(req, res, { port: PORT, log });
     }
-    json(res, 404, { error: { message: 'not found', type: 'invalid_request_error' } });
+    apiError(req, res, 404, { type: 'invalid_request_error', friendly: '未知接口：' + url.pathname, hint: '可用接口见 docs/API.md' });
   } catch (e) {
     log('request error:', e.stack || e.message);
-    if (!res.headersSent) json(res, 500, { error: { message: String(e.message || e), type: 'server_error' } });
-    else res.end();
+    if (!res.headersSent) {
+      const status = Number(e?.status) === 503 ? 503 : 500;
+      apiError(req, res, status, {
+        type: status === 503 ? 'service_unavailable' : 'server_error', code: e?.code || '',
+        raw: String(e?.message || e), retryAfterSec: e?.retryAfterSec || 0,
+      });
+    } else res.end();
   }
 });
 
@@ -1017,13 +1127,12 @@ async function handleChat(req, res) {
       metrics.noteStrictRejection();
       log('[strict] 拒绝模型 ' + (requestedModelId || 'auto') + (known ? '：无可用 DeepSeek 账号' : '：未知模型'));
       try { res._metric = Object.assign(res._metric || {}, { channel: 'deepseek', model: requestedModelId || '', rule: 'strict-reject', ok: false, error: 'STRICT_MODEL' }); } catch {}
-      return json(res, 503, {
-        error: {
-          message: known
-            ? '严格模型模式：当前没有可用的 DeepSeek 账号，未做静默降级'
-            : `严格模型模式：未知模型 ${requestedModelId}（不会静默替换为其它模型）`,
-          type: 'model_unavailable', code: 'STRICT_MODEL',
-        },
+      return apiError(req, res, 503, {
+        type: 'model_unavailable', code: 'STRICT_MODEL', channel: 'deepseek',
+        friendly: known
+          ? '严格模型模式：当前没有可用的 DeepSeek 账号，未做静默降级'
+          : `严格模型模式：未知模型 ${requestedModelId}（不会静默替换为其它模型）`,
+        hint: '到面板「账号」登录或恢复账号，或关闭 strictModel',
       });
     }
   }
@@ -1487,8 +1596,11 @@ async function handleChat(req, res) {
         noteChat(false, rate ? 'RATE_LIMIT' : 'UPSTREAM');
         try { if (res._metric) { res._metric.error = 'upstream: ' + upstreamError.message; res._metric.ok = false; } } catch {}
         if (!headersSent) {
-          json(res, rate ? 429 : 502, {
-            error: { message: '网页版返回错误：' + upstreamError.message, type: rate ? 'rate_limit' : 'upstream_error' },
+          const rec = rate ? estimateRecovery(accountStore.listAccounts()) : { retryAfterSec: 0, recoveryAt: 0 };
+          apiError(req, res, rate ? 429 : 502, {
+            type: rate ? 'rate_limit_error' : 'upstream_error', channel: 'deepseek',
+            raw: '网页版返回错误：' + upstreamError.message, retryAfterSec: rec.retryAfterSec, recoveryAt: rec.recoveryAt,
+            hint: rate ? '可稍后重试，或到面板降低 abMaxPerMinute / 增加账号' : '查看面板「最近请求」与引擎日志',
           });
         } else {
           res.end();
@@ -1532,7 +1644,17 @@ async function handleChat(req, res) {
       false,
       /timeout|超时/i.test(msg) ? 'TIMEOUT' : /abort/i.test(msg) ? 'ABORTED' : /频繁|rate limit|429/i.test(msg) ? 'RATE_LIMIT' : 'TRANSPORT',
     );
-    if (!headersSent) return json(res, 502, { error: { message: String(e.message || e), type: 'upstream_error' } });
+    if (!headersSent) {
+      const status = Number(e?.status) === 503 ? 503 : 502;
+      const rec = estimateRecovery(accountStore.listAccounts());
+      return apiError(req, res, status, {
+        type: status === 503 ? 'service_unavailable' : 'upstream_error',
+        code: e?.code || '', raw: String(e?.message || e), channel: 'deepseek',
+        retryAfterSec: e?.retryAfterSec || rec.retryAfterSec || 0,
+        recoveryAt: rec.recoveryAt || 0,
+        hint: status === 503 ? '降低并发或稍后重试；到面板查看冷却中的账号与并发水位' : '查看面板链路追踪定位失败阶段',
+      });
+    }
   }
 
   // 兜底：有些情况下工具块是最后才完整出现的
@@ -2074,6 +2196,24 @@ function unusableChannelsNow(cfg) {
 function json(res, status, obj) {
   const buf = Buffer.from(JSON.stringify(obj));
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': buf.length });
+  res.end(buf);
+}
+
+/**
+ * v4.3 分层错误响应：人话 message + 机器可读 type/code + retry_after/request_id/hint。
+ * 自动设置 Retry-After 与 X-DSW-Request-Id；已发响应头时退化为直接 end。
+ */
+function apiError(req, res, status, opts = {}) {
+  const requestId = (req && req._requestId) || (res && res.getHeader && String(res.getHeader('X-DSW-Request-Id') || '')) || '';
+  const body = buildError({ status, requestId, ...opts });
+  const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  if (requestId) headers['X-DSW-Request-Id'] = requestId;
+  if (body?.error?.retry_after) headers['Retry-After'] = String(body.error.retry_after);
+  if (opts.format === 'anthropic') headers['request-id'] = requestId;
+  const buf = Buffer.from(JSON.stringify(body));
+  headers['Content-Length'] = buf.length;
+  if (res.headersSent) { try { res.end(); } catch {} return; }
+  res.writeHead(status, headers);
   res.end(buf);
 }
 

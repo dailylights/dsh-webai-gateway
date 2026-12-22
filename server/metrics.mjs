@@ -11,6 +11,8 @@
  *     处理器只需在合适时机写 res._metric = { model, channel, rule, ... } 即可。
  */
 
+import { recordTrace } from './request-trace.mjs';
+
 const MAX_RECENT = 40;
 const MAX_LATENCIES = 200;
 
@@ -128,7 +130,7 @@ export function trace(req, res, kind = 'chat') {
           return (all && all[name]) || res.getHeader(name) || '';
         } catch { return ''; }
       };
-      record({
+      const entry = {
         kind: m.kind || kind,
         channel: m.channel || hdr('x-dsv4-routed-channel') || 'deepseek',
         model: m.model || hdr('x-dsv4-routed-model') || '',
@@ -143,7 +145,42 @@ export function trace(req, res, kind = 'chat') {
         error: m.error || '',
         ok: res._metric.ok !== undefined ? !!res._metric.ok : true,
         ms: Date.now() - t0,
-      });
+      };
+      record(entry);
+      // v4.3：同一条请求写入链路追踪（stages 由处理层通过 res._traceStages 提供）
+      try {
+        if (entry.requestId) {
+          recordTrace({
+            id: entry.requestId,
+            method: (req && req.method) || 'POST',
+            path: (req && req.url) || '',
+            kind: entry.kind,
+            channel: entry.channel,
+            model: entry.model,
+            rule: entry.rule,
+            engine: entry.engine,
+            account: entry.account,
+            transport: m.transport || '',
+            status: entry.status,
+            ok: entry.ok,
+            ms: entry.ms,
+            stream: entry.stream,
+            tokens: entry.promptTokens + entry.completionTokens,
+            error: entry.error,
+            stages: (() => {
+              const explicit = Array.isArray(res._traceStages) ? res._traceStages.slice() : [];
+              if (explicit.length) return explicit;
+              const out = [
+                { name: 'route', detail: `${entry.engine || 'rules'} · ${entry.rule || 'explicit'} → ${entry.channel}/${entry.model || '?'}`, channel: entry.channel, model: entry.model, rule: entry.rule },
+                { name: 'account', detail: entry.account ? String(entry.account) : '未记录账号', account: entry.account || '' },
+              ];
+              if (entry.transport) out.push({ name: 'transport', detail: String(entry.transport) });
+              if (!entry.ok) out.push({ name: 'result', detail: `HTTP ${entry.status || 0}${entry.error ? ' · ' + String(entry.error).slice(0, 120) : ''}` });
+              return out;
+            })(),
+          });
+        }
+      } catch {}
     } catch {}
   });
   return { startedAt: t0 };

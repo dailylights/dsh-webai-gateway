@@ -4,6 +4,21 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.3.0 · 登录态自动续期、可观测性与韧性升级
+
+- **登录态自动续期调研**：核实六渠道网页版凭据续期能力并产出 `docs/AUTH-LIFECYCLE.md`——千问（`/api/v2/auths/refresh`，cookie 鉴权）与 Kimi（`/api/auth/token/refresh`，`Bearer <refresh_token>` 换新 access/refresh token，兼容 `www.kimi.com`、`kimi.moonshot.cn`）支持静默续期；DeepSeek 无 refresh，但可用保存的邮箱 + 密码 + `device_id` 自动重登；豆包、元宝、星火仅有 Cookie，无公开静默续期，只能到期预警。新增 `server/auth-lifecycle.mjs` 能力矩阵与到期预警（`/admin/auth/status`），`server/token-refresh.mjs` 新增 Kimi 续期与周期保活（默认 8 分钟）、`refreshToken`/`tokenExpiresAt` 字段与账号 600 权限落盘，`/admin/auth/refresh` 可手动触发；面板「运行 → 登录态与自动续期」展示能力徽章、逐账号状态与续期 / 重新登录入口。
+- **分层错误响应**：新增 `server/errors.mjs`，统一人话原因、类型（`AUTH_REQUIRED`、`RATE_LIMITED`、`UPSTREAM_ERROR`、`BACKPRESSURE` 等）、`retry_after`、预计恢复时间与 `request_id`，兼容 OpenAI 与 Anthropic 错误格式；无可用账号时给出面板登录 / 续期指引。
+- **请求链路追踪**：新增 `server/request-trace.mjs`，每个请求生成 `req_<12hex>` 并在响应头返回 `X-DSW-Request-Id`，环形保存最近 200 条脱敏决策链（route / account / transport / result 阶段）；`/admin/traces`、`/admin/traces/<id>`、`/admin/traces/clear` 支持按 ID 搜索展开，面板「请求链路追踪」卡片可查询展开。
+- **并发背压与有界排队**：新增 `server/backpressure.mjs`，FIFO 信号量（`maxConcurrency`、`maxQueue`，默认队列 24），满载立即返回 503 + `Retry-After`，支持 `resize`；`/health` 暴露 `backpressure` 水位，面板总览新增「并发水位」，`/admin/backpressure` 可查看快照。
+- **传输层健康与按渠道降级**：新增 `server/transport-health.mjs`，记录 browser / native / node 传输的崩溃、TLS、超时、网络事件并计数，`channelTransportPolicy[channel].order` / `transportFallbackOrder` 支持按渠道编排降级顺序与 strict 模式；`/admin/transport/health` 查看健康快照。
+- **可插拔策略接口**：新增 `server/strategies.mjs`，定义 `SignalDetector`、`CircuitBreakerPolicy`、`RouteStrategy` 三类策略的注册 / 切换 / 列表接口（`/admin/strategies`），内置默认熔断策略与按健康度、空闲度、RPM 余量加权的路由策略。
+- **路由与账号调度缓存**：`routingCacheTtlMs`（默认 5000ms）缓存路由评分与账号选择结果，账号池变更（`poolVersion` 递增）立即失效，减少高频调度重复评估。
+- **服务条款护栏**：新增 `server/compliance.mjs`，按渠道风险矩阵与使用强度（`tosWarnDailyRequests`，默认 300）分级 ok / notice / warn，warn 时响应头带 `X-DSW-Usage-Notice`，需二次确认（`tosAckAt` 30 天有效）并提供「仅使用官方 API」引导；`/admin/compliance`、`/admin/compliance/ack` 与面板「服务条款与凭据安全」卡片。
+- **凭据存储与安全审计**：新增 `server/security-audit.mjs`，启动与保存时收紧状态目录 700 / 敏感文件 600，探测 macOS `security` 与 Linux `secret-tool` 密钥链可用性，`/admin/security/audit` 输出文件权限与问题清单，`/admin/security/harden` 一键收紧。
+- **一键接入片段**：新增 `server/connect-snippets.mjs`，生成 curl、OpenAI Python/Node SDK、LangChain、Cursor、Claude Code（`ANTHROPIC_BASE_URL`）与环境变量 7 种片段；`/admin/connect/snippets` 与面板「一键接入片段」卡片支持选模型 / 客户端复制。
+- **部署与运维**：新增 `scripts/preflight.mjs`（`npm run preflight`，只读检查 Node、DSH、端口、状态目录、权限、浏览器可用性与配置解析），新增 `scripts/deploy/dsh-webai-gateway.service`（systemd）与 `com.dailylights.dsh-webai-gateway.plist`（launchd）模板，`docs/DEPLOYMENT.md` 补充 §8.5。
+- **文档与测试**：新增 `docs/AUTH-LIFECYCLE.md`，同步 `docs/CONFIGURATION.md`、`docs/API.md`、`docs/DEPLOYMENT.md`、`docs/OVERVIEW.md`、`docs/README.md`、README / README.en、`AGENTS.md`；新增 `test/v430.test.mjs`（10 项）与 Kimi 续期测试，`node test/verify.mjs` 为 **311 通过 / 0 失败**（158 项单测）。
+
 ### v4.2.2 · Gitee 空间地址统一与实况截图更新
 
 - **Gitee 路径统一**：Gitee 个人空间地址由 `daylights` 迁移为 `dailylights` 后，仓库内全部链接、更新检查 `GITEE_OWNER`、遥测 `REPO.gitee`、同步脚本的路径校验与 Basic 认证用户名、面板「Gitee 备用仓库 / 反馈」入口及测试断言全部改为 `dailylights`；git `gitee` 远端同步更新。

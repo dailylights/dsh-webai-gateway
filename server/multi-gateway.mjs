@@ -9,6 +9,8 @@ import crypto from 'node:crypto';
 import { routeChat, routeImageGen, routeImageEdit } from './providers/manager.mjs';
 import { loadConfig } from './config.mjs';
 import { createHeartbeat } from './sse-heartbeat.mjs';
+import { buildError, estimateRecovery } from './errors.mjs';
+import * as accountStore from './accounts.mjs';
 
 const id = () => 'chatcmpl-' + crypto.randomBytes(6).toString('hex');
 const created = () => Math.floor(Date.now() / 1000);
@@ -19,8 +21,24 @@ function json(res, status, obj) {
   res.end(buf);
 }
 
-function errMsg(e) {
-  return { message: String(e?.message || e), type: e?.status === 401 ? 'invalid_request_error' : 'server_error', code: e?.code || '' };
+function errBody(req, res, e, channel) {
+  const status = Number(e?.status) || 502;
+  const rec = status === 429 || status === 503 ? estimateRecovery(accountStore.listAccounts()) : { retryAfterSec: 0, recoveryAt: 0 };
+  const retryAfter = Number(e?.retryAfterSec) || rec.retryAfterSec || 0;
+  if (status === 429 || status === 503) {
+    try { if (retryAfter) res.setHeader('Retry-After', String(retryAfter)); } catch {}
+  }
+  return buildError({
+    status,
+    requestId: (req && req._requestId) || '',
+    type: e?.code === 'BACKPRESSURE' ? 'service_unavailable' : (status === 401 ? 'authentication_error' : undefined),
+    code: e?.code || '',
+    raw: String(e?.message || e),
+    channel,
+    retryAfterSec: retryAfter,
+    recoveryAt: rec.recoveryAt || 0,
+    hint: e?.code === 'BACKPRESSURE' ? '降低并发或稍后重试；到面板查看并发水位' : undefined,
+  });
 }
 
 /** 统一 chat → OpenAI SSE / JSON */
@@ -52,6 +70,15 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
     res.setHeader('X-DSV4-Routed-Model', model);
     res.setHeader('X-DSV4-Route-Engine', decision?.engine || 'explicit');
     res.setHeader('X-DSV4-Route-Rule', decision?.rule || 'explicit');
+  } catch {}
+
+  try {
+    res._traceStages = res._traceStages || [];
+    res._traceStages.push({
+      name: 'route',
+      detail: `${decision?.engine || 'explicit'}/${decision?.rule || 'explicit'} → ${channel}/${model}`,
+      channel, model, rule: decision?.rule || 'explicit',
+    });
   } catch {}
 
   const ensureHeaders = () => {
@@ -90,6 +117,7 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
         case 'meta':
           accountMeta = ev;
           try { if (res._metric) res._metric.account = ev.accountLabel || ev.accountId || ''; } catch {}
+          try { res._traceStages = res._traceStages || []; res._traceStages.push({ name: 'account', detail: ev.accountLabel || ev.accountId || '自动选号', account: ev.accountLabel || ev.accountId || '' }); } catch {}
           break;
         case 'delta':
           completed += ev.text || '';
@@ -121,7 +149,11 @@ export async function handleMultiChat(req, res, { body, channel, model, decision
   } catch (e) {
     try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
     log?.('[multi] ' + channel + ' 错误：' + String(e.message || e));
-    if (!stream) return json(res, e?.status || 502, { error: errMsg(e) });
+    try { res._traceStages = res._traceStages || []; res._traceStages.push({ name: 'result', detail: '错误：' + String(e.message || e).slice(0, 120) }); } catch {}
+    if (!stream) {
+      const status = Number(e?.status) || 502;
+      return json(res, status, errBody(req, res, e, channel));
+    }
     if (!headersSent) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' });
       headersSent = true;
@@ -172,7 +204,7 @@ export async function handleImageGeneration(req, res, { body, channel, model, lo
   } catch (e) {
     try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
     log?.('[image] ' + channel + ' 生图错误：' + String(e.message || e));
-    return json(res, e?.status || 502, { error: errMsg(e) });
+    return json(res, Number(e?.status) || 502, errBody(req, res, e, channel));
   }
 }
 
@@ -181,7 +213,7 @@ export async function handleImageEdit(req, res, { body, channel, model, log }) {
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   const image = typeof body.image === 'string' ? body.image : (Array.isArray(body.image) ? body.image.find((x) => typeof x === 'string') : '');
   if (!prompt) return json(res, 400, { error: { message: '缺少 prompt', type: 'invalid_request_error' } });
-  if (!image) return json(res, 400, { error: { message: '缺少参考图 image（URL 或 base64 data URI）', type: 'invalid_request_error' } });
+  if (!image) return json(res, 400, buildError({ status: 400, requestId: req._requestId || '', friendly: '缺少参考图 image（URL 或 base64 data URI）', channel }));
   try { res._metric = Object.assign(res._metric || {}, { channel, model, rule: 'image-edit', engine: 'explicit' }); } catch {}
   try {
     const urls = [];
@@ -198,6 +230,6 @@ export async function handleImageEdit(req, res, { body, channel, model, log }) {
   } catch (e) {
     try { if (res._metric) { res._metric.error = String(e.message || e).slice(0, 160); res._metric.ok = false; } } catch {}
     log?.('[image-edit] ' + channel + ' 图生图错误：' + String(e.message || e));
-    return json(res, e?.status || 502, { error: errMsg(e) });
+    return json(res, Number(e?.status) || 502, errBody(req, res, e, channel));
   }
 }

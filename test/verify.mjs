@@ -266,6 +266,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'telemetry.test.mjs'),
   path.join(ROOT, 'test', 'insights.test.mjs'),
   path.join(ROOT, 'test', 'capabilities.test.mjs'),
+  path.join(ROOT, 'test', 'v430.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

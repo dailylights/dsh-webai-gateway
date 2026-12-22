@@ -18,6 +18,8 @@ import { probeToken } from './token-check.mjs';
 import { deviceBrowserAvailability } from './device-browser.mjs';
 import { pickWarmupPhrases, warmupNeeded } from './warmup.mjs';
 import { needsDailyProbe, markDailyProbe } from './daily-probe.mjs';
+import { getLimiter } from './backpressure.mjs';
+import { noteTransportEvent, classifyTransportReason } from './transport-health.mjs';
 
 /**
  * 传输层三档：
@@ -89,6 +91,13 @@ export async function resolveTransport() {
   }
   const native = await nativeAvailability();
   _resolved = native.ok ? 'native' : 'node';
+  try {
+    noteTransportEvent({
+      channel: 'deepseek', from: 'browser', to: _resolved, kind: 'fallback',
+      reason: classifyTransportReason(browser.reason || ''),
+      detail: '浏览器不可用：' + String(browser.reason || '未知').slice(0, 120) + (native.ok ? '' : '；native 也不可用：' + String(native.reason || '').slice(0, 80)),
+    });
+  } catch {}
   if (Date.now() - _lastWarnAt > 60000) {
     _lastWarnAt = Date.now();
     console.warn(
@@ -224,23 +233,29 @@ export class DeepSeekHttp {
   async _runChat(accountId, fn) {
     const cfg = loadConfig();
     const lim = modeLimits(currentMode());
-    const totalLimit = Math.max(1, Number(cfg.maxConcurrency) || 4);
     // 保险模式：同账号严格串行（并发 1），避免短时间内多次打同一账号
     const perAccount = Math.max(1, lim.perAccountConcurrency || Number(cfg.perAccountConcurrency) || 1);
-    for (;;) {
-      const cur = this._accActive.get(accountId) || 0;
-      if (cur < perAccount && this._active < totalLimit) {
-        this._accActive.set(accountId, cur + 1);
-        this._active += 1;
-        break;
-      }
-      await sleep(50);
-    }
+    // v4.3：全局并发交由有界信号量管理；队列满时直接抛出 BackpressureError（503 + Retry-After）
+    const limiter = getLimiter(cfg);
+    const release = await limiter.acquire();
+    this._active = limiter.snapshot().active;
     try {
-      return await fn();
+      for (;;) {
+        const cur = this._accActive.get(accountId) || 0;
+        if (cur < perAccount) {
+          this._accActive.set(accountId, cur + 1);
+          break;
+        }
+        await sleep(50);
+      }
+      try {
+        return await fn();
+      } finally {
+        this._accActive.set(accountId, Math.max(0, (this._accActive.get(accountId) || 1) - 1));
+      }
     } finally {
-      this._accActive.set(accountId, Math.max(0, (this._accActive.get(accountId) || 1) - 1));
-      this._active = Math.max(0, this._active - 1);
+      release();
+      this._active = limiter.snapshot().active;
     }
   }
 
@@ -359,6 +374,7 @@ export class DeepSeekHttp {
         return { status: r.status, text: r.text || '', json: safeJson(r.text) };
       } catch (e) {
         this.log('[transport] 统一出站走浏览器失败，降级 native：' + String(e.message || e).slice(0, 120));
+        try { noteTransportEvent({ channel: 'deepseek', from: 'browser', to: 'native', kind: 'fallback', reason: classifyTransportReason(e.message), detail: String(e.message || e).slice(0, 150) }); } catch {}
       }
     }
     if (mode === 'browser' || mode === 'native') {
@@ -373,6 +389,7 @@ export class DeepSeekHttp {
         return r;
       } catch (e) {
         this.log('[transport] 统一出站走 native 失败，降级 node（会出现混合指纹）：' + String(e.message || e).slice(0, 120));
+        try { noteTransportEvent({ channel: 'deepseek', from: 'native', to: 'node', kind: 'fallback', reason: classifyTransportReason(e.message), detail: String(e.message || e).slice(0, 150) }); } catch {}
       }
     }
     if (method === 'GET') return get(path, { token, headers, timeoutMs, _raw: true });

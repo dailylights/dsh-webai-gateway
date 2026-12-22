@@ -8,7 +8,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 
 - 主仓库：<https://github.com/dailylights/dsh-webai-gateway>
 - 备用仓库（双渠道同步）：<https://gitee.com/dailylights/dsh-webai-gateway>
-- 版本：v4.2.2 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
+- 版本：v4.3.0 · 许可：GPL-3.0-only · Node >= 22 · DSH `>=0.3.0-rc.3 <0.4.0`
 
 ## 目录地图
 
@@ -29,7 +29,7 @@ DSH（DeepSeek Harness）插件：把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯
 | `server/telemetry.mjs` / `server/update-check.mjs` | 匿名错误日志定时回传（默认开启/脱敏/去重/回传/诊断包）/ 检查更新（GitHub 主、Gitee 备） |
 | `scripts/sync-remotes.sh` | GitHub 主仓库 + Gitee 备用仓库双渠道同步与 SHA 一致性校验 |
 | `server/insights.mjs` | 使用体验洞察（默认开启：脱敏聚合/健康度/自动建议/满意度反馈/体验报告） |
-| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（148 项单测，301 项断言） |
+| `test/verify.mjs` + `test/*.test.mjs` | 一键静态/单测/协议/网关验证（158 项单测，311 项断言） |
 | `docs/` | 用户与维护者文档（见 `docs/README.md` 权威来源表） |
 
 ## 硬约束（改动前必读）
