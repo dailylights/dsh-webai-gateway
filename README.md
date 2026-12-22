@@ -4,7 +4,7 @@
 [![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-235%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-248%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
