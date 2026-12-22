@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="WebAI Gateway 图标">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f6bff"/>
+      <stop offset="1" stop-color="#10b8a6"/>
+    </linearGradient>
+    <linearGradient id="hub" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="1" stop-color="#e6eeff" stop-opacity="0.92"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1b4d" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="2"/>
+
+  <!-- 六渠道汇入中心网关 -->
+  <g stroke="#ffffff" stroke-opacity="0.72" stroke-width="3" stroke-linecap="round" fill="none">
+    <path d="M64 26 L64 44"/>
+    <path d="M93 42 L79 51"/>
+    <path d="M93 86 L79 77"/>
+    <path d="M64 102 L64 84"/>
+    <path d="M35 86 L49 77"/>
+    <path d="M35 42 L49 51"/>
+  </g>
+
+  <g fill="#ffffff" fill-opacity="0.95">
+    <circle cx="64" cy="24" r="5"/>
+    <circle cx="95" cy="40" r="5"/>
+    <circle cx="95" cy="88" r="5"/>
+    <circle cx="64" cy="104" r="5"/>
+    <circle cx="33" cy="88" r="5"/>
+    <circle cx="33" cy="40" r="5"/>
+  </g>
+
+  <!-- 中心网关节点 -->
+  <g filter="url(#shadow)">
+    <rect x="44" y="44" width="40" height="40" rx="12" fill="url(#hub)"/>
+  </g>
+  <path d="M54 64 L74 64 M67 57 L74 64 L67 71" fill="none" stroke="#2f49d6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

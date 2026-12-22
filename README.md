@@ -1,10 +1,17 @@
 # dsh-webai-gateway
 
+[![version](https://img.shields.io/badge/version-4.2.0-blue.svg)](package.json)
+[![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
+[![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
+[![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
+[![tests](https://img.shields.io/badge/verify-235%20passed-brightgreen.svg)](test/verify.mjs)
+[![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
+
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
 >
 > **v4.2 项目更名**：原 `dsh-deepseek-web-v4` → `dsh-webai-gateway`，面板显示名改为「网页版 AI 网关」；首次启动会自动把旧状态目录 `~/.dsh/storages/dsh-deepseek-web` 迁移到 `~/.dsh/storages/dsh-webai-gateway`，旧环境变量仍兼容（见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#从-v41-旧包名升级)）。
 >
-> 主仓库：<https://gitee.com/daylights/dsh-webai-gateway>
+> 主仓库：<https://github.com/dailylights/dsh-webai-gateway> · Gitee 镜像：<https://gitee.com/daylights/dsh-webai-gateway> · [English README](README.en.md)
 
 ![总览页](assets/overview.png)
 
@@ -52,11 +59,12 @@ dsh plugin --profile web add dsh-webai-gateway
 dsh --profile web
 ```
 
-### 路径 C · 从 Gitee / 本地包安装
+### 路径 C · 从 GitHub / Gitee / 本地包安装
 
 ```bash
-# 主仓库：https://gitee.com/daylights/dsh-webai-gateway
-git clone https://gitee.com/daylights/dsh-webai-gateway.git
+# 主仓库：https://github.com/dailylights/dsh-webai-gateway
+git clone https://github.com/dailylights/dsh-webai-gateway.git
+# 或 Gitee 镜像：git clone https://gitee.com/daylights/dsh-webai-gateway.git
 dsh plugin --profile web add ./dsh-webai-gateway
 # 或：dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway.tgz
 ```
@@ -164,14 +172,14 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 123 项单测/协议/网关（235 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 129 项单测/协议/网关（248 项断言，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
 npm pack                      # 生成 dsh-webai-gateway-4.2.0.tgz（prepublishOnly 会再跑 verify）
 ```
 
 **新开发者阅读顺序**
 
-1. [CONTRIBUTING.md](CONTRIBUTING.md)：环境、代码地图、硬约束、常见改动步骤、编码/测试/PR 规范
+1. [AGENTS.md](AGENTS.md) · [CONTRIBUTING.md](CONTRIBUTING.md)：协作者/AI 快速指南、环境、代码地图、硬约束、常见改动步骤、编码/测试/PR 规范
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：进程模型、模块分层、请求链路、路由/防封状态机、状态文件、DSH 集成
 3. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)：本地起引擎、调试环境变量、真实 DSH web + 无头浏览器验证、测试写法、历史踩坑
 4. [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md)：Provider 契约、新增渠道/模型的 8 步与硬编码同步清单

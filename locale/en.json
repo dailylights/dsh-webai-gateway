@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "WebAI Gateway",
+    "description": "A DeepSeek Harness plugin that turns six web AI chats (DeepSeek, Doubao, Qwen, Kimi, Yuanbao, Spark) into unified OpenAI / Anthropic / Responses compatible APIs, with cross-channel routing, account pool scheduling, an anti-ban engine and a live overview panel.",
+    "detail": "README.en.md"
+  }
+}

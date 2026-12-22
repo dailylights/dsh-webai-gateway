@@ -46,7 +46,13 @@
     "scripts",
     "assets",
     "test",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "AGENTS.md",
+    "CODE_OF_CONDUCT.md",
+    "README.en.md",
+    "locale",
+    "icon.svg",
+    "screenshots.json"
   ],
   "bin": {
     "dsh-webai-gateway": "bin/cli.mjs"
@@ -65,6 +71,9 @@
   "keywords": [
     "dsh",
     "dsh-plugin",
+    "dsh-plugins",
+    "deepseek-harness",
+    "cordis",
     "deepseek",
     "doubao",
     "qwen",
@@ -74,14 +83,20 @@
     "web-proxy",
     "openai-compatible",
     "anthropic",
+    "llm-gateway",
+    "model-router",
     "auto-router",
     "webai-gateway"
   ],
   "license": "GPL-3.0-only",
   "author": "dsh-webai-gateway contributors",
+  "homepage": "https://github.com/dailylights/dsh-webai-gateway#readme",
+  "bugs": {
+    "url": "https://github.com/dailylights/dsh-webai-gateway/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://gitee.com/daylights/dsh-webai-gateway.git"
+    "url": "git+https://github.com/dailylights/dsh-webai-gateway.git"
   },
   "publishConfig": {
     "access": "public"

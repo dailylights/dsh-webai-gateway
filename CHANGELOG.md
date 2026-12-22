@@ -1,8 +1,16 @@
 # 更新日志
 
-完整版本历史。装哪个版本看 [Releases](https://gitee.com/daylights/dsh-webai-gateway/releases)。
+完整版本历史。装哪个版本看 [GitHub Releases](https://github.com/dailylights/dsh-webai-gateway/releases)（[Gitee 镜像](https://gitee.com/daylights/dsh-webai-gateway/releases)）。
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
+
+### 未发布 · 社区标准化、双仓库与安全加固
+
+- **双仓库与包元数据**：主仓库迁至 GitHub `dailylights/dsh-webai-gateway`，Gitee `daylights/dsh-webai-gateway` 保留为镜像；`package.json` 补齐 `homepage`、`bugs` 与 `deepseek-harness`/`cordis`/`llm-gateway`/`model-router` 等生态关键词；面板「关于」与更新检查改为 GitHub Releases 优先、Gitee OpenAPI 回退。
+- **社区约定对齐**：新增 `AGENTS.md`、`CODE_OF_CONDUCT.md`、`README.en.md`、`icon.svg`、`screenshots.json`、`locale/{zh,en}.json`（DSH 插件市场元数据）、`.gitattributes`；`package.json#files` 同步覆盖以上文件；README 增加徽章与英文入口。
+- **安全加固**：面板 `/dsh-webai-gateway/*` 增加同源/回环 Origin 守卫（非回环来源返回 403），CORS 白名单从全路由收窄到仅 `POST /login/token` 书签脚本回填，避免外部网页借浏览器调用 `/config`、`/accounts/export`、`/factory-reset` 等敏感端点。
+- **一致性修复**：面板「模型·路由」页签文案与全部文档统一；修正 `docs/OVERVIEW.md` 中硬编码的本机路径；`docs/DEPLOYMENT.md` 给出 GitHub/Gitee 直装命令。
+- **验证增强**：`test/verify.mjs` 与新增 `test/community-standards.test.mjs` 覆盖社区规范文件、locale/screenshots 合法性、双仓库地址与 Origin/CORS 守卫；`node test/verify.mjs` 现为 **248 通过 / 0 失败**（129 项单测，CI 安装 DSH 后 `--full` 为 251）。
 
 ### v4.2.0（dsh-webai-gateway）—— 项目更名与兼容迁移
 

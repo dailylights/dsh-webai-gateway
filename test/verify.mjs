@@ -50,7 +50,7 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
 // ---- v4.1 发布形态与侧边栏 / 移动端静态检查 ----
 {
   const files = Array.isArray(pkg.files) ? pkg.files : [];
-  const reqFiles = ['index.js', 'lib', 'server', 'vendor', 'cordis.patch.yml', 'README.md', 'SECURITY.md', 'docs', 'scripts', 'assets'];
+  const reqFiles = ['index.js', 'lib', 'server', 'vendor', 'cordis.patch.yml', 'README.md', 'README.en.md', 'SECURITY.md', 'docs', 'scripts', 'assets', 'locale', 'icon.svg', 'screenshots.json', 'AGENTS.md', 'CODE_OF_CONDUCT.md'];
   reqFiles.every((f) => files.includes(f))
     ? ok('package.json files 完整（含 index.js / cordis.patch.yml / docs / scripts / assets）')
     : no('package.json files 缺少：' + reqFiles.filter((f) => !files.includes(f)).join(','));
@@ -104,8 +104,43 @@ panelSrc.includes('高级防封引擎') && panelSrc.includes('指纹自洽审计
   brokenScripts.length === 0 && pkgScripts.verify && pkgScripts['verify:full'] && pkgScripts.prepublishOnly
     ? ok('package.json scripts 有效（无失效 selftest 引用，含 verify / verify:full / prepublishOnly）')
     : no('package.json scripts 存在失效引用：' + brokenScripts.map(([k, v]) => k + '=' + v).join(';'));
+  // ---- 社区规范（对齐高星 DSH 插件：AGENTS / locale / icon / screenshots / 行为准则 / 双仓库） ----
   {
-    const mdFiles = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)];
+    const community = ['AGENTS.md', 'CODE_OF_CONDUCT.md', 'README.en.md', 'icon.svg', 'screenshots.json', '.gitattributes'];
+    community.every((f) => fs.existsSync(path.join(ROOT, f)))
+      ? ok('社区规范文件齐全（AGENTS / 行为准则 / 英文 README / 图标 / 截图清单 / gitattributes）')
+      : no('社区规范文件缺少：' + community.filter((f) => !fs.existsSync(path.join(ROOT, f))).join(','));
+    let localeOk = true;
+    for (const lang of ['zh', 'en']) {
+      try {
+        const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale', lang + '.json'), 'utf8'));
+        if (!j.meta || !j.meta.title || !j.meta.description || !j.meta.detail || !fs.existsSync(path.join(ROOT, j.meta.detail))) localeOk = false;
+      } catch { localeOk = false; }
+    }
+    localeOk ? ok('locale/{zh,en}.json 市场元数据与 detail 文档有效') : no('locale 元数据无效或 detail 指向不存在文档');
+    try {
+      const shots = JSON.parse(fs.readFileSync(path.join(ROOT, 'screenshots.json'), 'utf8'));
+      const allExist = Array.isArray(shots) && shots.length > 0 && shots.every((s) => fs.existsSync(path.join(ROOT, s)));
+      allExist ? ok('screenshots.json 引用的截图全部存在') : no('screenshots.json 存在无效路径');
+    } catch { no('screenshots.json 不是合法 JSON'); }
+    const repoUrl = String((pkg.repository && pkg.repository.url) || '');
+    repoUrl.includes('github.com/dailylights/dsh-webai-gateway') && String(pkg.homepage || '').includes('github.com/dailylights/dsh-webai-gateway') && pkg.bugs && String(pkg.bugs.url || '').includes('/issues')
+      ? ok('package.json 仓库 / homepage / bugs 指向 GitHub 主仓库')
+      : no('package.json 仓库元数据不完整');
+    ['deepseek-harness', 'dsh-plugin', 'cordis', 'llm-gateway', 'openai-compatible'].every((k) => (pkg.keywords || []).includes(k))
+      ? ok('package.json keywords 覆盖 DSH 生态关键词')
+      : no('package.json keywords 缺少生态关键词');
+    const gateSrc = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8');
+    gateSrc.includes('isLoopbackOrigin') && gateSrc.includes('forbidden origin') && gateSrc.includes('api.github.com/repos/') && gateSrc.includes('gitee.com/api/v5/repos/')
+      ? ok('同源 Origin 守卫 + GitHub/Gitee 双源更新检查')
+      : no('同源守卫或双源更新检查缺失');
+    const corsScope = gateSrc.slice(gateSrc.indexOf('const corsFor'), gateSrc.indexOf('const route ='));
+    corsScope.includes("sub === '/login/token'") && !corsScope.includes('allowed.includes(origin) && !')
+      ? ok('CORS 白名单收窄至 /login/token 书签脚本回填')
+      : no('CORS 白名单范围过大');
+  }
+  {
+    const mdFiles = ['README.md', 'README.en.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'CHANGELOG.md', 'THIRD-PARTY-NOTICES.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)];
     const brokenLinks = [];
     for (const f of mdFiles) {
       const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -182,6 +217,7 @@ const t = spawnSync(process.execPath, ['--test',
   path.join(ROOT, 'test', 'v4-upgrade.test.mjs'),
   path.join(ROOT, 'test', 'sidebar-registration.test.mjs'),
   path.join(ROOT, 'test', 'rename-migration.test.mjs'),
+  path.join(ROOT, 'test', 'community-standards.test.mjs'),
 ], { encoding: 'utf8', timeout: 120000 });
 const m = t.stdout.match(/# pass (\d+)/);
 const f2 = t.stdout.match(/# fail (\d+)/);

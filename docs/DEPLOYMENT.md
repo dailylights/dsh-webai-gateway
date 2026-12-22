@@ -51,7 +51,9 @@ dsh --profile web
 
 ```bash
 # GitHub（未发布 npm 或想跟 main）
-dsh plugin --profile web add github:<user>/dsh-webai-gateway
+dsh plugin --profile web add github:dailylights/dsh-webai-gateway
+# Gitee 镜像
+dsh plugin --profile web add https://gitee.com/daylights/dsh-webai-gateway.git
 
 # 本地目录 / tarball
 dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway

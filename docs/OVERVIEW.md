@@ -21,7 +21,7 @@
 - **自动迁移**：`server/config.mjs#ensureStateDir` 在新状态目录为空时，按「旧默认目录 → 包内 `state/`」顺序复制数据（账号/配置/台账/设备/AIMD/防封/映射），不覆盖新目录已有内容，旧目录保留。
 - **兼容回退**：旧环境变量在新变量未设置时继续生效；`lib/index.js` 的 `llm/stream` 预热同时识别新 provider id 与旧 `deepseek-web*`。
 - **刻意不改**：`/v1/*` 路径与 31 个模型 id、响应头 `X-DSV4-*`/`X-DSW-*`、`PANEL_ID='dsw-v4-panel'`、locale 命名空间 `dswV4`、CSS 类 `dswx-*`、DeepSeek 上游请求体 `model: 'deepseek-web'`。
-- **仓库地址**：当前主仓库为 Gitee `https://gitee.com/daylights/dsh-webai-gateway`（owner `daylights`）；`package.json#repository`、`lib/index.js#fetchLatestRelease`（Gitee OpenAPI）、`lib/client.js#REPO_URL` 均已指向它；`.github/` 工作流与 Issue 模板保留给后续 GitHub 镜像。
+- **仓库地址**：主仓库为 GitHub `https://github.com/dailylights/dsh-webai-gateway`，Gitee 镜像为 `https://gitee.com/daylights/dsh-webai-gateway`（owner `daylights`）；`package.json#repository/homepage/bugs`、`lib/index.js#fetchLatestRelease`（GitHub Releases 优先、Gitee OpenAPI 回退）、`lib/client.js#REPO_URL` 指向主仓库，面板同时展示 Gitee 镜像入口。`.github/` 工作流与 Issue/PR 模板用于主仓库。
 
 ## v4.1 升级要点（分发 / 部署 / 移动端 / 侧边栏）
 
@@ -507,7 +507,7 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 
 ## 13. 安全边界与风险提示
 
-- 所有监听均为 `127.0.0.1`；面板接口依赖 DSH 宿主同源访问，不对外暴露。
+- 所有监听均为 `127.0.0.1`；面板接口做同源/回环 Origin 守卫（非回环来源返回 403），仅 `POST /login/token` 对 `https://chat.deepseek.com` 书签脚本开放受控 CORS，不对外暴露。
 - 凭据仅保存在本地状态目录（目录权限 0700），响应/指标/日志不含 token、cookie、请求正文。
 - 网页版登录态自动化处于各平台服务条款边缘，**可能触发限流、禁言或封号**：请只用小号验证、不要绑定主账号、不要公网暴露、避免频繁切换网络/IP。
 - 防封机制只能降低概率、不能消除风险；长期稳定使用请使用官方 API。
@@ -516,10 +516,10 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 
 ## 14. 测试与验证
 
-- 命令：`cd /workspace/dsh-webai-gateway && node test/verify.mjs --full`
-- 当前结果：**238 通过 / 0 失败**（`--full`；不含 L4 为 235）
-  - L1 静态：manifest、许可证、dsh.bundle、cordis 31 模型唯一性、配置声明、面板功能检查、全模块语法
-  - L2+L3 单测与集成：**123 项**（含 v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识）
+- 命令：`cd dsh-webai-gateway && node test/verify.mjs`（无需安装 DSH CLI）；安装 DSH CLI 并准备 profile 后可运行 `node test/verify.mjs --full`
+- 当前结果：**248 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **251 通过 / 0 失败**
+  - L1 静态：manifest、许可证、dsh.bundle、cordis 31 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
+  - L2+L3 单测与集成：**129 项**（含 v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider
   - 引擎 e2e：`/health`、`/admin/overview` 结构、失败请求指标记账
 - 待用户完成：各渠道真实 token 的 L5 端到端实测（用小号）。

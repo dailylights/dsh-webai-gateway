@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "网页版 AI 网关",
+    "description": "把 DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火六家网页版统一反代为 OpenAI / Anthropic / Responses 兼容接口的 DSH 插件，带跨渠道智能路由、账号池调度、v4 防封引擎与实时总览面板。",
+    "detail": "README.md"
+  }
+}

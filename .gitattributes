@@ -1,0 +1,21 @@
+# 默认文本统一 LF，避免跨平台 diff 噪声
+* text=auto eol=lf
+
+# 二进制与压缩资产
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.wasm binary
+*.gz binary
+*.tgz binary
+*.zip binary
+
+# 需要按原样保留的脚本与文档
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.md text eol=lf
+*.yml text eol=lf
+*.json text eol=lf

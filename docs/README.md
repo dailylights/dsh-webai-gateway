@@ -6,7 +6,7 @@
 
 | 顺序 | 文档 | 内容 |
 |---|---|---|
-| 1 | [../README.md](../README.md) | 这是什么、需要什么、三条命令安装（Desktop/web/dsh-go）、四步使用、常见错误表 |
+| 1 | [../README.md](../README.md) · [English](../README.en.md) | 这是什么、需要什么、三条命令安装（Desktop/web/dsh-go）、四步使用、常见错误表 |
 | 2 | [OVERVIEW.md](OVERVIEW.md) | 全功能与机制总览（路由/防封/协议/面板/状态/端点） |
 | 3 | [DEPLOYMENT.md](DEPLOYMENT.md) | Desktop / dsh web / GitHub / 远程主机部署，完整错误表，端口与环境变量 |
 | 4 | [MOBILE.md](MOBILE.md) | 手机与 dsh-go 适配、安全边界、验收清单 |
@@ -18,7 +18,7 @@
 
 | 顺序 | 文档 | 内容 |
 |---|---|---|
-| 1 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 环境、代码地图、硬约束、常见改动步骤、编码/测试/PR 规范、发布 |
+| 1 | [../AGENTS.md](../AGENTS.md) · [../CONTRIBUTING.md](../CONTRIBUTING.md) | AI 协作者快速指南、环境、代码地图、硬约束、常见改动步骤、编码/测试/PR 规范、发布 |
 | 2 | [ARCHITECTURE.md](ARCHITECTURE.md) | 进程模型、模块分层、请求生命周期、路由/防封状态机、状态文件、DSH 集成 |
 | 3 | [DEVELOPMENT.md](DEVELOPMENT.md) | 本地运行引擎、调试环境变量、真实 DSH web + 无头浏览器验证、测试写法、历史踩坑 |
 | 4 | [ADDING-A-PROVIDER.md](ADDING-A-PROVIDER.md) | Provider 契约与 8 步接入新渠道 / 加模型（含必须同步的硬编码位置 grep 清单） |
@@ -54,3 +54,5 @@ curl -s http://127.0.0.1:19181/health
 - `scripts/`：`setup.sh`、`setup.ps1`、`check-dsh.sh`。
 - `.github/`：`workflows/{test,release,stable-tarball}.yml`、Issue 模板、PR 模板。
 - `vendor/`：第三方/搬迁代码与许可（见 `THIRD-PARTY-NOTICES.md`）。
+- `locale/{zh,en}.json` · `icon.svg` · `screenshots.json`：DSH 插件市场元数据、图标与截图清单。
+- `CODE_OF_CONDUCT.md`：社区行为准则；安全问题见 `SECURITY.md`。

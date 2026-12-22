@@ -1,0 +1,124 @@
+# dsh-webai-gateway
+
+[![version](https://img.shields.io/badge/version-4.2.0-blue.svg)](package.json)
+[![license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
+[![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
+[![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
+[![tests](https://img.shields.io/badge/verify-235%20passed-brightgreen.svg)](test/verify.mjs)
+
+> A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
+>
+> **v4.2 rename**: `dsh-deepseek-web-v4` → `dsh-webai-gateway` (display name "WebAI Gateway"). On first launch the old state directory `~/.dsh/storages/dsh-deepseek-web` is migrated to `~/.dsh/storages/dsh-webai-gateway`, and legacy environment variables remain supported (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+>
+> Primary repo: <https://github.com/dailylights/dsh-webai-gateway> · Mirror: <https://gitee.com/daylights/dsh-webai-gateway>
+
+![Overview](assets/overview.png)
+
+> ⚠️ This plugin drives web chat sessions with your own login state and sits near the edge of each platform's ToS. It may trigger rate limits, mutes, or account bans. **For personal learning and local convenience only: use a throwaway account, never bind your primary account, and never expose it to the public internet.** Anti-ban mechanisms only reduce probability and delay bans; they cannot guarantee immunity. For long-term stability, use official APIs. See [SECURITY.md](SECURITY.md).
+
+---
+
+## 1. What it does
+
+- **6 channels, 31 models/aliases**: DeepSeek V4 family + Doubao + Qwen + Kimi + Yuanbao + Spark, all registered in the DSH model picker (including `auto` cross-channel routing).
+- **3 protocols, 1 local port**: `/v1/chat/completions` (OpenAI), `/v1/messages` (Anthropic), `/v1/responses` (Responses API with `previous_response_id`), `/v1/images/generations` (image generation).
+- **Smart routing**: content-based channel/model selection (zero-cost rules or configurable LLM judge); account selection by health / RPM headroom / idle time (4 strategies + 3 scheduling presets), each independently switchable.
+- **Anti-ban engine v4**: six risk signals (technical / soft rate / hard rate / suspected ban / confirmed ban / auth expired) + three-state circuit breaker (CLOSED / OPEN / HALF_OPEN) + three-tier quotas + per-account RPM + AIMD daily budget + fingerprint & device identity audit + night rhythm + token refresh scheduling.
+- **Observability**: live overview of requests, success rate, latency percentiles, tokens, channel traffic, capability matrix, recent traces, risk signal counters, circuit states, device independence coverage, and strict-model rejections.
+- **Two entry points**: Settings → "WebAI Gateway"; and the persistent **AI Gateway** icon in the left sidebar "Plugins" group (full-page panel).
+
+## 2. Requirements
+
+| Item | Requirement |
+|---|---|
+| Node.js | **>= 22** |
+| DSH | **>= 0.3.0-rc.3 < 0.4.0** (`engines.dsh` in `package.json`) |
+| OS | Linux / macOS / Windows; mobile via dsh-go Web panel |
+| Browser kernel | **Optional**. Transport defaults to `auto`: real Chromium → native (curl_cffi TLS) → node fallback |
+| dsh-go | Optional (only needed for LAN / mobile access); this plugin itself only binds `127.0.0.1` |
+
+## 3. Install (within three commands)
+
+> **Get the profile right**: Desktop uses `desktop`; `dsh web` / dsh-go / mobile uses **`web`**. A wrong profile installs the package without the UI. Run `bash scripts/check-dsh.sh` first to check your environment.
+
+```bash
+# DSH Desktop
+dsh plugin --profile desktop add dsh-webai-gateway
+
+# dsh web / dsh-go / mobile
+dsh plugin --profile web add dsh-webai-gateway
+
+# From source (GitHub or Gitee)
+git clone https://github.com/dailylights/dsh-webai-gateway.git
+dsh plugin --profile web add ./dsh-webai-gateway
+```
+
+Helper scripts: `bash scripts/setup.sh --profile web` (macOS/Linux) or `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Profile web` (Windows).
+
+Verify with `dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'`.
+
+## 4. Quick start
+
+1. Open the panel: click **AI Gateway** in the left sidebar, or Settings → "WebAI Gateway". ![Sidebar](assets/sidebar.png)
+2. Log in to DeepSeek on the **Login** tab (embedded window / system browser / manual token).
+3. *(Optional)* Add other channels under **Models · Routing → Channels & Quota** (Kimi `kimi-auth`, Qwen `access_token`, Spark `ssoSessionId`, Yuanbao `hy_token`, Doubao `sessionid`). Doubao/Yuanbao can also use self-hosted `doubaoBridgeUrl` / `yuanbaoBridgeUrl`.
+4. Pick `auto` (cross-channel) or any specific model in the DSH model picker, then watch the **Overview** tab.
+
+![Mobile panel](assets/mobile.png)
+
+## 5. Capability matrix
+
+| Capability | Details |
+|---|---|
+| 6 channels / 31 models | Registered via `cordis.patch.yml` |
+| Routing (independent switches) | `crossRouter`, `autoRouter`, `accountRouter`; `routeJudge=rules/llm` with configurable `routeJudgeModel` |
+| Scheduling presets | `balanced` / `anti_ban_first` / `strict_interval` |
+| Anti-ban | Six signals, three-state circuit breaker, per-minute/hour/day quotas, per-account RPM, AIMD daily budget, fingerprint & device audit, night rhythm, token refresh, optional daily probe |
+| Protocols | OpenAI Chat & Images, Anthropic Messages, Responses API (`previous_response_id`); `strictModel` returns 503 instead of silent downgrade |
+| Multi-account | Channel isolation, session affinity, cooldown/expiry/mute/permanent-ban removal, groups, import/export/dedup, batch login, auto relogin |
+| Observability | Overview metrics, `X-DSW-Request-Id`, ledger & usage, `/admin/overview`, `/admin/metrics` |
+| Panel | 7 tabs: Overview / Accounts / Login / Usage / Models · Routing / Anti-Ban / Runtime; settings + sidebar dual entry |
+
+### Client example
+
+```python
+from openai import OpenAI
+c = OpenAI(base_url="http://127.0.0.1:18081/v1", api_key="any")
+print(c.chat.completions.create(
+    model="auto",
+    messages=[{"role": "user", "content": "What's the weather in Beijing today?"}],
+).choices[0].message.content)
+```
+
+```bash
+curl http://127.0.0.1:18081/v1/responses -H 'Content-Type: application/json' \
+  -d '{"model":"deepseek-v4-flash","input":"Hello"}'
+
+curl http://127.0.0.1:18081/v1/messages -H 'Content-Type: application/json' \
+  -d '{"model":"deepseek-v4-pro","max_tokens":256,"messages":[{"role":"user","content":"hi"}]}'
+
+curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/json' \
+  -d '{"model":"auto","prompt":"a cat wearing a hat"}'
+```
+
+## 6. Development & release
+
+```bash
+node test/verify.mjs          # static + 123 unit/protocol/gateway tests (235 assertions, no deps)
+node test/verify.mjs --full   # + real dsh --dump-config load check (requires a prepared profile)
+npm pack                      # produces dsh-webai-gateway-4.2.0.tgz
+```
+
+Start with [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md), [docs/API.md](docs/API.md) and [docs/CONFIGURATION.md](docs/CONFIGURATION.md). Full doc index: [docs/README.md](docs/README.md).
+
+Releases go through CI only: `.github/workflows/release.yml` (tag `v*` → verify → pack + SHA256 → `npm publish --provenance` → GitHub Release). Security issues: [SECURITY.md](SECURITY.md). Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## 7. What it intentionally does not do
+
+- Never binds `0.0.0.0`; LAN exposure belongs to dsh-go and other independent plugins.
+- No proxy pool / IP rotation, no cross-layer fingerprint spoofing or randomization, no auto check-in / free quota claiming, no silent downgrade to hide unavailable models.
+- No guarantee against bans: anti-ban only lowers probability and speeds up recovery.
+
+## 8. License
+
+Based on GPL-3.0 lineage (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)); licensed under **GPL-3.0-only** ([LICENSE](LICENSE)).
