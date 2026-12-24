@@ -9,12 +9,12 @@ import { decideByRules, classify } from '../server/cross-router.mjs';
 import { DoubaoProvider, extractDoubaoImages } from '../server/providers/doubao.mjs';
 import { QwenProvider, extractQwenImages } from '../server/providers/qwen.mjs';
 import { YuanbaoProvider } from '../server/providers/yuanbao.mjs';
-import { CAP } from '../server/providers/base.mjs';
+import { BaseProvider, CAP } from '../server/providers/base.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const collect = async (gen) => { const out = []; for await (const ev of gen) out.push(ev); return out; };
 
-test('渠道注册表与 cordis.patch.yml 覆盖图生图与联网能力', () => {
+test('渠道注册表与 cordis.patch.yml 覆盖图生图与联网能力', async () => {
   const byId = Object.fromEntries(allModels().map((m) => [m.id, m]));
   assert.ok(byId['doubao/search'].capabilities.includes(CAP.SEARCH), '豆包联网模型应声明 SEARCH');
   assert.ok(byId['doubao/seedream-edit'].capabilities.includes(CAP.IMAGE_EDIT), '豆包图生图模型应声明 IMAGE_EDIT');
@@ -33,6 +33,11 @@ test('渠道注册表与 cordis.patch.yml 覆盖图生图与联网能力', () =>
   const modelIds = ids.filter((x) => !['webai-gateway', 'llm-pi-ai', 'llm-pi-ai-webai-gateway', 'compaction-basic'].includes(x));
   assert.equal(modelIds.length, 29, '注册模型/别名应为 29 个（元宝 6 个已封禁移除）');
   assert.equal(new Set(ids).size, ids.length, 'id 不应重复');
+
+  const unsupportedProbe = await new BaseProvider().validate();
+  assert.equal(unsupportedProbe.ok, false, '未实现探活不得伪装成验证成功');
+  assert.equal(unsupportedProbe.supported, false);
+  assert.match(unsupportedProbe.note, /首次真实调用/);
 });
 
 test('跨渠道路由识别图生图与联网意图', () => {

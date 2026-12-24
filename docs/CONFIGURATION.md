@@ -199,3 +199,16 @@
 
 - 新增/修改配置键：同步 `server/config.mjs#DEFAULTS`、`docs/CONFIGURATION.md`、`test/verify.mjs` 的 config 键清单（若有）、消费处（防封参数需同时映射到 `server/engine-http.mjs#abCfg` 与 `server/providers/manager.mjs#abConfig`）。
 - 配置与状态文件的关系、各状态文件写入方见 [ARCHITECTURE.md](ARCHITECTURE.md) §6；防封参数原理见 [ANTI-BAN.md](ANTI-BAN.md)。
+
+## 8. 访问控制与响应缓存（v4.7）
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `apiKeys` | `[]` | OpenAI 兼容接入密钥：`[{id,key,label,dailyQuota,rpm}]`。**为空 = 不鉴权**（保持本机旧行为）。非空时 `/v1/*` 与 `/v1beta/*` 必须带 `Authorization: Bearer <key>` 或 `x-api-key`；错误统一返回 JSON `401`。`dailyQuota`/`rpm` 为 0 表示不限。面板「渠道 → OpenAI 兼容接入密钥」可生成/轮换/删除，完整 key 只显示一次 |
+| `responseCache.enabled` | `false` | 响应缓存开关：只缓存**非流式、无 tools、无图片、temperature≤0** 的 `/v1/chat/completions` 结果；命中回 `X-DSW-Cache: HIT` |
+| `responseCache.ttlSec` | `300` | 缓存有效期（秒，1~86400） |
+| `responseCache.maxEntries` | `200` | 最大缓存条数（1~5000，超出按 LRU 淘汰） |
+
+- 缓存 key = `sha256(model + messages + max_tokens + stop + search_enabled + response_format)`；相同请求在 TTL 内直接复用，不消耗上游额度。
+- 缓存只存在内存里，引擎重启即清空；`POST /admin/cache/reset` 可手动清空。
+- 密钥计数（今日用量）落盘到状态目录 `api-key-usage.json`（0600），跨重启保留，按本地日期归零；每分钟计数只在内存（重启清零）。

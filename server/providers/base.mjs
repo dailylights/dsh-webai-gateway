@@ -101,7 +101,7 @@ export class BaseProvider {
   }
 
   async validate(/* { account } */) {
-    return { ok: true, note: '未实现探活，默认可用' };
+    return { ok: false, supported: false, note: '该渠道未实现凭据探活；以首次真实调用结果为准' };
   }
 }
 

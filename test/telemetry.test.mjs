@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {
   sanitizeText, categorizeError, normalizeEvent, recordEvent, readEvents, countEvents,
-  clearEvents, buildReport, uploadReport, resolveTargets, createTelemetryScheduler, buildSupportBundle,
+  clearEvents, dropEvents, buildReport, uploadReport, resolveTargets, createTelemetryScheduler, buildSupportBundle, isErrorLog,
 } from '../server/telemetry.mjs';
 import { cmpVersion, fetchLatestRelease, createUpdateChecker, REPO_URL, GITEE_REPO_URL } from '../server/update-check.mjs';
 
@@ -37,6 +37,13 @@ test('categorizeError 返回有限枚举，不泄漏原始文案', () => {
   assert.equal(categorizeError('weird'), 'unknown');
 });
 
+test('中文与英文错误日志均能进入采集判断，普通成功日志不会误采集', () => {
+  assert.equal(isErrorLog('浏览器登录失败：HTTP 401'), true);
+  assert.equal(isErrorLog('上游请求超时'), true);
+  assert.equal(isErrorLog('network failed'), true);
+  assert.equal(isErrorLog('账号登录成功，配置已保存'), false);
+});
+
 test('recordEvent 5 分钟内同指纹去重累加 count，并严格白名单字段', () => {
   const dir = tmp();
   const e1 = recordEvent({ source: 'engine', message: 'upstream error: HTTP 429 rate limit', channel: 'deepseek', model: 'deepseek-v4-pro' }, dir);
@@ -49,6 +56,29 @@ test('recordEvent 5 分钟内同指纹去重累加 count，并严格白名单字
   assert.deepEqual(Object.keys(events[0]).sort(), ['category', 'channel', 'code', 'count', 'message', 'model', 'source', 'status', 'ts', 'v']);
   clearEvents(dir);
   assert.equal(countEvents(dir), 0);
+});
+
+test('回传批次读取与删除必须一致：40 条事件成功回传 30 条后保留最新 10 条', () => {
+  const dir = tmp();
+  for (let i = 0; i < 40; i++) recordEvent({ source: 'gate', message: 'batch-failure-' + i }, dir);
+  const batch = readEvents(dir);
+  assert.equal(batch.length, 30);
+  assert.equal(batch[0].message, 'batch-failure-0', '必须发送队首最早的事件，不能跳过旧错误');
+  assert.equal(batch[29].message, 'batch-failure-29');
+  dropEvents(dir, batch.length);
+  const remaining = readEvents(dir, 500);
+  assert.equal(remaining.length, 10);
+  assert.deepEqual(remaining.map((e) => e.message), Array.from({ length: 10 }, (_, i) => 'batch-failure-' + (i + 30)));
+});
+
+test('空队列不是成功回传：返回 empty 状态供面板明确展示', async () => {
+  const dir = tmp();
+  const scheduler = createTelemetryScheduler({ getConfig: () => ({ telemetryEnabled: true }), stateDir: dir });
+  const out = await scheduler.uploadNow(true);
+  assert.equal(out.ok, false);
+  assert.equal(out.empty, true);
+  assert.equal(out.count, 0);
+  assert.match(out.message, /没有待回传的错误/);
 });
 
 test('buildReport 与 buildSupportBundle 不含凭据与敏感配置', () => {

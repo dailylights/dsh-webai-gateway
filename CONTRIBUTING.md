@@ -38,7 +38,7 @@ DSH_WEBAI_GATEWAY_STATE=/tmp/dsv4-dev DSH_WEBAI_GATEWAY_PORT=19181 node server/s
 | `server/account-router.mjs` | 账号选择纯函数（策略/预设/健康分） | 保持纯函数、可注入 `now`，不改全局状态 |
 | `server/metrics.mjs` / `overview.mjs` | 请求指标 / 总览聚合 | 新指标必须固定上限、无泄漏；总览字段兼容 gate 降级路径 |
 | `server/config.mjs` | 配置默认值与读写 | 新增配置必须同步 `test/verify.mjs` 的 config 键清单与 `docs/CONFIGURATION.md` |
-| `cordis.patch.yml` | DSH provider 与 35 个模型注册 | YAML 用**块序列**（不要 `input: [text]` 这类内联序列） |
+| `cordis.patch.yml` | DSH provider 与 29 个模型/别名注册 | YAML 用**块序列**（不要 `input: [text]` 这类内联序列） |
 | `test/verify.mjs` | 一键验证入口 | 新功能必须加静态/单测覆盖，不得绕过 |
 | `docs/*` | 文档 | 用户向（README/OVERVIEW/DEPLOYMENT/MOBILE/SIDEBAR）与开发向（ARCHITECTURE/DEVELOPMENT/ADDING-A-PROVIDER/API/CONFIGURATION）分开维护 |
 

@@ -114,7 +114,7 @@ test('apply() 在缺少 layout/sidebar 槽的旧宿主下不会抛错（降级�
 });
 
 test('package.json v4.2 发布字段完整（files 含 cordis.patch.yml / 客户端注入 / engines）', () => {
-  assert.equal(pkg.version, '4.6.2');
+  assert.equal(pkg.version, '4.7.0');
   assert.equal(pkg.main, 'index.js');
   assert.ok(pkg.files.includes('cordis.patch.yml'));
   assert.ok(pkg.files.includes('index.js'));
@@ -141,5 +141,14 @@ test('面板 CSS 含移动端响应式与 44px 触控目标', () => {
   assert.ok(src.includes('dswx-tabs'));
   assert.ok(src.includes('dswx-stats'));
   assert.ok(src.includes('dswx-card'));
+  assert.ok(src.includes('input[type="checkbox"]:checked::after'), '勾选框必须有明确的选中对勾');
+  assert.ok(src.includes('input[type="checkbox"]:focus-visible'), '勾选框必须有键盘焦点态');
+  assert.ok(src.includes('input[type="checkbox"]:disabled'), '勾选框必须有禁用态');
+  const modelRowStart = src.indexOf("className: 'dswx-model-row'");
+  const modelRow = src.slice(modelRowStart, src.indexOf('...tags.map', modelRowStart));
+  assert.ok(modelRow.includes("flexWrap: 'wrap'"), '模型矩阵窄屏必须允许换行');
+  assert.ok(!modelRow.includes('minWidth: 250'), '模型 id 不得用固定最小宽度裁切窄屏标签');
   assert.ok(!src.includes('crypto.randomUUID'), '面板不依赖 crypto.randomUUID');
+  assert.ok(!src.includes('六渠道'), '面板不得继续宣传 6 个当前可用渠道');
+  assert.ok(!src.includes('生图→豆包/元宝/千问/星火'), '路由帮助不得把封禁元宝列为可用生图渠道');
 });

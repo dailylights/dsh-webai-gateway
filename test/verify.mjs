@@ -255,36 +255,24 @@ for (const f of ['index.js', 'lib/index.js', 'lib/client.js', 'server/server.mjs
 }
 
 console.log('\n[L2+L3] 单元测试 + 协议/网关集成');
-const t = spawnSync(process.execPath, ['--test',
-  path.join(ROOT, 'test', 'auto-router.test.mjs'),
-  path.join(ROOT, 'test', 'protocol.test.mjs'),
-  path.join(ROOT, 'test', 'gateway.test.mjs'),
-  path.join(ROOT, 'test', 'account-router.test.mjs'),
-  path.join(ROOT, 'test', 'adaptive-budget.test.mjs'),
-  path.join(ROOT, 'test', 'multi-channel.test.mjs'),
-  path.join(ROOT, 'test', 'multi-gateway.test.mjs'),
-  path.join(ROOT, 'test', 'anti-ban-engine.test.mjs'),
-  path.join(ROOT, 'test', 'overview.test.mjs'),
-  path.join(ROOT, 'test', 'v4-upgrade.test.mjs'),
-  path.join(ROOT, 'test', 'sidebar-registration.test.mjs'),
-  path.join(ROOT, 'test', 'rename-migration.test.mjs'),
-  path.join(ROOT, 'test', 'community-standards.test.mjs'),
-  path.join(ROOT, 'test', 'telemetry.test.mjs'),
-  path.join(ROOT, 'test', 'insights.test.mjs'),
-  path.join(ROOT, 'test', 'capabilities.test.mjs'),
-  path.join(ROOT, 'test', 'v430.test.mjs'),
-  path.join(ROOT, 'test', 'checkin.test.mjs'),
-  path.join(ROOT, 'test', 'tool-parser.test.mjs'),
-  path.join(ROOT, 'test', 'anthropic-protocol.test.mjs'),
-  path.join(ROOT, 'test', 'channel-ban.test.mjs'),
-
-], { encoding: 'utf8', timeout: 120000 });
-const m = t.stdout.match(/# pass (\d+)/);
-const f2 = t.stdout.match(/# fail (\d+)/);
+const testFiles = fs.readdirSync(path.join(ROOT, 'test'))
+  .filter((name) => name.endsWith('.test.mjs'))
+  .sort()
+  .map((name) => path.join(ROOT, 'test', name));
+const t = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...testFiles], {
+  encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024,
+});
+const m = t.stdout.match(/^# pass (\d+)$/m);
+const f2 = t.stdout.match(/^# fail (\d+)$/m);
 const passes = m ? Number(m[1]) : 0;
 const fails = f2 ? Number(f2[1]) : 0;
 pass += passes; fail += fails;
-console.log(t.stdout.split('\n').filter((l) => l.startsWith('# tests') || l.startsWith('# pass') || l.startsWith('# fail')).map((l) => '  ' + l).join('\n'));
+console.log(t.stdout.split('\n').filter((l) => /^# (tests|pass|fail|cancelled|skipped|todo) /.test(l)).map((l) => '  ' + l).join('\n'));
+if (t.error || (t.status !== 0 && fails === 0)) {
+  no('测试进程异常退出：' + String(t.error?.message || t.stderr || ('exit=' + t.status)).slice(0, 240));
+} else if (!m || !f2) {
+  no('测试输出缺少 TAP 汇总，不能据此判定通过');
+}
 
 if (full) {
   console.log('\n[L4] DSH 加载检查');

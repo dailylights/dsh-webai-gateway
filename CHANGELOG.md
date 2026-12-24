@@ -4,6 +4,15 @@
 
 > 注：v4.2.0 起项目由 **dsh-deepseek-web-v4** 更名为 **dsh-webai-gateway**（显示名「网页版 AI 网关」），历史条目中的旧包名均指现项目。
 
+### v4.7.0 · 半自动登录 / Gemini 兼容 / 响应缓存 / 接入密钥
+
+- **半自动浏览器登录（豆包 / 千问 / Kimi / 星火）**：新增 `server/guided-login.mjs` 与面板接口 `POST /login/guided/start`、`GET /login/guided/status`、`POST /login/guided/cancel`、`GET /login/guided/list`、`GET /login/guided/supported`。点按钮打开**真实可见**的 Chrome（每渠道独立 profile），用户本人扫码/输验证码，插件通过 CDP 只读 cookie 并保存账号；不代填密码、不破解验证码、不做全自动 OAuth。无图形界面或找不到浏览器时明确报错并引导手动凭据导入。
+- **Gemini 兼容层**：新增 `server/gemini-bridge.mjs` 与 `POST /v1beta/models/{model}:generateContent`、`:streamGenerateContent`；翻译 systemInstruction/多轮/图片/`generationConfig`/`functionDeclarations`，复用现有渠道路由、账号池、防封、缓存与鉴权。`candidateCount>1`、safetySettings、grounding、Files API 明确返回 400 而不是假装成功。
+- **响应缓存**：新增 `server/response-cache.mjs` 与配置 `responseCache{enabled,ttlSec,maxEntries}`（默认关闭）。只缓存非流式、无 tools、无图片、temperature≤0 的对话结果；命中回 `X-DSW-Cache: HIT`；`GET/POST /admin/cache` 可观测与清空。
+- **OpenAI 兼容接入密钥**：新增 `server/api-keys.mjs` 与配置 `apiKeys[]`（为空 = 不鉴权，保持本机旧行为）。支持 `Authorization: Bearer` / `x-api-key`、按 key 每日额度与每分钟上限（429 + Retry-After），错误统一为 JSON 401（杜绝纯文本 `unauthorized` 导致的客户端 JSON 解析失败）；面板可生成/轮换/删除，完整 key 只显示一次。
+- **面板**：渠道卡片新增「浏览器扫码登录（半自动）」与「OpenAI 兼容接入密钥」区块（含响应缓存开关、TTL、条数）；密钥列表只显示掩码与今日用量。
+- **测试**：新增 `test/guided-login.test.mjs`、`test/gemini-bridge.test.mjs`、`test/response-cache.test.mjs`、`test/api-keys.test.mjs`、`test/gateway-v47.test.mjs`（真实引擎进程验证鉴权 JSON 错误体、Gemini 路由、管理端点）；`node test/verify.mjs` 为 **392 通过 / 0 失败**（235 项单测）。
+
 ### v4.6.2 · provider 改用独立行，修复用户 profile 的 providers 覆盖
 
 - **问题**：插件的 `cordis.patch.yml` 之前按 `- id: llm-pi-ai` 覆盖整个 `providers` 字典。DSH 的 patch 规则是「按 id 命中就整块替换 config，不做深合并」；只要用户 profile 的 `cordis.patch.yml` 里也有 `- id: llm-pi-ai`（例如自己配了 openai-codex / new-api），用户层就会后应用并整段替换，`webai-gateway` provider 随之消失（设置页有「网页版 AI 网关」，模型列表里却没有模型）。

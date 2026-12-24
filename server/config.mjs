@@ -25,6 +25,12 @@ export const CONFIG_VERSION = 2;
 export const DEFAULTS = {
   configVersion: CONFIG_VERSION,
   autoStart: true, // 首次调用时自动拉起引擎
+  // ===== 响应缓存（默认关闭）：只缓存非流式、无工具、无图片的对话结果 =====
+  // 命中时响应头 X-DSW-Cache: HIT；ttlSec 过期后重新请求上游。
+  responseCache: { enabled: false, ttlSec: 300, maxEntries: 200 },
+  // ===== OpenAI 兼容接入密钥（为空 = 不鉴权，保持本机旧行为）=====
+  // [{ id, key, label, dailyQuota, rpm }]，dailyQuota/rpm 为 0 表示不限。
+  apiKeys: [],
   // 智能自动路由：按请求内容自动选 flash / pro / 联网 / 视觉模型。
   // deepseek-auto 为自动路由入口；图片请求强制走视觉模型。
   autoRouter: true,
@@ -364,6 +370,24 @@ export function saveConfig(patch) {
   clean.imageChannelOrder = Array.isArray(clean.imageChannelOrder) && clean.imageChannelOrder.length
     ? clean.imageChannelOrder.filter((x) => typeof x === 'string').slice(0, 8)
     : ['doubao', 'yuanbao', 'qwen', 'spark'];
+  // v4.7：响应缓存与接入密钥规整（key 只存本地，长度与条数都设上限）
+  const rcRaw = clean.responseCache && typeof clean.responseCache === 'object' ? clean.responseCache : {};
+  clean.responseCache = {
+    enabled: rcRaw.enabled === true,
+    ttlSec: Math.max(1, Math.min(86400, Number(rcRaw.ttlSec) || 300)),
+    maxEntries: Math.max(1, Math.min(5000, Number(rcRaw.maxEntries) || 200)),
+  };
+  clean.apiKeys = (Array.isArray(clean.apiKeys) ? clean.apiKeys : [])
+    .filter((k) => k && typeof k.key === 'string' && k.key.trim().length >= 8)
+    .slice(0, 20)
+    .map((k, i) => ({
+      id: String(k.id || '').slice(0, 24) || 'key' + (i + 1),
+      key: String(k.key).trim().slice(0, 200),
+      label: String(k.label || '').slice(0, 40),
+      dailyQuota: Math.max(0, Math.min(1000000, Number(k.dailyQuota) || 0)),
+      rpm: Math.max(0, Math.min(100000, Number(k.rpm) || 0)),
+      createdAt: Number(k.createdAt) || 0,
+    }));
   clean.doubaoBridgeUrl = String(clean.doubaoBridgeUrl || '').trim().slice(0, 300);
   clean.yuanbaoBridgeUrl = String(clean.yuanbaoBridgeUrl || '').trim().slice(0, 300);
   clean.kimiBase = String(clean.kimiBase || '').trim().slice(0, 300);

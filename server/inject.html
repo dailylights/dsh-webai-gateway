@@ -94,14 +94,30 @@
     } catch (e) { return ''; }
   }
 
+  function parseReportResponse(r) {
+    return r.text().then(function (text) {
+      var d = null;
+      try { d = JSON.parse(text); } catch (e) {
+        var preview = String(text || '').trim().slice(0, 200) || '空响应';
+        throw new Error('回传接口返回非 JSON（HTTP ' + r.status + '）：' + preview);
+      }
+      if (!d || typeof d !== 'object') throw new Error('回传接口返回了无效 JSON（HTTP ' + r.status + '）');
+      d.__httpStatus = r.status;
+      return d;
+    });
+  }
+
   function report(token, source) {
     if (!looksToken(token) || sent[token]) return;
     if ((tries[token] || 0) >= 3) return;
     tries[token] = (tries[token] || 0) + 1;
     tip('捕获到 token（' + source + '），正在保存…');
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var reportTimer = setTimeout(function () { if (controller) controller.abort(); }, 20000);
     (window.__dswebRawFetch || fetch)(REPORT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
+      signal: controller ? controller.signal : undefined,
       body: JSON.stringify({
         token: token,
         label: '浏览器登录',
@@ -115,7 +131,8 @@
         cookieText: pageCookieText(),
         fingerprint: FINGERPRINT
       })
-    }).then(function (r) { return r.json(); }).then(function (d) {
+    }).then(parseReportResponse).then(function (d) {
+      clearTimeout(reportTimer);
       if (d && d.ok) {
         tip('已保存到 DSH 插件 ✓（来源 ' + source + '），可以关闭本页了' + (loginPassword ? '；账号密码也已加密保存在本机，下次自动填写' : ''));
         // 内嵌窗口里：告诉设置页「登录成功」，它会自动关闭 iframe 并刷新账号列表
@@ -129,12 +146,14 @@
         if (btn) { btn.textContent = '已保存 ✓'; btn.disabled = true; }
         setTimeout(function () { if (location.pathname !== '/') location.href = '/'; }, 1200);
       } else {
-        // 服务端明确拒绝（token 失效/格式不对）：这个 token 不再重试，换个来源继续找
-        sent[token] = true;
-        tip('这个 token 已被服务端拒绝：' + ((d && d.message) || JSON.stringify(d)));
+        // 只有 token 校验失败（400）才停止重试；401/502/504 是回传链路故障，恢复后仍应允许保存。
+        if (d.__httpStatus === 400) sent[token] = true;
+        tip('保存失败（HTTP ' + d.__httpStatus + '）：' + (d.message || '插件拒绝了这次回传'));
       }
     }).catch(function (e) {
-      tip('回传失败：' + (e && e.message ? e.message : e));
+      clearTimeout(reportTimer);
+      if (e && e.name === 'AbortError') tip('回传失败：等待插件超过 20 秒，请检查 DSH 是否仍在运行后重试');
+      else tip('回传失败：' + (e && e.message ? e.message : e));
     });
   }
 

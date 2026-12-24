@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.6.2-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.7.0-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-347%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-392%20passed-brightgreen.svg)](test/verify.mjs)
 
 > A **DeepSeek Harness (DSH)** plugin that turns the web versions of **DeepSeek / Doubao / Qwen / Kimi / Tencent Yuanbao / iFlytek Spark** into unified **OpenAI / Anthropic / Responses** compatible APIs. Starts on demand with the DSH engine, ships with a settings section and a **persistent full-page sidebar panel**.
 >
@@ -26,8 +26,8 @@
 - **Smart routing**: content-based channel/model selection (zero-cost rules or configurable LLM judge); account selection by health / RPM headroom / idle time (4 strategies + 3 scheduling presets), each independently switchable.
 - **Anti-ban engine v4**: six risk signals (technical / soft rate / hard rate / suspected ban / confirmed ban / auth expired) + three-state circuit breaker (CLOSED / OPEN / HALF_OPEN) + three-tier quotas + per-account RPM + AIMD daily budget + fingerprint & device identity audit + night rhythm + token refresh scheduling.
 - **Observability**: live overview of requests, success rate, latency percentiles, tokens, channel traffic, capability matrix, recent traces, risk signal counters, circuit states, device independence coverage, and strict-model rejections.
-- **v4.4 optional daily check-in (off by default)**: toggleable check-in / reward claim scheduler — Spark (iFlytek AStudio daily login reward via cookie, read balance → init-app → claim pending reward popup → verify balance), Doubao (read-only probe + manual guidance because the claim endpoint requires official page signatures); Qwen/Kimi/DeepSeek have no check-in, Yuanbao is App-only. Once per account per day, serial, quiet hours. See [docs/CHECKIN.md](docs/CHECKIN.md).
-- **v4.3 auth auto-renewal**: Qwen and Kimi support silent token refresh (Kimi exchanges `refresh_token` for a fresh access/refresh pair; periodic keepalive every 8 min), DeepSeek can auto re-login with saved email + password + device id; Doubao / Yuanbao / Spark only get expiry warnings. See [docs/AUTH-LIFECYCLE.md](docs/AUTH-LIFECYCLE.md).
+- **v4.4 optional daily check-in (off by default)**: toggleable check-in / reward claim scheduler — Spark (iFlytek AStudio daily login reward via cookie, read balance → init-app → claim pending reward popup → verify balance), Doubao (read-only probe + manual guidance because the claim endpoint requires official page signatures); Qwen/Kimi/DeepSeek have no check-in; Yuanbao is App-only and its channel is disabled from v4.6.0. Once per account per day, serial, quiet hours. See [docs/CHECKIN.md](docs/CHECKIN.md).
+- **v4.3 auth auto-renewal**: Qwen and Kimi support silent token refresh (Kimi exchanges `refresh_token` for a fresh access/refresh pair; periodic keepalive every 8 min), DeepSeek can auto re-login with saved email + password + device id; Doubao / Spark only get expiry warnings; Yuanbao is disabled from v4.6.0. See [docs/AUTH-LIFECYCLE.md](docs/AUTH-LIFECYCLE.md).
 - **v4.3 resilience & observability**: layered errors with human-readable causes + machine-readable `error.type` / `retry_after` / `request_id`, `X-DSW-Request-Id` request tracing (last 200 traces searchable in the panel), bounded concurrency with FIFO queue and backpressure (`503 + Retry-After`), transport health & per-channel fallback order, pluggable strategies (`SignalDetector` / `CircuitBreakerPolicy` / `RouteStrategy`), routing TTL cache, ToS guardrails with usage-strength confirmation, credential permission audit (`700/600` + keychain probe), 7 one-click client snippets, `npm run preflight`, and systemd / launchd templates.
 - **Two entry points**: Settings → "WebAI Gateway"; and the persistent **AI Gateway** icon in the left sidebar "Plugins" group (full-page panel).
 
@@ -128,9 +128,9 @@ curl http://127.0.0.1:18081/v1/images/generations -H 'Content-Type: application/
 ## 6. Development & release
 
 ```bash
-node test/verify.mjs          # static + 193 unit/protocol/gateway tests (347 assertions, no deps)
+node test/verify.mjs          # static + 235 unit/protocol/gateway tests (392 checks, no deps)
 node test/verify.mjs --full   # + real dsh --dump-config load check (requires a prepared profile)
-npm pack                      # produces dsh-webai-gateway-4.2.0.tgz
+npm pack                      # produces dsh-webai-gateway-4.7.0.tgz
 ```
 
 Start with [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md), [docs/API.md](docs/API.md) and [docs/CONFIGURATION.md](docs/CONFIGURATION.md). Full doc index: [docs/README.md](docs/README.md).
@@ -140,7 +140,8 @@ Releases go through CI only: `.github/workflows/release.yml` (tag `v*` → verif
 ## 7. What it intentionally does not do
 
 - Never binds `0.0.0.0`; LAN exposure belongs to dsh-go and other independent plugins.
-- No proxy pool / IP rotation, no cross-layer fingerprint spoofing or randomization, no auto check-in / free quota claiming, no silent downgrade to hide unavailable models.
+- No proxy pool / IP rotation, no cross-layer fingerprint spoofing or randomization, and no silent downgrade to hide unavailable models. Optional daily check-in / balance claiming exists only for supported public-entry channels and is disabled by default.
+- No fully automated OAuth or captcha bypass: the v4.7 guided login opens a real visible browser and only reads cookies after **you** complete the QR-code / SMS step. Gemini `generateContent`, optional response caching and optional API keys (`apiKeys`, empty = no auth) are implemented; video/music generation and account-level proxies are not.
 - No guarantee against bans: anti-ban only lowers probability and speeds up recovery.
 
 ## 8. License

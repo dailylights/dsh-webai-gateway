@@ -1,6 +1,6 @@
 # dsh-webai-gateway 功能与机制总览
 
-> 版本：v4.6.2　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Images 兼容网关
+> 版本：v4.7.0　|　形态：DeepSeek Harness（DSH）设置页插件 + 侧边栏整页面板 + 本地 OpenAI/Anthropic/Responses/Gemini/Images 兼容网关
 > 一句话：把 **DeepSeek / 豆包 / 千问 / Kimi / 讯飞星火** 五家网页版统一反代成 API（腾讯元宝自 v4.6.0 起临时封禁），带跨渠道智能路由、双账号路由、v4 防封引擎（六类信号 + 熔断三态 + 账号 RPM）和实时总览面板。
 
 ## v4.2 项目更名与兼容迁移
@@ -131,7 +131,7 @@ DSH 宿主
 
 ### 2.3 图片生成（`/v1/images/generations`）
 
-- 显式渠道生图模型或 `auto`：按 `imageChannelOrder`（默认 豆包 → 元宝 → 千问 → 星火）挑选可用渠道；
+- 显式渠道生图模型或 `auto`：按 `imageChannelOrder`（配置默认值保留 豆包 → 元宝 → 千问 → 星火，运行时跳过已封禁元宝，因此实际顺序为豆包 → 千问 → 星火）挑选可用渠道；
 - 走 provider `imageGen`，返回 OpenAI `data[].url` 结构；失败返回明确错误。
 
 ---
@@ -171,7 +171,7 @@ DSH 宿主
 
 | 层 | 入口 | 开关（默认） | 作用 |
 |---|---|---|---|
-| 跨渠道内容路由 | `auto` | `crossRouter`（开） | 按问题内容选渠道+模型，6 家统一调度 |
+| 跨渠道内容路由 | `auto` | `crossRouter`（开） | 按问题内容选渠道+模型，5 家可用渠道统一调度（元宝封禁） |
 | DeepSeek 内容路由 | `deepseek-auto` / 通用 `deepseek-v4-*` | `autoRouter`（开） | 在 Flash / Pro / 联网 / 视觉之间选 |
 | 账号级路由 | 每次请求 | `accountRouter`（开） | 在账号池中选健康、空闲、未冷却的账号 |
 
@@ -287,7 +287,7 @@ DSH 宿主
 | 扫码/浏览器登录会话 | 管理登录会话（cookie 罐）、恢复/忘记/清理 |
 
 - 凭证保护：保存的邮箱密码本地加密（`credentials.mjs`）；状态文件仅本机可读（目录 0700）。
-- 第三方渠道账号：面板「模型·路由 → 渠道与额度」直接粘贴各渠道 token 添加（Kimi `kimi-auth`、千问 `access_token`、星火 `ssoSessionId`、豆包 `sessionid`）；元宝已封禁，不再开放添加。
+- 第三方渠道账号：面板「模型·路由 → 渠道与额度」直接粘贴各渠道 token 与可选 Cookie 添加（Kimi `kimi-auth`、千问 `access_token`、星火 `ssoSessionId`、豆包 `sessionid`）。这是手动凭据导入，不是浏览器 OAuth 自动登录；添加时仅做字段校验，首次真实调用才验证上游登录态。元宝已封禁，不再开放添加。
 
 ---
 
@@ -308,10 +308,10 @@ DSH 宿主
 | 能力 | 实现 |
 |---|---|
 | 工具调用 | 完整 function calling；DSML 标记解析 + 6 种自然格式兜底；参数修补（类型纠正、description 推导）；重复调用去重；无效调用透传给工具层自行报错 |
-| 思维链 | `reasoning_content` 增量输出（Kimi/千问/星火/元宝等按 provider 映射；DeepSeek 深度思考） |
+| 思维链 | `reasoning_content` 增量输出（Kimi/千问/星火等按 provider 映射；DeepSeek 深度思考；元宝代码保留但封禁不可调用） |
 | 联网搜索 | 模型名带 `-search` / `search_enabled` / 路由自动选中支持联网的模型 |
 | 视觉识别 | DeepSeek 走图片上传换 `file_id`；其他渠道走 provider 多模态消息 |
-| 文生图 / 图生图 | `/v1/images/generations`（含联网生图）与 `/v1/images/edits`；豆包/千问/元宝支持图生图，失败回退 bridge |
+| 文生图 / 图生图 | `/v1/images/generations`（含联网生图）与 `/v1/images/edits`；当前可用图生图渠道为豆包/千问，失败可按渠道配置回退 bridge；元宝实现保留但封禁不可调用 |
 | Usage 口径 | prompt_tokens 用「本次实际发送内容」估算并做窗口上限保护；**不使用**上游会话累计 token（避免误判上下文溢出） |
 | 流式解包 | `json-stream` 边收边吐顶层 content；`stream-parser` 兼容两种 SSE 增量格式 |
 | 路由响应头 | `X-DSV4-Routed-Channel`、`X-DSV4-Routed-Model`、`X-DSV4-Route-Engine`、`X-DSV4-Route-Rule`、`X-DSV4-Account`、`X-DSW-Account` |
@@ -458,12 +458,15 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/health`（`?deep=1` 深度） | 健康检查、引擎/渠道/账号摘要 |
-| GET | `/v1/models` | 模型目录（35 条，含能力/上下文） |
+| GET | `/v1/models` | 模型目录（29 条，含能力/上下文） |
 | POST | `/v1/chat/completions`、`/chat/completions` | OpenAI 对话（流式/非流式） |
 | POST | `/v1/images/generations`、`/images/generations` | 文生图 / 带参考图生图 |
 | POST | `/v1/images/edits`、`/images/edits` | 图生图 / 图片编辑（JSON 或 multipart） |
 | POST | `/v1/messages`、`/messages` | Anthropic Messages |
 | POST | `/v1/responses`、`/responses` | OpenAI Responses API（非流式/流式，支持 `previous_response_id`） |
+| POST | `/v1beta/models/{model}:generateContent`、`:streamGenerateContent` | Gemini 兼容（翻译到同一条对话路由；支持 systemInstruction/多轮/图片/tools/用量） |
+| GET | `/admin/cache`、`POST /admin/cache/reset` | 响应缓存状态 / 清空 |
+| GET | `/admin/apikeys` | 接入密钥掩码与今日用量 |
 | GET | `/admin/overview`、`/admin/metrics` | 总览 / 原始指标（含六类信号、熔断三态、设备审计） |
 | POST | `/admin/metrics/reset` | 重置指标 |
 | POST | `/admin/refresh-tokens` | 手动触发一次 token 续期检查 |
@@ -477,10 +480,11 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 | 状态与总览 | `/state`、`/overview`、`/metrics/reset`、`/runtime`、`/ledger`、`/diagnostics` |
 | 路由与渠道 | `/routing`、`/channels`、`/channels/account/add`、`/channels/account/update`、`/antiban`、`/antiban/reset` |
 | 账号管理 | `/groups`、`/groups/create`、`/groups/rename`、`/groups/delete`、`/accounts/export`、`/accounts/import`、`/accounts/purge`、`/accounts/check-all`、`/accounts/duplicates`、`/accounts/duplicates/merge`、`/accounts/bulk`、`/accounts/reorder` |
-| 登录 | `/login/embed`、`/login/browser`、`/login/password`、`/login/password/batch`、`/login/email`、`/login/verify`、`/login/token`、`/login/token/batch`、`/login/mfa/send`、`/login/mfa/verify`、`/login/apple`、`/login/sessions`、`/login/restore`、`/login/sessions/forget`、`/apple` |
+| 登录 | `/login/embed`、`/login/browser`、`/login/guided/start`（半自动：打开可见浏览器，用户自己扫码/验证码，插件只读 cookie）、`/login/guided/status`、`/login/guided/cancel`、`/login/guided/list`、`/login/guided/supported`、`/login/password`、`/login/password/batch`、`/login/email`、`/login/verify`、`/login/token`、`/login/token/batch`、`/login/mfa/send`、`/login/mfa/verify`、`/login/apple`、`/login/sessions`、`/login/restore`、`/login/sessions/forget`、`/apple` |
+| 接入密钥 | `/apikeys`（GET 掩码 / POST create·rotate·delete·update）；完整 key 只在生成时返回一次 |
 | 引擎与运行 | `/engine/start`、`/engine/stop`、`/browser/engine`、`/browser/engine/install`、`/browser/engine/remove`、`/transport/probe`、`/transport/probe-native` |
 | 配置与维护 | `/config`、`/config/reset`、`/usage/reset`、`/reset-trace`、`/factory-reset`、`/update/check`、`/update/install` |
-| 诊断回传与检查更新 | `/telemetry/status`、`/telemetry/preview`、`POST /telemetry/upload`、`POST /telemetry/clear`、`/support/bundle`、`/update/status` |
+| 诊断回传与检查更新 | `/telemetry/status`、`/telemetry/preview`、`POST /telemetry/upload`、`POST /telemetry/clear`、`POST /telemetry/client-error`、`/support/bundle`、`/update/status` |
 | 体验洞察与反馈 | `/insights?window=day\|week\|all`、`/insights/report`、`POST /insights/reset`、`POST /feedback`、`POST /feedback/clear` |
 
 ---
@@ -501,10 +505,19 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 |---|---|
 | 代理池换 IP | 机房 IP 权重更差，同 token 短时跨 IP 是强异常信号 |
 | 随机化 UA/头、伪造设备指纹 | 跨层不一致比一致更可疑；只做自洽审计 |
-| 响应缓存 | 网页会话自带上下文，缓存收益低且占内存 |
-| 计费 / 多租户 / 支付 / 兑换码 | 个人本地插件无运营场景 |
-| Gemini 协议、视频/音乐生成、refresh token 自动刷新、账号级代理 | 收益低或复杂度高，列为后续可选 |
+| 多租户 / 计费 / 支付 / 兑换码 | 个人本地插件无运营场景；只提供单机 `apiKeys` 访问控制 |
+| 视频/音乐生成、账号级代理 | 上游网页版无稳定公开入口或复杂度高，列为后续可选 |
+| 全自动 OAuth / 自动签到 / 精确额度 | 登录需要真人扫码/验证码，自动化解属于绕过风控；额度上游不提供精确余量 |
 | 单账号并发调大 | 实测并发是封号最硬诱因，固定为 1 |
+
+**v4.7 已补齐（此前列为「部分/未实现」）**
+
+| 能力 | 实现方式 | 验证边界 |
+|---|---|---|
+| 另外四家渠道登录 | 半自动：打开真实可见浏览器 → 用户自己扫码/验证码 → 插件通过 CDP 只读 cookie 保存账号（`server/guided-login.mjs`） | 本地流程与凭据提取有单测；真实扫码登录需用户在自己机器上完成 |
+| Gemini GenerateContent | `server/gemini-bridge.mjs` 双向翻译，复用现有对话路由 | 翻译/流式/错误映射有单测，引擎路由有集成测试 |
+| 响应缓存 | `server/response-cache.mjs`，默认关闭，只缓存确定性非流式请求 | 命中/TTL/LRU/跳过条件有单测 |
+| 访问控制 | `server/api-keys.mjs`：Bearer / x-api-key、按 key 每日额度与 RPM | 鉴权/限额/掩码有单测 + 真实引擎集成测试 |
 
 ---
 
@@ -521,9 +534,9 @@ DSH → 设置 →「网页版 AI 网关」，共 **7 个页签**（卡片可拖
 ## 14. 测试与验证
 
 - 命令：`cd dsh-webai-gateway && node test/verify.mjs`（无需安装 DSH CLI）；安装 DSH CLI 并准备 profile 后可运行 `node test/verify.mjs --full`
-- 当前结果：**347 通过 / 0 失败**（不含 L4）；CI 安装 DSH 后 `--full` 为 **350 通过 / 0 失败**
+- 本次工作树结果（不含 L4）：**392 通过 / 0 失败**；`--full` 另增 3 项真实 DSH 加载检查，结果以命令实时输出为准
   - L1 静态：manifest、许可证、dsh.bundle、cordis 29 模型唯一性、配置声明、面板功能检查、社区规范文件（AGENTS/locale/icon/screenshots/行为准则）、全模块语法
-  - L2+L3 单测与集成：**142 项**（含体验洞察/默认开启/满意度反馈 6 项、匿名回传/更新检查/双渠道同步 7 项、v4-upgrade 13 项：六类信号、熔断三态、账号 RPM、调度预设、设备审计、续期、每日探活、Responses 非流式/流式、心跳、metrics 新计数；v4.2 更名迁移 4 项：旧状态目录自动迁移/新目录不覆盖/旧环境变量回退/新品牌标识；社区标准与同源门禁测试）
+  - L2+L3 单测与集成：**235 项**，由 `verify.mjs` 自动发现全部 `test/*.test.mjs`，强制 TAP 汇总并检查子进程退出码；覆盖体验洞察、匿名回传、登录回传鉴权/非 JSON/超时、路由、防封、协议与网关、Gemini 翻译、响应缓存、接入密钥、半自动登录凭据提取、真实引擎进程鉴权等
   - L4 DSH 加载：真实安装下 `dsh --dump-config` 确认插件与模型进入 provider
   - 引擎 e2e：`/health`、`/admin/overview` 结构、失败请求指标记账
 - 待用户完成：各渠道真实 token 的 L5 端到端实测（用小号）。

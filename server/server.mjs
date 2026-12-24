@@ -27,7 +27,7 @@ import { handleMultiChat, handleImageGeneration, handleImageEdit } from './multi
 import { allSnapshots as abAllSnapshots, auditFingerprint as abAuditFingerprint, auditBuiltin as abAuditBuiltin, resetAntiban as abReset, AB_DEFAULTS as AB_DEF } from './anti-ban-engine.mjs';
 // 实时请求指标 + 总览聚合（管理面板「总览」页）
 import * as metrics from './metrics.mjs';
-import { recordEvent } from './telemetry.mjs';
+import { recordEvent, isErrorLog } from './telemetry.mjs';
 import { recordRequest, recordStart, registerExitFlush } from './insights.mjs';
 import { buildOverview } from './overview.mjs';
 // v4.0：Responses API 桥 / 流式心跳 / 续期调度 / 设备身份审计
@@ -46,6 +46,10 @@ import { assessUsage, complianceMatrix, officialOnlySuggestion } from './complia
 import { authOverview } from './auth-lifecycle.mjs';
 import { securitySnapshot, ensurePrivatePermissions } from './security-audit.mjs';
 import { listStrategies } from './strategies.mjs';
+// v4.7：Gemini 兼容层 / 响应缓存 / OpenAI 兼容接入密钥（按 key 限额）
+import { handleGemini, parseGeminiPath, geminiError } from './gemini-bridge.mjs';
+import { isCacheable, lookup as cacheLookup, storeResponse as cacheStore, cacheStats, resetCache } from './response-cache.mjs';
+import { authorize as authV1, keySnapshot as apiKeySnapshot } from './api-keys.mjs';
 const PKG_VERSION = (() => {
   try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; }
 })();
@@ -87,7 +91,7 @@ const log = (...a) => {
   console.log(line);
   // 匿名错误回传采集：只记录脱敏后的错误摘要（不上报时仅落本地队列，不联网）
   const text = a.join(' ');
-  if (/\b(error|failed|失败|异常|超时|限流|401|403|429|500|502|503|ECONN|ETIMEDOUT|upstream)\b/i.test(text)) {
+  if (isErrorLog(text)) {
     recordEvent({ source: 'engine', message: text }, STATE_DIR);
   }
 };
@@ -689,6 +693,123 @@ function conversationKey(messages) {
   return crypto.createHash('sha1').update(seed).digest('hex');
 }
 
+/**
+ * /v1/chat/completions 的路由分发（DeepSeek 原路径 + 多渠道 + 跨渠道自动路由）。
+ * 抽成独立函数：Gemini 兼容层直接复用它，保证「渠道选择 / 账号池 / 防封 / 缓存 /
+ * API Key」只有一条实现，不会出现 Gemini 走另一套逻辑的分叉。
+ */
+async function routeChatRequest(req, res, bodyForRoute) {
+  const cfgR = loadConfig();
+  let rawModel = String(bodyForRoute.model || '');
+  const clientModel = rawModel;
+  try {
+    res.setHeader('X-DSW-Strict-Model', cfgR.strictModel ? 'true' : 'false');
+    res.setHeader('X-DSW-Original-Model', clientModel || 'auto');
+  } catch {}
+  // 模型别名/重定向（中转站核心）：把客户端模型名映射到本插件模型，保留 @账号标签后缀
+  const aliases = cfgR.modelAliases || {};
+  if (aliases[rawModel]) {
+    const at = rawModel.indexOf('@');
+    const suffix = at >= 0 ? rawModel.slice(at) : '';
+    log('[alias] ' + rawModel + ' → ' + aliases[rawModel] + suffix);
+    rawModel = aliases[rawModel] + suffix;
+    bodyForRoute.model = rawModel;
+  }
+  const explicitChannel = channelOf(rawModel);
+  // v4.6.0：显式请求被封禁渠道的模型 → 403 CHANNEL_BANNED（不静默降级）
+  if (explicitChannel && isChannelBanned(explicitChannel)) {
+    log('[ban] 拒绝被封禁渠道模型 ' + rawModel);
+    try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'channel-banned', ok: false, error: 'CHANNEL_BANNED' }); } catch {}
+    return apiError(req, res, 403, {
+      type: 'channel_banned', code: 'CHANNEL_BANNED', channel: explicitChannel,
+      friendly: bannedChannelMessage(explicitChannel),
+      hint: '请改用其他渠道模型，或使用 auto 自动路由（会自动跳过已封禁渠道）',
+    });
+  }
+  // v4.0 严格模型模式：显式请求的模型不可用时返回 503，而不是静默降级到别的模型/渠道
+  if (cfgR.strictModel && rawModel && rawModel !== 'auto' && rawModel !== 'deepseek-auto' &&
+      explicitChannel && explicitChannel !== 'deepseek' && explicitChannel !== 'auto') {
+    const chEnabled = cfgR.channelsEnabled?.[explicitChannel] !== false;
+    if (!chEnabled || !usableChannel(explicitChannel)) {
+      metrics.noteStrictRejection();
+      log('[strict] 拒绝模型 ' + rawModel + '：渠道 ' + explicitChannel + ' 不可用（strictModel）');
+      try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'strict-reject', ok: false, error: 'STRICT_MODEL' }); } catch {}
+      return apiError(req, res, 503, {
+        type: 'model_unavailable', code: 'STRICT_MODEL', channel: explicitChannel,
+        friendly: `严格模型模式：模型 ${rawModel} 所在渠道 ${explicitChannel} 当前不可用（无可用账号或已停用），未做静默降级`,
+        hint: '到面板「账号」检查该渠道登录态，或关闭 strictModel 允许自动回退',
+      });
+    }
+  }
+
+  // ---- 响应缓存（默认关闭；只对非流式、无工具、无图片的请求生效）----
+  const cacheOn = isCacheable(cfgR, bodyForRoute);
+  let cacheBody = '';
+  if (cacheOn) {
+    const hit = cacheLookup(cfgR, bodyForRoute);
+    if (hit) {
+      try { res.setHeader('X-DSW-Cache', 'HIT'); } catch {}
+      try { res._metric = Object.assign(res._metric || {}, { cache: 'hit' }); } catch {}
+      return json(res, 200, hit);
+    }
+    try { res.setHeader('X-DSW-Cache', 'MISS'); } catch {}
+    const origEnd = res.end.bind(res);
+    res.end = function (chunk, encoding, cb) {
+      try {
+        if (chunk !== undefined && chunk !== null) {
+          const text = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
+          if (text.trim().startsWith('{') && text.includes('"choices"')) cacheBody = text;
+        }
+      } catch {}
+      return origEnd(chunk, encoding, cb);
+    };
+  }
+
+  const dispatch = async () => {
+    // 全渠道自动路由：默认模型 auto / deepseek-auto 且开启了 crossRouter
+    const isJudge = req.headers['x-dsw-judge'] === '1';
+    const wantsAuto = !isJudge && (rawModel === AUTO_MODEL_ID || rawModel === 'deepseek-auto' || !rawModel) && cfgR.crossRouter !== false;
+    if (wantsAuto) {
+      const decision = await crossRoute({
+        messages: bodyForRoute.messages || [],
+        tools: bodyForRoute.tools || [],
+        config: cfgR,
+        unusableChannels: unusableChannelsNow(cfgR),
+        judgeFn: cfgR.routeJudge === 'llm' ? makeJudgeFn(PORT) : null,
+      });
+      const targetModel = decision.model && decision.model !== 'auto' ? decision.model
+        : (decision.channel === 'deepseek' ? 'deepseek-v4-flash' : decision.channel + '/chat');
+      log('[cross-router] rule=' + decision.rule + ' engine=' + decision.engine + ' → ' + targetModel);
+      try {
+        res._traceStages.push({
+          name: 'route',
+          detail: `cross-router(${decision.engine}/${decision.rule}) → ${decision.channel}/${targetModel}` + (decision.candidates?.[0]?.score != null ? ` score=${decision.candidates[0].score}` : ''),
+          channel: decision.channel, model: targetModel, rule: decision.rule, decision: decision.rule,
+        });
+      } catch {}
+      if (decision.channel === 'deepseek') {
+        // 路由回 DeepSeek：复用原 handleChat（把决策出的模型塞回 body）
+        bodyForRoute.model = targetModel;
+        return await handleChatWithBody(req, res, bodyForRoute);
+      }
+      return await handleMultiChat(req, res, { body: bodyForRoute, channel: decision.channel, model: targetModel, decision, log });
+    }
+    if (explicitChannel && explicitChannel !== 'deepseek') {
+      return await handleMultiChat(req, res, { body: bodyForRoute, channel: explicitChannel, model: rawModel.split('@')[0], decision: { engine: 'explicit', rule: 'explicit' }, log });
+    }
+    return await handleChatWithBody(req, res, bodyForRoute);
+  };
+
+  const out = await dispatch();
+  if (cacheOn && cacheBody) {
+    try {
+      const obj = JSON.parse(cacheBody);
+      if (obj && Array.isArray(obj.choices)) cacheStore(cfgR, bodyForRoute, obj);
+    } catch {}
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------- server
 
 const server = http.createServer(async (req, res) => {
@@ -708,6 +829,32 @@ const server = http.createServer(async (req, res) => {
         try { res.setHeader('X-DSW-Usage-Notice', 'warn'); } catch {}
       }
     } catch {}
+    // ===== 访问控制：配置了 apiKeys 时，/v1 与 /v1beta 必须带有效 key =====
+    // 默认为空 ⇒ 不鉴权（保持旧行为，本机使用零打扰）。管理端点不走这里：
+    // 它们只监听回环地址，且面板已有同源 Origin 守卫。
+    if (url.pathname.startsWith('/v1') && req.method !== 'OPTIONS') {
+      const gate = authV1(req, loadConfig());
+      if (gate.required) {
+        try { res.setHeader('X-DSW-Auth', gate.ok ? 'key' : 'required'); } catch {}
+        if (gate.ok && gate.key) {
+          try { res.setHeader('X-DSW-Key-Id', gate.key.id); } catch {}
+        }
+      }
+      if (!gate.ok) {
+        if (gate.retryAfterSec) { try { res.setHeader('Retry-After', String(gate.retryAfterSec)); } catch {} }
+        // Gemini 客户端只认 Gemini 错误结构，不要回 OpenAI 的 error 体
+        if (url.pathname.startsWith('/v1beta')) {
+          return json(res, gate.status || 401, geminiError(gate.status || 401, gate.message, gate.code));
+        }
+        return apiError(req, res, gate.status || 401, {
+          type: 'authentication_error',
+          code: gate.code || 'API_KEY_REQUIRED',
+          friendly: gate.message,
+          hint: gate.code === 'API_KEY_RPM' ? '降低调用频率，或到面板「接入密钥」调大该 key 的 rpm' : '到面板「接入密钥」查看/重建 key',
+          retryAfterSec: gate.retryAfterSec || 0,
+        });
+      }
+    }
     if (req.method === 'GET' && url.pathname === '/health') {
       if (url.searchParams.get('deep') !== '1') {
         return json(res, 200, {
@@ -790,6 +937,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/admin/metrics/reset') {
       metrics.reset();
       return json(res, 200, { ok: true });
+    }
+    // 响应缓存：状态 / 清空（缓存本身由 config.responseCache 控制）
+    if (req.method === 'GET' && url.pathname === '/admin/cache') {
+      const cfgC = loadConfig();
+      return json(res, 200, { ok: true, config: cfgC.responseCache || {}, ...cacheStats() });
+    }
+    if (req.method === 'POST' && url.pathname === '/admin/cache/reset') {
+      resetCache();
+      return json(res, 200, { ok: true, ...cacheStats() });
+    }
+    // 接入密钥（只回掩码 + 今日用量，绝不回完整 key）
+    if (req.method === 'GET' && url.pathname === '/admin/apikeys') {
+      return json(res, 200, { ok: true, ...apiKeySnapshot(loadConfig()) });
     }
     // 账号级智能路由状态：策略、每个账号的健康分 / 可用状态 / 自适应预算水位。
     // 只回摘要，不回 token / cookie / 密码。面板「模型与路由」卡片用它展示号池健康。
@@ -1000,83 +1160,27 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && (url.pathname === '/v1/chat/completions' || url.pathname === '/chat/completions')) {
       metrics.trace(req, res, 'chat');
-      // ---- 多渠道分流：显式新渠道模型 / 全渠道 auto 走 multi-gateway；DeepSeek 走原路径 ----
       let bodyForRoute;
       try { bodyForRoute = await parseBodyOnce(req); } catch { bodyForRoute = {}; }
-      const cfgR = loadConfig();
-      let rawModel = String(bodyForRoute.model || '');
-      const clientModel = rawModel;
-      try {
-        res.setHeader('X-DSW-Strict-Model', cfgR.strictModel ? 'true' : 'false');
-        res.setHeader('X-DSW-Original-Model', clientModel || 'auto');
-      } catch {}
-      // 模型别名/重定向（中转站核心）：把客户端模型名映射到本插件模型，保留 @账号标签后缀
-      const aliases = cfgR.modelAliases || {};
-      if (aliases[rawModel]) {
-        const at = rawModel.indexOf('@');
-        const suffix = at >= 0 ? rawModel.slice(at) : '';
-        log('[alias] ' + rawModel + ' → ' + aliases[rawModel] + suffix);
-        rawModel = aliases[rawModel] + suffix;
-        bodyForRoute.model = rawModel;
-      }
-      const explicitChannel = channelOf(rawModel);
-      // v4.6.0：显式请求被封禁渠道的模型 → 403 CHANNEL_BANNED（不静默降级）
-      if (explicitChannel && isChannelBanned(explicitChannel)) {
-        log('[ban] 拒绝被封禁渠道模型 ' + rawModel);
-        try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'channel-banned', ok: false, error: 'CHANNEL_BANNED' }); } catch {}
-        return apiError(req, res, 403, {
-          type: 'channel_banned', code: 'CHANNEL_BANNED', channel: explicitChannel,
-          friendly: bannedChannelMessage(explicitChannel),
-          hint: '请改用其他渠道模型，或使用 auto 自动路由（会自动跳过已封禁渠道）',
+      return await routeChatRequest(req, res, bodyForRoute);
+    }
+    // Gemini 兼容层：POST /v1beta/models/{model}:generateContent | :streamGenerateContent
+    // 翻译成 OpenAI 对话请求后复用同一条路由管线（渠道/账号/防封/缓存/鉴权都一致）。
+    {
+      const gm = req.method === 'POST' ? parseGeminiPath(url.pathname) : null;
+      if (gm) {
+        metrics.trace(req, res, 'gemini');
+        let bodyG = {};
+        try { bodyG = await readJson(req); } catch { bodyG = {}; }
+        // 只接受本网关认识的模型名；gemini-* 等外部名字统一交给 auto 路由
+        const target = findChannelModel(gm.model) ? gm.model : 'auto';
+        try { res.setHeader('X-DSW-Gemini-Model', target); } catch {}
+        return await handleGemini(req, res, {
+          model: target, action: gm.action, body: bodyG,
+          dispatch: (rq, rs, openaiBody) => routeChatRequest(rq, rs, openaiBody),
+          log,
         });
       }
-      // v4.0 严格模型模式：显式请求的模型不可用时返回 503，而不是静默降级到别的模型/渠道
-      if (cfgR.strictModel && rawModel && rawModel !== 'auto' && rawModel !== 'deepseek-auto' &&
-          explicitChannel && explicitChannel !== 'deepseek' && explicitChannel !== 'auto') {
-        const chEnabled = cfgR.channelsEnabled?.[explicitChannel] !== false;
-        if (!chEnabled || !usableChannel(explicitChannel)) {
-          metrics.noteStrictRejection();
-          log('[strict] 拒绝模型 ' + rawModel + '：渠道 ' + explicitChannel + ' 不可用（strictModel）');
-          try { res._metric = Object.assign(res._metric || {}, { channel: explicitChannel, model: rawModel, rule: 'strict-reject', ok: false, error: 'STRICT_MODEL' }); } catch {}
-          return apiError(req, res, 503, {
-            type: 'model_unavailable', code: 'STRICT_MODEL', channel: explicitChannel,
-            friendly: `严格模型模式：模型 ${rawModel} 所在渠道 ${explicitChannel} 当前不可用（无可用账号或已停用），未做静默降级`,
-            hint: '到面板「账号」检查该渠道登录态，或关闭 strictModel 允许自动回退',
-          });
-        }
-      }
-      // 全渠道自动路由：默认模型 auto / deepseek-auto 且开启了 crossRouter
-      const isJudge = req.headers['x-dsw-judge'] === '1';
-      const wantsAuto = !isJudge && (rawModel === AUTO_MODEL_ID || rawModel === 'deepseek-auto' || !rawModel) && cfgR.crossRouter !== false;
-      if (wantsAuto) {
-        const decision = await crossRoute({
-          messages: bodyForRoute.messages || [],
-          tools: bodyForRoute.tools || [],
-          config: cfgR,
-          unusableChannels: unusableChannelsNow(cfgR),
-          judgeFn: cfgR.routeJudge === 'llm' ? makeJudgeFn(PORT) : null,
-        });
-        const targetModel = decision.model && decision.model !== 'auto' ? decision.model
-          : (decision.channel === 'deepseek' ? 'deepseek-v4-flash' : decision.channel + '/chat');
-        log('[cross-router] rule=' + decision.rule + ' engine=' + decision.engine + ' → ' + targetModel);
-        try {
-          res._traceStages.push({
-            name: 'route',
-            detail: `cross-router(${decision.engine}/${decision.rule}) → ${decision.channel}/${targetModel}` + (decision.candidates?.[0]?.score != null ? ` score=${decision.candidates[0].score}` : ''),
-            channel: decision.channel, model: targetModel, rule: decision.rule, decision: decision.rule,
-          });
-        } catch {}
-        if (decision.channel === 'deepseek') {
-          // 路由回 DeepSeek：复用原 handleChat（把决策出的模型塞回 body）
-          bodyForRoute.model = targetModel;
-          return await handleChatWithBody(req, res, bodyForRoute);
-        }
-        return await handleMultiChat(req, res, { body: bodyForRoute, channel: decision.channel, model: targetModel, decision, log });
-      }
-      if (explicitChannel && explicitChannel !== 'deepseek') {
-        return await handleMultiChat(req, res, { body: bodyForRoute, channel: explicitChannel, model: rawModel.split('@')[0], decision: { engine: 'explicit', rule: 'explicit' }, log });
-      }
-      return await handleChatWithBody(req, res, bodyForRoute);
     }
     // 文生图 / 带参考图生图：OpenAI 兼容 /v1/images/generations
     if (req.method === 'POST' && (url.pathname === '/v1/images/generations' || url.pathname === '/images/generations')) {

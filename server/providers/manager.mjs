@@ -192,7 +192,7 @@ export async function* routeImageEdit({ channel, model, prompt, image, size, sea
   assertNotBanned(channel);
   const provider = getProviders(log)[channel];
   if (!provider || !provider.has(CAP.IMAGE_EDIT)) {
-    throw new ProviderError(`渠道 ${channel} 不支持图生图（可用渠道：豆包 / 千问 / 元宝）`, { status: 400, channel });
+    throw new ProviderError(`渠道 ${channel} 不支持图生图（当前可用渠道：豆包 / 千问）`, { status: 400, channel });
   }
   const account = pickForChannel(channel);
   if (!account) throw new ProviderError(`${channel} 无可用账号`, { status: 401, channel });

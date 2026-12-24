@@ -138,7 +138,11 @@ test('buildOverview：6 渠道就绪度、能力矩阵、模型目录、功能�
   // 能力矩阵
   const matrix = Object.fromEntries(ov.capabilityMatrix.map((c) => [c.id, c]));
   assert.equal(matrix.doubao.flags.imageGen, true);
-  assert.equal(matrix.yuanbao.flags.imageEdit, true);
+  assert.equal(matrix.yuanbao.banned, true);
+  assert.equal(matrix.yuanbao.modelCount, 0);
+  assert.equal(matrix.yuanbao.flags.imageEdit, false);
+  assert.deepEqual(matrix.yuanbao.caps, []);
+  assert.ok(Object.values(matrix.yuanbao.protocols).every((enabled) => enabled === false));
   assert.equal(matrix.deepseek.flags.vision, true);
   assert.equal(matrix.spark.flags.search, true);
   assert.equal(matrix.kimi.flags.imageGen, false);
@@ -160,13 +164,17 @@ test('buildOverview：6 渠道就绪度、能力矩阵、模型目录、功能�
   assert.ok(ov.routing.ruleStats.some((r) => r.rule === 'complex' && r.total === 1));
   assert.ok(ov.modelCatalog.some((m) => m.id === 'auto'));
   assert.ok(ov.modelCatalog.some((m) => m.id === 'doubao/seedream' && m.channel === 'doubao'));
-  assert.ok(ov.modelCatalog.length >= 30);
+  assert.equal(ov.modelCatalog.length, 29, '总览必须与 /v1/models 一致，不得重复追加 auto');
+  assert.equal(new Set(ov.modelCatalog.map((m) => m.id)).size, 29, '模型目录 id 必须唯一');
 
   // 功能清单与亮点
   assert.ok(FEATURES.length >= 4);
   assert.ok(FEATURES.every((g) => g.items.length > 0));
   assert.ok(HIGHLIGHTS.length >= 4);
   assert.equal(ov.features.length, FEATURES.length);
+  assert.equal(FEATURES[0].items[0].badge, '29 模型');
+  assert.match(FEATURES[0].items[0].name, /5 个可用/);
+  assert.match(HIGHLIGHTS[0].desc, /5 家可用渠道/);
 
   // 降级（引擎休眠、无指标）
   const off = buildOverview({ cfg, accounts: [], metrics: null, extra: { version: '3.2.0', engineOnline: false } });

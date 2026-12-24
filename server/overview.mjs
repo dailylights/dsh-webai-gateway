@@ -10,33 +10,35 @@
  *     用本地数据生成降级版本（metrics 为空、engineOnline=false）。
  */
 
-import { CHANNELS, allModels, channelSummaries, AUTO_MODEL } from './providers/registry.mjs';
+import { CHANNELS, allModels, channelSummaries } from './providers/registry.mjs';
 import { CAP } from './providers/base.mjs';
 import { isAccountUsable } from './account-router.mjs';
+import { isChannelBanned } from './channel-ban.mjs';
 
 /** 渠道能力矩阵（渠道 × 能力 + v4.0 协议覆盖） */
 function capabilityMatrix() {
   const caps = [CAP.CHAT, CAP.REASONING, CAP.SEARCH, CAP.VISION, CAP.IMAGE_GEN, CAP.IMAGE_EDIT];
   return Object.values(CHANNELS).map((ch) => {
+    const banned = isChannelBanned(ch.id);
     const set = new Set(ch.models.flatMap((m) => m.caps || []));
     const flags = {};
-    for (const c of caps) flags[c] = set.has(c);
-    // v4.0 协议覆盖：OpenAI Chat / Anthropic Messages / Responses API 由网关统一提供；
-    // Images 取决于渠道是否具备文生图能力；工具调用（Tools）当前仅 DeepSeek 引擎完整支持。
+    for (const c of caps) flags[c] = banned ? false : set.has(c);
+    // 矩阵只表达当前可调用的能力；保留封禁行是为了明确展示“不可用”，不是继续宣传旧能力。
     const protocols = {
-      openai: true,
-      anthropic: true,
-      responses: true,
-      images: flags[CAP.IMAGE_GEN],
-      tools: ch.id === 'deepseek',
+      openai: !banned,
+      anthropic: !banned,
+      responses: !banned,
+      images: !banned && flags[CAP.IMAGE_GEN],
+      tools: !banned && ch.id === 'deepseek',
     };
     return {
       id: ch.id,
       name: ch.name,
       display: ch.display,
-      modelCount: ch.models.length,
+      banned,
+      modelCount: banned ? 0 : ch.models.length,
       flags,
-      caps: caps.filter((c) => set.has(c)),
+      caps: banned ? [] : caps.filter((c) => set.has(c)),
       protocols,
     };
   });
@@ -47,7 +49,7 @@ export const FEATURES = [
   {
     group: '渠道与模型',
     items: [
-      { name: '6 大网页版统一反代', desc: 'DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火', badge: '35 模型' },
+      { name: '5 个可用网页版统一反代', desc: 'DeepSeek / 豆包 / 千问 / Kimi / 讯飞星火；腾讯元宝已临时封禁', badge: '29 模型' },
       { name: 'OpenAI + Anthropic 双协议', desc: '/v1/chat/completions 与 /v1/messages 同端口可用', badge: '双协议' },
       { name: 'Responses API + 续聊快照', desc: '/v1/responses，previous_response_id 映射历史会话', badge: 'v4.0' },
       { name: '严格模型模式', desc: 'strictModel：模型不可用返回 503 而非静默降级', badge: '可开关' },
@@ -98,7 +100,7 @@ export const FEATURES = [
 
 /** 与同类项目对标后的差异化亮点（展示用） */
 export const HIGHLIGHTS = [
-  { title: '跨渠道智能路由', desc: '同类 free-api / 单站中转均为单平台；本插件按内容在 6 家间调度' },
+  { title: '跨渠道智能路由', desc: '同类 free-api / 单站中转均为单平台；本插件按内容在 5 家可用渠道间调度（元宝已封禁）' },
   { title: '双路由开关', desc: '内容选模型与账号选号可分别开关，策略可选' },
   { title: '防封六道防线', desc: '三级配额 / 绝对时钟熔断 / 风控分级 / 退避 / 指纹审计 / 夜间节律' },
   { title: 'DSH 原生集成', desc: 'cordis patch 注册模型、随引擎启动、原生设置面板' },
@@ -177,24 +179,14 @@ export function buildOverview({ cfg = {}, accounts = [], metrics = null, antiban
 
   const channelsEnabled = channels.filter((c) => c.enabled).length;
   const channelsReady = channels.filter((c) => c.ready).length;
-  const catalog = [
-    ...allModels().map((x) => ({
-      id: x.id,
-      name: x.name,
-      channel: x.channel,
-      channelName: x.channelName || x.channel,
-      capabilities: x.capabilities || [],
-      contextWindow: x.contextWindow || 0,
-    })),
-    {
-      id: AUTO_MODEL.id,
-      name: AUTO_MODEL.name,
-      channel: 'auto',
-      channelName: '全渠道自动路由',
-      capabilities: AUTO_MODEL.caps,
-      contextWindow: AUTO_MODEL.ctx,
-    },
-  ];
+  const catalog = allModels().map((x) => ({
+    id: x.id,
+    name: x.name,
+    channel: x.channel,
+    channelName: x.channelName || x.channel,
+    capabilities: x.capabilities || [],
+    contextWindow: x.contextWindow || 0,
+  }));
 
   const ruleStats = Object.entries(m.byRule || {}).map(([rule, s]) => ({
     rule,

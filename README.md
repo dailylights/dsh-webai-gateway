@@ -1,10 +1,10 @@
 # dsh-webai-gateway
 
-[![version](https://img.shields.io/badge/version-4.6.2-blue.svg)](package.json)
+[![version](https://img.shields.io/badge/version-4.7.0-blue.svg)](package.json)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-0.3.x-0b7285.svg)](package.json)
-[![tests](https://img.shields.io/badge/verify-347%20passed-brightgreen.svg)](test/verify.mjs)
+[![tests](https://img.shields.io/badge/verify-392%20passed-brightgreen.svg)](test/verify.mjs)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.en.md)
 
 > 把 **DeepSeek / 豆包 / 千问 / Kimi / 腾讯元宝 / 讯飞星火** 六家网页版统一反代成 OpenAI / Anthropic / Responses 兼容接口的 **DeepSeek Harness（DSH）插件**。随 DSH 引擎按需启动，带设置页与**侧边栏常驻整页面板**。
@@ -17,14 +17,15 @@
 
 > ⚠️ 本项目以网页版登录态承载自动化请求，处于各平台服务条款边缘，可能触发限流、禁言或封号。**仅供个人学习与本地便利使用：请只用小号，不要绑定主账号，不要暴露公网。** 防封机制只能降低概率、延迟封禁，不能承诺“不会被封”。长期稳定使用请使用官方 API。详见 [SECURITY.md](SECURITY.md)。
 
-- **每日签到与余额领取（v4.4，可选、默认关闭）**：开启后每天定时处理支持渠道——讯飞星火（星辰 AStudio 每日登录奖励：通用/星火积分，读余额→初始化→领奖励弹窗→回读确认）、豆包（每日签到活动只读探测并提示手动领取，领取接口需官方签名）；千问 / Kimi / DeepSeek 无签到，元宝仅 App。每账号每天最多一次、串行执行、夜间静默，详见 [docs/CHECKIN.md](docs/CHECKIN.md)。
+- **每日签到与余额领取（v4.4，可选、默认关闭）**：开启后每天定时处理支持渠道——讯飞星火（星辰 AStudio 每日登录奖励：通用/星火积分，读余额→初始化→领奖励弹窗→回读确认）、豆包（每日签到活动只读探测并提示手动领取，领取接口需官方签名）；千问 / Kimi / DeepSeek 无签到，元宝仅 App 且渠道已封禁。每账号每天最多一次、串行执行、夜间静默，详见 [docs/CHECKIN.md](docs/CHECKIN.md)。
+- **v4.7 新增**：**半自动浏览器登录**（豆包/千问/Kimi/星火：打开真实可见的 Chrome，用户自己扫码或输验证码，插件只读取登录后的 cookie 保存账号；不代填密码、不破解验证码）、**Gemini generateContent 兼容层**、**响应缓存**（默认关闭，只缓存确定性非流式请求）、**OpenAI 兼容接入密钥**（`apiKeys`，支持按 key 的每日额度与每分钟上限；为空时不鉴权，保持本机旧行为）。
 
 ---
 
 ## 1. 这是什么
 
 - **5 个渠道、29 个模型/别名**：DeepSeek V4 全族 + 豆包 + 千问 + Kimi + 讯飞星火，一次安装全部注册进 DSH 模型选择器（含 `auto` 全渠道自动路由）。补齐豆包联网与图生图、千问图生图等能力。腾讯元宝自 v4.6.0 起临时封禁（不注册、不路由、不可调用）。
-- **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（文生图 / 带参考图生图）、`/v1/images/edits`（图生图，支持 JSON 与 multipart）。
+- **3 套协议、1 个本地端口**：`/v1/chat/completions`（OpenAI）、`/v1/messages`（Anthropic）、`/v1/responses`（Responses API，支持 `previous_response_id` 续聊）、`/v1/images/generations`（文生图 / 带参考图生图）、`/v1/images/edits`（图生图，支持 JSON 与 multipart）；v4.7 新增 **Gemini** `/v1beta/models/{model}:generateContent` 与 `:streamGenerateContent`（复用同一条路由管线）。
 - **智能路由**：按问题内容自动选渠道+模型（规则零成本 / 可调 LLM 判断模型）；按健康度/RPM 余量/空闲度自动选账号（4 策略 + 3 调度预设），双开关可独立关闭。
 - **防封引擎 v4**：六类风控信号（技术/软限/硬限/疑似封禁/确证封禁/登录失效）+ 熔断三态（CLOSED/OPEN/HALF_OPEN）+ 三级配额 + 账号级 RPM + AIMD 日预算 + 指纹与设备身份审计 + 夜间节律 + token 续期调度。
 - **可观测与韧性（v4.3）**：总览页展示请求量/成功率/延迟分位/Token/渠道流量/能力矩阵/最近请求流水/风控信号计数/熔断三态/设备独立覆盖率/严格模式拒绝/**并发水位**；每个请求带 `X-DSW-Request-Id`，面板可按 ID 搜索并展开完整决策链（内容路由→账号选择→传输层→结果）；传输层降级事件（browser→native→node）按渠道审计，可配置每渠道降级顺序；并发有界信号量 + 排队上限，满载立即 503 + `Retry-After`；错误响应分层（人话原因 + 预计恢复时间 + `error.type`/`code`/`retry_after`/`request_id`），兼容 OpenAI 与 Anthropic；路由决策带 5 秒 TTL 缓存并在账号变更时立即失效。
@@ -58,7 +59,7 @@ git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
 cd dsh-webai-gateway
 dsh plugin --profile web add ./              # Desktop 用 --profile desktop
 # 或直接安装 Release 安装包：
-# dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway-4.2.2.tgz
+# dsh plugin --profile web add file:/绝对路径/dsh-webai-gateway-4.7.0.tgz
 ```
 
 ### 方式二（新手友好）· 复制提示词给 AI，让它自主安装并配置
@@ -103,10 +104,10 @@ dsh --profile web --dump-config | grep -E 'webai-gateway|deepseek-auto'
 
 1. **打开面板**：左栏「插件」组点击 **AI 网关**（整页面板），或 设置 →「网页版 AI 网关」。
    ![侧边栏入口](assets/sidebar.png)
-2. **登录 DeepSeek**：进入「登录」页签，用内嵌窗口 / 系统浏览器 / 手动 token 任一方式登录，token 自动保存。
-3. **添加其它渠道（可选）**：「模型·路由 → 渠道与额度」选渠道、粘贴 token、添加账号并标注额度上限。
-   - Kimi = `kimi-auth`；千问 = `access_token`；星火 = `ssoSessionId`；元宝 = `hy_token`；豆包 = `sessionid`
-   - 豆包/元宝签名失效时可自部署 doubao2api / yuanbao-openai-api，在「运行」页填 `doubaoBridgeUrl` / `yuanbaoBridgeUrl`
+2. **登录 DeepSeek**：进入「账号」页签的「登录新账号」，用内嵌窗口 / 系统浏览器 / 手动 token 任一方式登录，token 自动保存。
+3. **添加其它渠道（可选）**：「模型·路由 → 渠道与额度」选渠道、粘贴 token 与可选 Cookie、添加账号并标注额度上限。其它渠道是**手动凭据导入**，不是浏览器 OAuth 自动登录；保存后由首次真实调用验证上游登录态。
+   - Kimi = `kimi-auth`；千问 = `access_token`；星火 = `ssoSessionId`；豆包 = `sessionid`
+   - 豆包签名失效时可自部署 doubao2api 并配置 `doubaoBridgeUrl`；元宝自 v4.6.0 起封禁，不能添加或调用
 4. **选模型开始用**：在 DSH 模型选择器选 `auto`（跨渠道自动路由）或任意具体模型；打开「总览」页签看请求/延迟/成功率和防封水位。
 
 ![手机端面板](assets/mobile.png)
@@ -205,9 +206,9 @@ Claude Code 等客户端把 Base URL 指向 `http://127.0.0.1:18081` 即可；�
 ## 开发 / 维护 / 发布
 
 ```bash
-node test/verify.mjs          # 静态 + 193 项单测/协议/网关（347 项断言，无需安装依赖）
+node test/verify.mjs          # 静态 + 235 项单测/协议/网关（392 项检查，无需安装依赖）
 node test/verify.mjs --full   # 额外真实 dsh --dump-config 加载检查（需先准备 profile，见 docs/DEVELOPMENT.md）
-npm pack                      # 生成 dsh-webai-gateway-4.2.2.tgz（prepublishOnly 会再跑 verify）
+npm pack                      # 生成 dsh-webai-gateway-4.7.0.tgz（prepublishOnly 会再跑 verify）
 ```
 
 **新开发者阅读顺序**

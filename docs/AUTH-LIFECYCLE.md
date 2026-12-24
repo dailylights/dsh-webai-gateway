@@ -10,10 +10,10 @@
 | 通义千问 | `access_token` + refresh cookie | ✅ `/api/v2/auths/refresh` | — | access_token 约 1 小时 | 过期前 `refreshLeadMs`（默认 10 分钟）自动刷新；依赖 refresh cookie 未失效 |
 | Kimi | `kimi-auth` / `refresh_token` | ✅ `/api/auth/token/refresh` | — | access_token 约 10 分钟 | 用 `refresh_token` 换新 access_token + 新 refresh_token；access_token 寿命短，调度器按 `refreshIntervalMs`（默认 8 分钟）周期保活 |
 | 豆包 | `sessionid` Cookie | — | — | 约 30 天（`sid_guard`） | 平台无公开 refresh 接口；只能到期前提醒并提前更新 |
-| 腾讯元宝 | 登录 Cookie / token | — | — | 数天~数周 | 无公开静默续期接口 |
+| 腾讯元宝（已封禁） | 登录 Cookie / token | — | — | 当前不调度 | v4.6.0 起渠道封禁；保留历史账号数据，但不续期、不调用 |
 | 讯飞星火 | 登录 Cookie | — | — | 数天~数周 | 无公开静默续期接口 |
 
-> 结论：**只有千问与 Kimi 支持真正意义上的静默续期**；DeepSeek 支持「保存密码自动重登」；豆包/元宝/星火只能靠到期预警与手动更新，任何声称能自动刷新它们的脚本都只是定期撞接口，容易触发风控。
+> 结论：**只有千问与 Kimi 支持真正意义上的静默续期**；DeepSeek 支持「保存密码自动重登」；豆包/星火只能靠到期预警与手动更新，任何声称能自动刷新它们的脚本都只是定期撞接口，容易触发风控。元宝自 v4.6.0 起封禁，不参与续期或调用。
 
 ## 2. 自动续期调度
 
@@ -39,7 +39,7 @@
 ## 4. 手动更新登录态
 
 - **豆包**：在浏览器登录 doubao.com → 复制 Cookie 中的 `sessionid` → 面板「添加账号」粘贴；
-- **元宝 / 星火**：重新登录后导出 Cookie/token 更新账号；
+- **星火**：重新登录后导出 Cookie/token 更新账号；**元宝**已封禁，当前只能保留或删除历史账号，不能新增或恢复调用；
 - **Kimi**：除 `kimi-auth` 外，可在 Local Storage 找到 `refresh_token` 一并填入，之后即可自动续期；
 - **DeepSeek**：在账号行点「改密码」保存完整邮箱+密码，失效后自动重登；若设备风控拦截，用「浏览器登录」完成一次即可。
 

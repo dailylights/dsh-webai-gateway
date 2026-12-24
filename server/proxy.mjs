@@ -15,6 +15,7 @@ import { loadConfig, STATE_DIR } from './config.mjs';
 import { peekTicket, dropTicket } from './autologin.mjs';
 import { deviceId, deviceIdFor } from './device.mjs';
 import { noteSetCookies } from './cookie-meta.mjs';
+import { recordEvent } from './telemetry.mjs';
 const SID_COOKIE = 'dsweb_sid';
 function jarFile(sid) {
   return path.join(STATE_DIR, 'jar-' + sid.replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
@@ -398,7 +399,7 @@ function fetchUpstream(target, method, headers, body, attempts = 3, timeoutMs = 
   return run(1).then((r) => (r.error ? { error: lastError || r.error } : r));
 }
 
-export function startLoginProxy({ port = 18090, reportUrl }) {
+export function startLoginProxy({ port = 18090, reportUrl, getReportHeaders = () => ({}), reportTimeoutMs = 15000 }) {
   const server = http.createServer(async (req, res) => {
     // ---- 本机专用接口：登录页凭票据取回要自动填写的账号密码（不转发给站点）----
     // 页面与这里同源（都是 127.0.0.1:18090），所以不需要 CORS。
@@ -446,19 +447,25 @@ export function startLoginProxy({ port = 18090, reportUrl }) {
     // token 明明抓到了却存不进去 —— 内嵌登录「用不了」多半就是这一步。
     // 改成同源转发后不再有跨域预检，也不依赖网关的 CORS 配置。
     if (req.method === 'POST' && req.url.startsWith('/__dsweb/report')) {
+      const reply = (status, data) => {
+        if (res.writableEnded) return;
+        const text = typeof data === 'string' ? data : JSON.stringify(data);
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(text);
+      };
+      const requestOrigin = String(req.headers.origin || '');
+      if (requestOrigin && !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(requestOrigin)) {
+        return reply(403, { ok: false, message: 'forbidden origin' });
+      }
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const payload = Buffer.concat(chunks);
-      const reply = (status, text, type) => {
-        res.writeHead(status, { 'content-type': type || 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(text);
-      };
       let target = null;
       try { target = new URL(reportUrl); } catch {}
-      if (!target) return reply(200, '{"ok":false,"message":"插件没配置回传地址"}');
+      if (!target || !['http:', 'https:'].includes(target.protocol)) {
+        return reply(500, { ok: false, message: '插件没配置有效的回传地址' });
+      }
       const bodyText = payload.toString('utf8');
-      let brief = '';
-      try { brief = bodyText.slice(0, 120).replace(/\s+/g, ' '); } catch {}
       // 记一份「这次登录发生在哪个会话上」：恢复上次登录靠它，比让用户自己猜强
       try {
         const sidNow = (String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + SID_COOKIE + '=([^;]+)')) || [])[1] || '';
@@ -471,35 +478,73 @@ export function startLoginProxy({ port = 18090, reportUrl }) {
           source: String(data.source || parsed.source || ''),
         });
       } catch {}
-      logLine('REPORT ' + payload.length + 'B -> ' + target.origin + target.pathname + ' ' + brief);
-      const upstream = http.request(
+      // 请求体含 token，甚至可能含登录密码：日志只能记录长度和目标，绝不能记录 body。
+      logLine('REPORT ' + payload.length + 'B -> ' + target.origin + target.pathname);
+      const authHeaders = {};
+      try {
+        const supplied = getReportHeaders() || {};
+        for (const [key, value] of Object.entries(supplied)) {
+          const lower = key.toLowerCase();
+          if ((lower === 'cookie' || lower === 'authorization') && typeof value === 'string' && value) authHeaders[lower] = value;
+        }
+      } catch {}
+      const request = target.protocol === 'https:' ? https.request : http.request;
+      const upstream = request(
         {
+          protocol: target.protocol,
           host: target.hostname,
-          port: target.port || 80,
+          port: target.port || (target.protocol === 'https:' ? 443 : 80),
           path: target.pathname + target.search,
           method: 'POST',
-          headers: { 'content-type': 'application/json; charset=utf-8', 'content-length': payload.length, host: target.host, 'x-dsweb-sid': String((String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + SID_COOKIE + '=([^;]+)')) || [])[1] || '') },
-          timeout: 15000,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'content-length': payload.length,
+            host: target.host,
+            'x-dsweb-sid': String((String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + SID_COOKIE + '=([^;]+)')) || [])[1] || ''),
+            ...authHeaders,
+          },
+          timeout: reportTimeoutMs,
         },
         (up) => {
           const out = [];
           up.on('data', (c) => out.push(c));
           up.on('end', () => {
             const text = Buffer.concat(out).toString('utf8');
-            logLine('REPORT <- ' + up.statusCode + ' ' + text.slice(0, 200));
-            reply(up.statusCode || 200, text || '{"ok":false,"message":"插件没有返回内容"}');
+            logLine('REPORT <- ' + up.statusCode + ' ' + Buffer.byteLength(text) + 'B');
+            let data = null;
+            try { data = JSON.parse(text); } catch {}
+            if (data && typeof data === 'object') return reply(up.statusCode || 200, data);
+            const preview = text.trim().slice(0, 200) || '空响应';
+            if (up.statusCode >= 400) {
+              recordEvent({ source: 'login', status: up.statusCode, message: '登录回传失败：HTTP ' + up.statusCode + ' ' + preview }, STATE_DIR);
+            }
+            reply(up.statusCode >= 400 ? up.statusCode : 502, {
+              ok: false,
+              message: '插件回传接口返回非 JSON（HTTP ' + (up.statusCode || 0) + '）：' + preview,
+            });
+          });
+          up.on('error', (error) => {
+            logLine('REPORT RESPONSE ERROR ' + error.message);
+            reply(502, { ok: false, message: '读取插件回传响应失败：' + error.message });
           });
         },
       );
       upstream.on('timeout', () => {
         logLine('REPORT TIMEOUT ' + target.origin);
-        upstream.destroy();
+        const error = new Error('回传超时');
+        error.code = 'ETIMEDOUT';
+        upstream.destroy(error);
       });
       upstream.on('error', (error) => {
         logLine('REPORT ERROR ' + error.message);
-        try {
-          reply(200, JSON.stringify({ ok: false, message: '回传到插件失败：' + error.message + '（DSH 是否已关闭？）' }));
-        } catch {}
+        const timedOut = error.code === 'ETIMEDOUT';
+        recordEvent({ source: 'login', status: timedOut ? 504 : 502, message: timedOut ? '登录回传超时' : '登录回传网络失败：' + error.message }, STATE_DIR);
+        reply(timedOut ? 504 : 502, {
+          ok: false,
+          message: timedOut
+            ? '回传到插件超时（' + Math.round(reportTimeoutMs / 1000) + ' 秒），请检查 DSH 是否仍在运行后重试'
+            : '回传到插件失败：' + error.message + '（DSH 是否已关闭？）',
+        });
       });
       upstream.end(payload);
       return;

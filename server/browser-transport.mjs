@@ -261,7 +261,7 @@ function sleep(ms) {
 }
 
 /** 极简 CDP 客户端（Node 22+ 自带 WebSocket，不引第三方依赖） */
-class Cdp {
+export class Cdp {
   constructor(ws) {
     this.ws = ws;
     this.seq = 0;

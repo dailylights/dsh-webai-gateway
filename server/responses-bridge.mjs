@@ -116,6 +116,18 @@ function usageOf(u = {}) {
   };
 }
 
+function responsesError(data, fallbackStatus) {
+  const upstream = data?.error && typeof data.error === 'object' ? data.error : {};
+  return {
+    message: upstream.message || ('内部调用 HTTP ' + fallbackStatus),
+    type: upstream.type || 'server_error',
+    ...(upstream.code !== undefined ? { code: upstream.code } : {}),
+    ...(upstream.param !== undefined ? { param: upstream.param } : {}),
+    ...(upstream.request_id !== undefined ? { request_id: upstream.request_id } : {}),
+    ...(upstream.retry_after !== undefined ? { retry_after: upstream.retry_after } : {}),
+  };
+}
+
 function buildResponseObj({ id, model, text, usage, prevId, toolCalls }) {
   const output = [];
   if (text || !toolCalls || !toolCalls.length) {
@@ -191,7 +203,7 @@ export async function handleResponses(req, res, { port, log = () => {}, fetchImp
     const data = await resp.json().catch(() => null);
     if (!resp.ok || !data) {
       const st = resp.status || 502;
-      return json(res, st, { error: { message: data?.error?.message || ('内部调用 HTTP ' + st), type: data?.error?.type || 'server_error' } });
+      return json(res, st, { error: responsesError(data, st) });
     }
     const msg = data.choices?.[0]?.message || {};
     const text = typeof msg.content === 'string' ? msg.content : '';
@@ -205,7 +217,7 @@ export async function handleResponses(req, res, { port, log = () => {}, fetchImp
   try { resp = await callChat(); } catch (e) { return json(res, 502, { error: { message: '内部调用失败：' + String(e?.message || e), type: 'server_error' } }); }
   if (!resp.ok || !resp.body) {
     const data = await resp.json().catch(() => null);
-    return json(res, resp.status || 502, { error: { message: data?.error?.message || ('内部调用 HTTP ' + resp.status), type: 'server_error' } });
+    return json(res, resp.status || 502, { error: responsesError(data, resp.status || 502) });
   }
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',

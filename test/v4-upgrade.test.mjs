@@ -346,6 +346,32 @@ test('Responses API 桥：流式事件（created / delta / done / completed）',
   }
 });
 
+test('Responses API 桥：上游结构化错误在流式与非流式入口均保留 code/request_id', async () => {
+  const chat = http.createServer((req, res) => {
+    res.writeHead(503, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: '严格模型模式拒绝', type: 'model_unavailable', code: 'STRICT_MODEL', request_id: 'req_strict_test' } }));
+  });
+  const chatPort = await new Promise((r) => chat.listen(0, '127.0.0.1', () => r(chat.address().port)));
+  const srv = http.createServer((req, res) => respBridge.handleResponses(req, res, { port: chatPort }));
+  const port = await new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv.address().port)));
+  try {
+    for (const stream of [false, true]) {
+      const r = await fetch(`http://127.0.0.1:${port}/v1/responses`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'kimi/k2', input: 'hi', stream }),
+      });
+      assert.equal(r.status, 503);
+      const data = await r.json();
+      assert.equal(data.error.type, 'model_unavailable');
+      assert.equal(data.error.code, 'STRICT_MODEL');
+      assert.equal(data.error.request_id, 'req_strict_test');
+    }
+  } finally {
+    await new Promise((r) => srv.close(r));
+    await new Promise((r) => chat.close(r));
+  }
+});
+
 test('流式心跳：间隔超过阈值写入 SSE 注释，touch 重置，stop 停止', async () => {
   const res = new EventEmitter();
   res.writableEnded = false;

@@ -78,6 +78,10 @@ const CATEGORY_RULES = [
   ['upstream', /\b(500|502|503|504|upstream)\b|上游/i],
 ];
 
+export function isErrorLog(input) {
+  return /(?:\b(?:error|failed|401|403|429|500|502|503|504|ECONN|ETIMEDOUT|upstream)\b|失败|异常|超时|限流)/i.test(String(input || ''));
+}
+
 export function categorizeError(message, status = 0) {
   const text = sanitizeText(message, 240);
   for (const [cat, re] of CATEGORY_RULES) if (re.test(text)) return cat;
@@ -153,7 +157,7 @@ export function recordEvent(raw, stateDir, opts = {}) {
 export function readEvents(stateDir, limit = MAX_BATCH) {
   try {
     const lines = fs.readFileSync(qPath(stateDir, QUEUE_FILE), 'utf8').split('\n').filter(Boolean);
-    return lines.slice(-Math.max(1, Math.min(MAX_QUEUE, Number(limit) || MAX_BATCH)))
+    return lines.slice(0, Math.max(1, Math.min(MAX_QUEUE, Number(limit) || MAX_BATCH)))
       .map((l) => { try { return JSON.parse(l); } catch { return null; } })
       .filter(Boolean);
   } catch {
@@ -415,7 +419,7 @@ export function createTelemetryScheduler({ getConfig, stateDir, version = '', lo
     const events = readEvents(stateDir, MAX_BATCH);
     if (!events.length) {
       writeStatus(stateDir, { lastAttemptAt: Date.now(), lastError: '', nextAttemptAt: Date.now() + effectiveInterval(cfg) });
-      return { ok: true, message: '暂无待回传的错误', count: 0 };
+      return { ok: false, empty: true, message: '没有待回传的错误：本地错误队列当前为空，请先预览队列或复现错误', count: 0 };
     }
     running = true;
     writeStatus(stateDir, { lastAttemptAt: Date.now() });

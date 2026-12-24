@@ -11,13 +11,13 @@
 | 浏览器 | 可选：`auto` 传输层优先真实 Chromium（`browser`），其次 `native`（curl_cffi），最后 `node` |
 
 ```bash
-node test/verify.mjs             # 快速：L1 静态 + L2/L3（当前 123 项测试，无需 DSH）
+node test/verify.mjs             # 快速：L1 静态 + 自动发现全部 test/*.test.mjs（无需 DSH）
 node test/verify.mjs --full      # 全量：额外真实 dsh --dump-config（需先准备 profile，见下）
 node --test test/v4-upgrade.test.mjs          # 单个测试文件
 node --test --test-name-pattern="熔断器" test/v4-upgrade.test.mjs
 ```
 
-`verify --full` 的 L4 使用 `DSH_VERIFY_HOME`（默认 `/tmp/dsh-verify-home`）作为 `DSH_HOME` 调 `dsh --profile web --dump-config`，因此需要该 profile 已安装本包：
+`verify --full` 的 L4 使用 `DSH_VERIFY_HOME`（默认 `/tmp/dsh-verify-home-webai`）作为 `DSH_HOME` 调 `dsh --profile web --dump-config`，因此需要该 profile 已安装本包：
 
 ```bash
 export DSH_VERIFY_HOME=/tmp/dsh-dev-home
@@ -113,7 +113,7 @@ await page.evaluate(() => document.querySelector('button[aria-label="AI 网关"]
 
 ## 5. 写测试的约定
 
-- 使用 `node:test` + `node:assert/strict`，文件命名 `test/*.test.mjs`，由 `verify.mjs` 显式列出。新增测试文件要加入 `verify.mjs` 的 `--test` 列表。
+- 使用 `node:test` + `node:assert/strict`，文件命名 `test/*.test.mjs`；`verify.mjs` 会自动发现并按 TAP 汇总全部测试文件，同时检查测试进程退出码，无需维护硬编码列表。
 - **隔离状态目录**：在文件最顶部设置环境变量，再用顶层 `await import()` 动态加载被测模块（静态 import 会在设置 env 之前求值 `config.mjs`）：
 
 ```js
@@ -139,7 +139,7 @@ const ab = await import('../server/anti-ban-engine.mjs');
 | 面板标题显示 `panel` 等原始 key | 不用未注册 namespace 的 `t()` 结果直接渲染；按 `translate()` 回退中文字面量（见 `DeepSeekV4Panel`） |
 | 面板在 WebView 报错 `crypto.randomUUID is not a function` | 客户端代码禁止依赖该 API；复制用 `copyText`（clipboard → textarea 降级） |
 | 测试污染真实账号 | 忘记在 import 前设置 `DSH_WEBAI_GATEWAY_STATE` 临时目录 |
-| `verify.mjs` 静态检查失败 | 新增配置键必须同步 `verify.mjs` 的 config 键数组；新增模型数量变化需改 31 计数与 `sidebar-registration.test.mjs` 的版本/字段断言 |
+| `verify.mjs` 静态检查失败 | 新增配置键必须同步 `verify.mjs` 的 config 键数组；新增模型数量变化需改 29 计数与 `sidebar-registration.test.mjs` 的版本/字段断言 |
 | 本地主动熔断被计成上游风控 | `AB_QUOTA` / `HUMAN_DAILY_BUDGET` 是本地拒绝，调用处不要传进 `noteFailure`；技术错误（40301/5xx/网络）也不冷却、不回撤 AIMD |
 | Usage 报出超上下文窗口 | 上游 `accumulated_token_usage` 是会话累计值，不能当 `prompt_tokens`；沿用 `server/usage.mjs#computeUsage` 的估算口径 |
 | 流式写心跳时 headers 还没发 | 仅在 `headersSent`/`ensureHeaders` 之后创建 `createHeartbeat(res, ms)`；每次写出 `touch()`，结束前 `stop()`；定时器已 unref |

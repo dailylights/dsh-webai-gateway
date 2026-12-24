@@ -11,7 +11,7 @@
 - 主仓库（GitHub）：https://github.com/dailylights/dsh-webai-gateway
 - 备用仓库（Gitee）：https://gitee.com/dailylights/dsh-webai-gateway
 - 要求：Node.js >= 22；DSH 0.3.x（>=0.3.0-rc.2 <0.4.0）；仅监听 127.0.0.1
-- 发布包：优先使用 Release 中的 dsh-webai-gateway-4.2.2.tgz 或 dsh-webai-gateway.tgz
+- 发布包：优先使用 Release 中的 dsh-webai-gateway-4.7.0.tgz 或 dsh-webai-gateway.tgz
 
 【步骤 1：环境探测】
 1. 运行 node -v 与 dsh --version，确认 Node >= 22、DSH 0.3.x。
@@ -23,7 +23,7 @@
    git clone --depth 1 https://github.com/dailylights/dsh-webai-gateway.git
 2. 若 GitHub 不可达，改用：
    git clone --depth 1 https://gitee.com/dailylights/dsh-webai-gateway.git
-3. 进入目录后确认 package.json 的 name=dsh-webai-gateway、cordis.patch.yml 存在、version >= 4.2.2。
+3. 进入目录后确认 package.json 的 name=dsh-webai-gateway、cordis.patch.yml 存在、version >= 4.7.0。
 
 【步骤 3：安装插件】
 1. 优先使用官方插件命令（把 <profile> 换成 desktop 或 web）：
